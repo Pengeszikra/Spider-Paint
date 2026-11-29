@@ -6,10 +6,10 @@
 //
 // scene: a models/ name or a .json path (a model scene; not a sky). --ss: pixels rendered per cell edge, averaged down
 // (1: fastest, rough edges; the Chrome view renders 8 and lets Chrome scale the screenshot down).
-import { createGpu } from '../engine/45789c908f86/gpu.js';
-import { orbit } from '../engine/45789c908f86/camera.js';
-import { merge, bounds } from '../engine/45789c908f86/mesh.js';
-import { instantiate } from '../engine/45789c908f86/instances.js';
+import { createGpu } from '../engine/c25a6a792300/gpu.js';
+import { orbit } from '../engine/c25a6a792300/camera.js';
+import { merge, bounds } from '../engine/c25a6a792300/mesh.js';
+import { instantiate } from '../engine/c25a6a792300/instances.js';
 import { BUILTIN_MATERIALS } from '../mcp/materials.js';
 import { cellRows, diffRow } from '../src/term-render.js';
 

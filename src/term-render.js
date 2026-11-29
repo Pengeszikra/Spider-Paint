@@ -1,9 +1,14 @@
 // A 3D view in a terminal: the mesh drawn into a pixel grid two pixels a character cell high (the upper half block ▀ with a
-// fore- and a background colour), 24-bit ANSI colours, a depth buffer, one colour a face with a simple light (a key light
-// from the upper left of the eye, a little ambient). Pure: no node, no DOM; bin/spider-term.mjs runs it in a terminal.
-import { makeCamera, orbit, project } from '../engine/45789c908f86/camera.js';
-import { bounds } from '../engine/45789c908f86/mesh.js';
-import { surfaceOf } from '../engine/45789c908f86/material.js';
+// fore- and a background colour), 24-bit ANSI colours, one colour a face with a simple light (a key light from the upper
+// left of the eye, a little ambient). The pixels are filled by 3Draft's HEXAW rasterizer (kernel/raster.hexaw, rasterJs
+// where WebAssembly is missing): a depth buffer, and the faces with alpha below 1 blended over what is behind them, far
+// to near, as on the GPU. Pure: no node, no DOM; bin/spider-term.mjs runs it in a terminal.
+import { makeCamera, orbit, project } from '../engine/c25a6a792300/camera.js';
+import { bounds } from '../engine/c25a6a792300/mesh.js';
+import { surfaceOf } from '../engine/c25a6a792300/material.js';
+import { createRaster } from '../engine/c25a6a792300/raster.js';
+
+let raster = null; // (made on the first picture: one instance keeps its memory between frames)
 
 const rgb = (hex) => {
   const h = String(hex).replace('#', '');
@@ -39,12 +44,11 @@ export const rasterize = (mesh, { width, height, yaw = -0.6, pitch = 0.45, zoom 
     const q = project(cam, p);
     return [q.x - ox, q.y - oy, q.depth];
   });
-  const depth = new Float32Array(width * height).fill(Infinity);
-  const out = new Uint8Array(width * height * 3), set = new Uint8Array(width * height), ids = new Int32Array(width * height).fill(-1);
   // the light, in the camera's frame: from above, a little left and towards the eye
   const toEye = cam.f.map((c) => -c);
   const light = unit([toEye[0] * 0.55 - cam.r[0] * 0.35 + cam.u[0] * 0.75, toEye[1] * 0.55 - cam.r[1] * 0.35 + cam.u[1] * 0.75, toEye[2] * 0.55 - cam.r[2] * 0.35 + cam.u[2] * 0.75]);
   const normals = new Array(mesh.faces.length);
+  const tris = [];
   for (let fi = 0; fi < mesh.faces.length; fi++) {
     const f = mesh.faces[fi];
     if (f.v.length < 3) continue;
@@ -60,29 +64,12 @@ export const rasterize = (mesh, { width, height, yaw = -0.6, pitch = 0.45, zoom 
     const c = rgb(s.color).map((v) => Math.max(0, Math.min(255, Math.round(on ? v * shade * 0.75 + 70 : v * shade)))); // (lit: lighter, towards white)
     const pts = f.v.map((i) => P[i]);
     if (pts.some((p) => p[2] <= 1e-6)) continue; // (behind the eye)
-    for (let t = 1; t + 1 < pts.length; t++) {
-      const a = pts[0], b = pts[t], d = pts[t + 1];
-      const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], d[0]))), x1 = Math.min(width - 1, Math.ceil(Math.max(a[0], b[0], d[0])));
-      const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], d[1]))), y1 = Math.min(height - 1, Math.ceil(Math.max(a[1], b[1], d[1])));
-      const area = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
-      if (Math.abs(area) < 1e-9) continue;
-      for (let y = y0; y <= y1; y++)
-        for (let x = x0; x <= x1; x++) {
-          const px = x + 0.5, py = y + 0.5;
-          const w0 = ((b[0] - px) * (d[1] - py) - (b[1] - py) * (d[0] - px)) / area;
-          const w1 = ((d[0] - px) * (a[1] - py) - (d[1] - py) * (a[0] - px)) / area;
-          const w2 = 1 - w0 - w1;
-          if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
-          const z = w0 * a[2] + w1 * b[2] + w2 * d[2];
-          const k = y * width + x;
-          if (z >= depth[k]) continue;
-          depth[k] = z;
-          set[k] = 1;
-          ids[k] = fi;
-          out.set(c, k * 3);
-        }
-    }
+    // a fan of triangles; glass (alpha < 1) is blended, a lit face is shown opaque
+    const alpha = on ? 1 : s.alpha;
+    for (let t = 1; t + 1 < pts.length; t++) tris.push({ a: pts[0], b: pts[t], c: pts[t + 1], color: c, alpha, id: fi });
   }
+  raster ??= createRaster();
+  const { rgb: out, set, ids, depth } = raster.draw(tris, { width, height });
   // outline (instead of the GPU's light play): a pixel at the edge of the shape, of a fold (the faces turn more than ~35°)
   // or in front of a depth jump is drawn dark; the line stays on the nearer side
   if (outline) {

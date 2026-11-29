@@ -5,6 +5,6 @@
   "description": "The spider-paint / 3Draft MCP server: node mcp/server.js",
   "3draft": {
     "version": "26.11.24001",
-    "commit": "45789c908f86dbf39a664b3892e084c80e012151"
+    "commit": "c25a6a792300f287969717f89b5e0cc28457843d"
   }
 }

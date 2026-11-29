@@ -1,7 +1,7 @@
 // The terminal view: a box drawn into half-block cells with 24-bit colours; the CLI prints a frame of a models/ scene.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { box } from '../engine/45789c908f86/mesh.js';
+import { box } from '../engine/c25a6a792300/mesh.js';
 import { rasterize, toAnsi, renderTerm, cellRows, diffRow } from '../src/term-render.js';
 
 const cube = box({ size: [1, 1, 1], color: '#cc4422' });
