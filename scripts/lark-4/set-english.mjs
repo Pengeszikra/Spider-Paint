@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {exportBuild} from './export-build.mjs';
-const root=new URL('../../',import.meta.url),file=new URL('models/lark-4-tutorial.json',root);
+const root=new URL('../../',import.meta.url),file=new URL('../3draft-models/authoring/lark-4-tutorial.json',root);
 const journal=JSON.parse(readFileSync(file,'utf8'));
 const dictionary=new Map(readFileSync(new URL('english-labels.tsv',import.meta.url),'utf8').trim().split('\n').map(line=>{const split=line.indexOf('\t');if(split<0)throw Error(`Invalid translation row: ${line}`);return[line.slice(0,split),line.slice(split+1)]}));
 const chapters=[

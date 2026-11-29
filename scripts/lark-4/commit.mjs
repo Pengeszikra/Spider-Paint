@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {exportBuild} from './export-build.mjs';
-const root=new URL('../../',import.meta.url),p=new URL('models/lark-4-pending.json',root),out=new URL('models/lark-4-tutorial.json',root);
+const root=new URL('../../',import.meta.url),p=new URL('../3draft-models/authoring/lark-4-pending.json',root),out=new URL('../3draft-models/authoring/lark-4-tutorial.json',root);
 const pending=JSON.parse(readFileSync(p,'utf8'));
 const journal=existsSync(out)?JSON.parse(readFileSync(out,'utf8')):{format:'spider-build-tutorial',version:1,title:"LARK–4 — four-person lander",units:'metres',chapters:[],events:[],createdAt:new Date().toISOString()};
 if(journal.chapters.some(c=>c.id===pending.id))throw Error('Chapter already committed');

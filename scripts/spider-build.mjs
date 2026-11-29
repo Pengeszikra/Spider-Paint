@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Convert or validate a Spider build recording without running its commands.
 import {readFileSync, writeFileSync} from 'node:fs';
-import {normalizeBuildDocument} from '../models/spider-build-v2.mjs';
+import {normalizeBuildDocument} from '../src/spider-build/spider-build-v2.mjs';
 
 const [command, input, output] = process.argv.slice(2);
 try {

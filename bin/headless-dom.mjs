@@ -1111,6 +1111,16 @@ export const installDom = ({ html, url, readFile, width = 1280, height = 720, la
         return new Response('not found', { status: 404 });
       }
     }
+    // the shared model library from a local checkout (MODELS_DIR), for offline work and the tests
+    const lib = process.env.MODELS_DIR && ['https://pengeszikra.github.io/3draft-models/', 'https://raw.githubusercontent.com/Pengeszikra/3draft-models/main/'].find((b) => href.startsWith(b));
+    if (lib) {
+      try {
+        const { readFile: readDisk } = await import('node:fs/promises');
+        return new Response(await readDisk(`${process.env.MODELS_DIR.replace(/\/?$/, '/')}${decodeURIComponent(href.slice(lib.length))}`), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      } catch {
+        return new Response('not found', { status: 404 });
+      }
+    }
     return realFetch ? realFetch(href, init) : new Response('no network', { status: 503 });
   });
   g.__layout = layout;

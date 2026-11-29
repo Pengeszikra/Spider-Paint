@@ -15,7 +15,7 @@ Which project a checkout is comes from **its `package.json`, and nothing else**:
   "site": "https://my-app.example",
   "mcp": "https://my-app.example/mcp",
   "own": ["models/", ".github/"],
-  "share": ["models/spider-build-v2.mjs"]
+  "share": ["src/spider-build/spider-build-v2.mjs"]
 }
 ```
 
@@ -43,7 +43,7 @@ Everything git tracks moves, except the paths in **either** project's `brand.own
 in `brand.share` move even inside an own folder. `package.json` moves too, but `name`, `version`, `description`, `brand`,
 `private`, `repository`, `homepage`, `bugs`, `author`, `keywords` and `publishConfig` stay the target's.
 
-Each project lists its own scenes in `models/index.json` (the "+ scene" list, the phone's Exa menu and the offline cache all
+Each project lists its own scenes in `models/index.json` (only `globe.3draft` and `deepsky.3draft` are shipped; every other model comes from the shared library https://github.com/Pengeszikra/3draft-models) (the "+ scene" list, the phone's Exa menu and the offline cache all
 read it), so its own models need no code change.
 
 ## The command

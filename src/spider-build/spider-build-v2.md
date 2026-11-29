@@ -145,12 +145,12 @@ or that a recorded command would produce its captured result; use the engine geo
 validator and a comparison against the source scene for those checks.
 
 ```sh
-node scripts/spider-build.mjs validate models/lark-4.build.json
-node scripts/spider-build.mjs convert models/lark-4-tutorial.json models/lark-4.build.json
+node scripts/spider-build.mjs validate ../3draft-models/lark-4-story.3draft
+node scripts/spider-build.mjs convert ../3draft-models/authoring/lark-4-tutorial.json ../3draft-models/lark-4-story.3draft
 node --test scripts/spider-build.test.mjs
 ```
 
-Open `http://localhost:5173/models/lark-4-tutorial.html`. To load another recording, use
+The tutorial page is `authoring/lark-4-tutorial.html` in the shared model library (3draft-models). To load another recording, use
 `?file=spider-build-example.build.json`. The player also accepts a v1 log and converts it
 in memory. Native `.scene.json` files remain geometry snapshots and are unchanged.
 

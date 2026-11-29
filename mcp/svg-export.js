@@ -3,7 +3,7 @@
 // src/svg-anim.js joins them (SMIL, plays in any browser without script).
 import { merge, renderView, orbit, makeCamera } from './engine/index.js';
 import { animatedSvg, spread, storyView, svgBackground, titledSvg } from '../src/svg-anim.js';
-import * as storyFormat from '../models/spider-build-v2.mjs';
+import * as storyFormat from '../src/spider-build/spider-build-v2.mjs';
 
 const MAX_BYTES = 8e6; // an MCP answer carries the SVG as text
 const VIEWS = ['persp', 'front', 'side', 'top'];

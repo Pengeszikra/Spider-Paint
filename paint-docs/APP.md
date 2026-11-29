@@ -47,11 +47,11 @@ To add a model only this repo ships: put `models/<name>.scene.json` here, add it
 `models/*.build.json` use Spider Build v2, a tutorial document separate from a native
 `.scene.json` geometry snapshot. Construction commands and exact resulting mesh assets,
 camera keyframes, and text/audio narration occupy independent tracks on a millisecond
-timeline. See [the format specification](models/spider-build-v2.md),
-[JSON Schema](models/spider-build-v2.schema.json), and the dependency-free
-`models/spider-build-v2.mjs` validator/replay module.
+timeline. See [the format specification](src/spider-build/spider-build-v2.md),
+[JSON Schema](src/spider-build/spider-build-v2.schema.json), and the dependency-free
+`src/spider-build/spider-build-v2.mjs` validator/replay module.
 
-**Stories in the app**: the + scene list's *stories* group (`story:lark-4`, `story:spider-build-example`) and f↑ with a `.build.json` open a recording in Spider Paint itself: the console becomes a player (3Draft's story mode, see its APP.md). `models/spider-build-v2.mjs` is now **copied from 3Draft's `app/story.js` by the sync** (one source; change it there); the spec, schema, tests and authoring scripts stay here. It is in the service worker's shell (the page imports it).
+**Stories in the app**: the + scene list's *stories* group (`story:lark-4`, `story:spider-build-example`) and f↑ with a `.build.json` open a recording in Spider Paint itself: the console becomes a player (3Draft's story mode, see its APP.md). `src/spider-build/spider-build-v2.mjs` is now **copied from 3Draft's `app/story.js` by the sync** (one source; change it there); the spec, schema, tests and authoring scripts stay here. It is in the service worker's shell (the page imports it).
 
 `models/lark-4-tutorial.html` loads `models/lark-4.build.json` through
 `models/spider-build-player.mjs` and embeds the generated viewer using its debug bridge.

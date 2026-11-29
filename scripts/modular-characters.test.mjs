@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { merge, instantiate, validate, faceNormal } from '../mcp/engine/index.js';
 import { buildLibrary, buildPack, expandedObjects } from './build-modular-characters.mjs';
-import { characterScene, selectionOf, inspectionScene, PART_SLOTS, COLOR_SLOTS } from '../models/modular-characters/compose.mjs';
+import { characterScene, selectionOf, inspectionScene, PART_SLOTS, COLOR_SLOTS } from '../src/modular-characters/compose.mjs';
 
-const root=new URL('../models/modular-characters/',import.meta.url);
+const root=new URL('../src/modular-characters/',import.meta.url);
+const gallery=new URL('../../3draft-models/modular-characters/',import.meta.url); // the made characters: the shared model library
 const library=JSON.parse(readFileSync(new URL('library.json',root)));
 const extent=(mesh,axis)=>[
   Math.min(...mesh.positions.map(p=>p[axis])),
@@ -88,7 +89,7 @@ test('women have shaped body geometry and remain freely modular across working r
       assert(validate(merge(...expandedObjects(scene).map(o=>o.mesh))).ok,`${body}/${top.id}/${bottom.id}/${shoes.id}`);
     }
   }
-  const pack=buildPack(),saved=JSON.parse(readFileSync(new URL('women.scene.json',root)));
+  const pack=buildPack(),saved=JSON.parse(readFileSync(new URL('women.3draft',gallery)));
   assert.deepEqual(saved,pack.women);
   assert.deepEqual(saved.metadata.designs,women.map(e=>({id:e.id,spec:e.spec})));
   assert.equal(saved.metadata.modularCharacter,undefined,'A group must not claim to be a single character');
@@ -149,7 +150,7 @@ test('thin and fat builds change torso depth, belly and limbs without changing h
     assert.deepEqual(heights[0],heights[1]);
   }
   const pack=buildPack();
-  assert.deepEqual(JSON.parse(readFileSync(new URL('bodies.scene.json',root))),pack.bodies);
+  assert.deepEqual(JSON.parse(readFileSync(new URL('bodies.3draft',gallery))),pack.bodies);
 });
 
 test('robot presets use mechanical geometry, interchangeable frames and shell-controlled indicators',()=>{
@@ -173,7 +174,7 @@ test('robot presets use mechanical geometry, interchangeable frames and shell-co
     }
   }
   assert.equal(positions.size,robots.length,'Robot series must not be palette-only clones');
-  const pack=buildPack(),saved=JSON.parse(readFileSync(new URL('robots.scene.json',root)));
+  const pack=buildPack(),saved=JSON.parse(readFileSync(new URL('robots.3draft',gallery)));
   assert.deepEqual(saved,pack.robots);
   assert.deepEqual(saved.metadata.designs.map(e=>e.id),robots.map(e=>e.id));
   assert.deepEqual(Object.keys(saved.prototypes).sort(),[...new Set(saved.objects.filter(o=>o.proto).map(o=>o.proto))].sort());
@@ -193,7 +194,7 @@ test('colour swaps preserve meshes while remapping skin independently from cloth
 
 test('saved designs preserve separate slots, scale and a small triangle budget',()=>{
   for (const example of library.examples) {
-    const scene=JSON.parse(readFileSync(new URL(`${example.id}.scene.json`,root)));
+    const scene=JSON.parse(readFileSync(new URL(`${example.id}.3draft`,gallery)));
     const generated=characterScene(library,example.spec);
     assert.deepEqual(scene.objects,generated.objects,example.id);
     assert.deepEqual(scene.prototypes,generated.prototypes);
@@ -217,9 +218,9 @@ test('face and exploded inspections keep the chosen geometry and apply placement
 });
 
 test('every example is riggable: the library skeleton, every bone used, a turned character bends as a straight one', async () => {
-  const { characterRig, turnedPose } = await import('../models/modular-characters/compose.mjs');
+  const { characterRig, turnedPose } = await import('../src/modular-characters/compose.mjs');
   const { posed, walkPose, HUMANOID_POSES } = await import('../mcp/engine/index.js');
-  const lib = JSON.parse(readFileSync(new URL('../models/modular-characters/library.json', import.meta.url)));
+  const lib = JSON.parse(readFileSync(new URL('../src/modular-characters/library.json', import.meta.url)));
   for (const ex of lib.examples) {
     const sc = characterScene(lib, ex.spec);
     const rig = characterRig(lib, sc);

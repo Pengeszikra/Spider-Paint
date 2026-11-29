@@ -1,5 +1,5 @@
 // build_story: turn a model (a build_model open_url and / or modelling steps) plus keyframed motions, a camera path and captions
-// into a Spider Build v2 story (models/spider-build-v2.md) that the editor's Stories player and player.html play on a timeline.
+// into a Spider Build v2 story (src/spider-build/spider-build-v2.md) that the editor's Stories player and player.html play on a timeline.
 // Stateless like build_model: the whole story travels packed in the link's #story= fragment (deflate-raw, base64url).
 //
 // Two ways to store the motion, chosen by `mode` (auto picks the first that fits):
@@ -10,7 +10,7 @@
 
 import { pack, unpack, publicTools } from './http.js';
 import { expandInstances } from './scene.js';
-import { validateBuildDocument, sceneAt } from '../models/spider-build-v2.mjs';
+import { validateBuildDocument, sceneAt } from '../src/spider-build/spider-build-v2.mjs';
 
 export class StoryFail extends Error {}
 const fail = (m) => {

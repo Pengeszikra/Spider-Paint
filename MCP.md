@@ -68,7 +68,7 @@ The engine: flat-coloured convex faces, no textures (except screens, below). Y i
 ### Stories: `build_story`
 
 A story is a model on a timeline: assembly, disassembly, an explosion view, a mechanism moving, a camera flight. `build_story`
-writes it in the **Spider Build v2** format ([models/spider-build-v2.md](models/spider-build-v2.md)), the same format as the
+writes it in the **Spider Build v2** format ([src/spider-build/spider-build-v2.md](src/spider-build/spider-build-v2.md)), the same format as the
 LARK–4 assembly and the LARK–4C black-hole scene, so the same players play it: the editor's **Stories** mode (play / pause,
 time slider, steps, speed, recorded camera on / off, captions) and the bare `player.html` ([PLAYER.md](PLAYER.md)). It is
 stateless like `build_model`: the whole story travels packed in the link's `#story=` fragment.
@@ -107,7 +107,7 @@ stateless like `build_model`: the whole story travels packed in the link's `#sto
 - Links over ~200 KB are refused (the result says so): use a larger `sample_ms`, fewer moving objects, or `include_doc`
   and keep the `.build.json` as a file (`player.html?scene=<its address>`).
 - **Inline:** `open_workshop` with `story: <story_token>` (or `story: "story:<name>"` for a story bundled as
-  `models/<name>.build.json`, such as `story:spider-sculpt`) plays it inside the chat, in the native editor's Stories player.
+  a story of the shared model library 3draft-models, such as `story:spider-sculpt`, fetched from https://pengeszikra.github.io/3draft-models/) plays it inside the chat, in the native editor's Stories player.
   A story is a recording, not a shared workshop session: `workshop_state` / `workshop_edit` do not apply to it.
 
 A 91-brick pyramid taken apart from the top (frames mode, ~116 000 characters of link):

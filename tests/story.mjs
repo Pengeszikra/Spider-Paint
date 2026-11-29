@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { handleWorkshopMcp } from '../mcp/workshop-app.js';
 import { unpack } from '../mcp/http.js';
-import { validateBuildDocument, sceneAt } from '../models/spider-build-v2.mjs';
+import { validateBuildDocument, sceneAt } from '../src/spider-build/spider-build-v2.mjs';
 
 const ctx = { origin: 'https://spider-paint.test', fetchText: async () => { throw new Error('no static files in this test'); } };
 let id = 0;

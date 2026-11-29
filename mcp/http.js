@@ -220,7 +220,7 @@ export const publicTools = () => [
 // the deep sky catalogue, read once per warm instance
 let deepSkyCache = null;
 const deepSky = async (ctx) => {
-  if (!deepSkyCache) deepSkyCache = JSON.parse(await ctx.fetchText('/models/deepsky.scene.json'));
+  if (!deepSkyCache) deepSkyCache = JSON.parse(await ctx.fetchText('/models/deepsky.3draft'));
   return deepSkyCache;
 };
 

@@ -54,7 +54,7 @@ export function bundleModules(entries) {
 }
 
 const ENGINE_IMPORT = /^\s*import\s*\{([^}]+)\}\s*from\s*'\.\/engine\/[0-9a-f]+\/index\.js';[^\n]*$/m;
-const STORY_IMPORT = /^\s*import\s*\*\s*as\s+storyFormat\s+from\s*'\.\/models\/spider-build-v2\.mjs';[^\n]*$/m;
+const STORY_IMPORT = /^\s*import\s*\*\s*as\s+storyFormat\s+from\s*'\.\/src\/spider-build\/spider-build-v2\.mjs';[^\n]*$/m;
 const ENGINE_URL = /const ENGINE_URL = new URL\('\.\/engine\/[0-9a-f]+\/index\.js', import\.meta\.url\)\.href;/;
 const must = (s, re, what) => { if (!re.test(s)) throw Error('Native inline: ' + what + ' not found in index.html'); return s; };
 const scriptSafe = (s) => s.replace(/<\/script/gi, '<\\/script');
@@ -68,7 +68,7 @@ export function nativeInlineHTML() {
   // the editor's own modules (import { … } from './src/….js'): bundled with the engine, as named constants
   const SRC_IMPORT = /^[ \t]*import \{([^}]*)\} from '\.\/(src\/[\w/-]+\.js)';[^\n]*$/gm;
   const srcImports = [...html.matchAll(SRC_IMPORT)].map((m) => ({ line: m[0], names: parseNames(m[1]), file: m[2] }));
-  const { source, names: [engineNs, storyNs, ...srcNs] } = bundleModules([engineDir + '/index.js', 'models/spider-build-v2.mjs', ...srcImports.map((x) => x.file)]);
+  const { source, names: [engineNs, storyNs, ...srcNs] } = bundleModules([engineDir + '/index.js', 'src/spider-build/spider-build-v2.mjs', ...srcImports.map((x) => x.file)]);
   const engineNames = parseNames(html.match(ENGINE_IMPORT)[1]);
   srcImports.forEach((x, k) => (html = html.replace(x.line, () => '    const {' + x.names.map((n) => n.original + ':' + n.local).join(',') + '}=' + srcNs[k] + ';')));
   html = html

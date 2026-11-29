@@ -37,7 +37,7 @@ Click a swatch to select it. The sliders change **metal**, **rough**, **alpha**,
 
 ## Characters (the char button)
 
-**char** (scene group) opens the **character panel**: modular low-poly humans and robots, built from interchangeable modules (models/modular-characters/). At the top are the actions (**place**, **edit selected**, **apply to selected**), under them the figure, which turns with a drag; every change shows at once.
+**char** (scene group) opens the **character panel**: modular low-poly humans and robots, built from interchangeable modules (src/modular-characters/). At the top are the actions (**place**, **edit selected**, **apply to selected**), under them the figure, which turns with a drag; every change shows at once.
 
 - **random**: every part and colour at random (a human stays human, a robot robot).
 - **figure**: body (straight, tapered, sturdy, slender, curved, thin, fat, three robot frames), head, face. **hair**: style, colour, an extra (glasses, headset, beard, visor). **clothes**: top, bottom, shoes and the outfit's colours. **skin**.

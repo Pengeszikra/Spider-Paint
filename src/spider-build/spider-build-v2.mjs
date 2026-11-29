@@ -1,7 +1,7 @@
 // (copied from 3Draft app/story.js by scripts/sync.mjs: change it there)
 /** Spider Build v2 (story files, .build.json): dependency-free, shared by the browser and Node authoring tools.
  * The viewer imports it (story mode). Its spec, schema
- * and authoring notes: models/spider-build-v2.md. */
+ * and authoring notes: src/spider-build/spider-build-v2.md. */
 export const FORMAT = 'spider-build-tutorial';
 export const VERSION = 2;
 const copy = value => structuredClone(value);

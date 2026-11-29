@@ -2,7 +2,7 @@
 import base64, json, os, socket, struct, subprocess, tempfile, time, urllib.request
 from pathlib import Path
 
-film=json.loads(Path('models/lark-4c-accident.build.json').read_text())
+film=json.loads(Path('../3draft-models/lark-4c-accident-story.3draft').read_text())
 duration=film['timeline']['durationMs']
 cockpit_capture=next(c['timeMs'] for c in film['result']['debrisDynamics']['captures'] if c['group']=='cockpit')
 
@@ -110,7 +110,7 @@ try:
  # Actual f-up file upload, without a special movie page or an authoring script.
  node=ws.send('DOM.getDocument',{'depth':-1})['root']['nodeId']
  file_node=ws.send('DOM.querySelector',{'nodeId':node,'selector':'#sceneFile'})['nodeId']
- ws.send('DOM.setFileInputFiles',{'nodeId':file_node,'files':[str(Path('models/lark-4c-accident.build.json').resolve())]})
+ ws.send('DOM.setFileInputFiles',{'nodeId':file_node,'files':[str(Path('../3draft-models/lark-4c-accident-story.3draft').resolve())]})
  result=ws.evaluate("new Promise(async resolve=>{for(let n=0;n<150;n++){if(__3draft.story()?.bones)return resolve(true);await new Promise(r=>setTimeout(r,100))}resolve(false)})")
  assert result,'Native file upload did not open the story'
  assert ws.evaluate('window.__audioCreated')==0

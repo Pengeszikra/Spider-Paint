@@ -4,10 +4,11 @@ import { pathToFileURL } from 'node:url';
 import {
   box, merge, instantiate, validate, faceNormal, triangulate, orbit, renderView,
 } from '../mcp/engine/index.js';
-import { characterScene, inspectionScene } from '../models/modular-characters/compose.mjs';
+import { characterScene, inspectionScene } from '../src/modular-characters/compose.mjs';
 
-const output=new URL('../models/modular-characters/',import.meta.url);
-const reference=JSON.parse(readFileSync(new URL('../models/betterman.scene.json',import.meta.url)));
+const output=new URL('../src/modular-characters/',import.meta.url); // the library (code)
+const gallery=new URL('../../3draft-models/modular-characters/',import.meta.url); // the made characters (models + previews)
+const reference=JSON.parse(readFileSync(new URL('../../3draft-models/betterman.3draft',import.meta.url)));
 const referenceY=reference.objects.flatMap(o=>o.mesh.positions.map(p=>p[1]));
 const referenceHeight=Math.max(...referenceY)-Math.min(...referenceY);
 const headFront=.14, faceLift=.002;
@@ -508,18 +509,19 @@ export function buildPack() {
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   mkdirSync(output,{recursive:true});
+  mkdirSync(gallery,{recursive:true});
   const pack=buildPack();
-  const save=(file,value)=>writeFileSync(new URL(file,output),JSON.stringify(value));
-  save('library.json',pack.library);
+  const save=(file,value,dir=gallery)=>writeFileSync(new URL(file,dir),JSON.stringify(value));
+  save('library.json',pack.library,output);
   const all={...pack.scenes,lineup:pack.lineup,women:pack.women,robots:pack.robots,bodies:pack.bodies,heads:pack.headStudy,parts:pack.exploded};
   for (const [id,scene] of Object.entries(all)) {
-    save(`${id}.scene.json`,scene);
+    save(`${id}.3draft`,scene);
     const mesh=merge(...expandedObjects(scene).map(o=>o.mesh)),palette=Object.fromEntries(scene.palette.map(({name,...m})=>[name,m]));
-    writeFileSync(new URL(`${id}.svg`,output),renderView(mesh,orbit({yaw:-.25,pitch:scene.view.cam.pitch}),{
+    writeFileSync(new URL(`${id}.svg`,gallery),renderView(mesh,orbit({yaw:-.25,pitch:scene.view.cam.pitch}),{
       size:id==='lineup'?1100:500,points:false,stroke:'#27313924',background:'#e9e4d8',palette,
     }));
     if (pack.scenes[id]) {
-      writeFileSync(new URL(`${id}-front.svg`,output),renderView(mesh,'front',{size:500,points:false,stroke:'#27313924',background:'#e9e4d8',palette}));
+      writeFileSync(new URL(`${id}-front.svg`,gallery),renderView(mesh,'front',{size:500,points:false,stroke:'#27313924',background:'#e9e4d8',palette}));
       const result=validate(mesh);
       assert(result.ok,`${id}: ${result.notes.join('; ')}`);
     }

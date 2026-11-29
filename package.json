@@ -1,6 +1,6 @@
 {
   "name": "spider-paint",
-  "version": "26.11.26003",
+  "version": "26.11.29001",
   "description": "Spider Paint: the test and community workshop of the 3Draft engine (custom MCP test program)",
   "brand": {
     "repo": "Pengeszikra/spider-paint",
@@ -26,11 +26,11 @@
       "VIM-PLUGIN.md"
     ],
     "share": [
-      "models/spider-build-v2.mjs",
-      "models/spider-build-v2.md",
-      "models/spider-build-v2.schema.json",
-      "models/modular-characters/compose.mjs",
-      "models/modular-characters/library.json"
+      "src/spider-build/spider-build-v2.mjs",
+      "src/spider-build/spider-build-v2.md",
+      "src/spider-build/spider-build-v2.schema.json",
+      "src/modular-characters/compose.mjs",
+      "src/modular-characters/library.json"
     ]
   },
   "license": "MIT",
@@ -87,9 +87,6 @@
     "LICENSE",
     "TRANSFER.md"
   ],
-  "dependencies": {
-    "@vercel/blob": "^2.3.0"
-  },
   "engines": {
     "node": ">=18"
   }

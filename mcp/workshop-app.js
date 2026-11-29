@@ -2,7 +2,7 @@
 // The server validates/forwards commands and records timing; it does NOT build geometry.
 import { buildInfo } from './build-info.js';
 import { performance } from 'node:perf_hooks';
-import { readFileSync } from 'node:fs';
+import { modelText } from './models.js';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 // The workshop only compresses the declarative command history; no 3Draft imports.
 const b64url=buffer=>Buffer.from(buffer).toString('base64url');
@@ -27,7 +27,7 @@ const displayTool={
     properties:{
       steps:{type:'array',description:'Optional modeling operations; omit or pass [] to open an existing scene without editing it',items:{type:'object',properties:{tool:{type:'string',enum:WORKSHOP_TOOLS},args:{type:'object'}},required:['tool']}}, 
       from:{type:'string',description:'workshop_token from previous open_workshop; older #scene links also accepted'},
-      story:{type:'string',description:'play a story: the story_token (or open_url) returned by build_story, or "story:<name>" for a story bundled with spider-paint (models/<name>.build.json); not combined with steps / from'}
+      story:{type:'string',description:'play a story: the story_token (or open_url) returned by build_story, or "story:<name>" for a story of the shared model library (3draft-models: story:lark-4, story:spider-sculpt, ...); not combined with steps / from'}
     }
   },
   annotations:{readOnlyHint:false,openWorldHint:false},
@@ -35,7 +35,7 @@ const displayTool={
 };
 const storyTool={
   name:'build_story',
-  description:'Make an animated story (a Spider Build v2 recording, models/spider-build-v2.md) from a model and play it on a timeline: assembly, disassembly, explosions, mechanisms, fly-throughs. The model: from (a build_model open_url) and / or steps (build_model steps). motions: [{ object | objects: [names] | match: "pyr-*", pivot: "center" (default) | "foot" | [x, y, z], ease, keys: [{ t (ms), move: [dx, dy, dz] (from the object\'s place in the model), rotate: [x, y, z] (degrees about the pivot), scale, ease: smooth (default) | linear | in | out | cut }] }]: each key is a pose relative to where the object stands in the model; before its first key an object holds that key\'s pose, after its last it holds the last (so disassembly: keys from move [0,0,0] to the far place; assembly: the reverse). One motion per object; one motion can name many objects (they move alike). camera: { orbit: { turns (default 0.25), radius, height, center, start_yaw, fov } } (default: a slow orbit round everything) or { keys: [{ t, eye, look_at | yaw + pitch, transition: smoothstep | linear | cut, fov, roll }] }. captions: [{ start, end (ms), text, channel: voiceover | operation | chapter }]. background: "transparent" (nothing behind the model: the page round the player shows through) or a #rrggbb colour (default: the player\'s own). duration_ms (default: the last key + hold_ms 800). shapes: [{ object, keys: [{ t, shape }] }] morphs an object\'s mesh continuously between other objects of the model used as shapes (an extrusion grows, a face scales; the templates are left out). mode: auto (default) | animation (GPU-blended rigid channels, at most 64 distinct motions) | frames (stop-motion every sample_ms, default 80, no limit; only moving objects are stored). Returns open_url (the spider-paint editor playing it in its Stories player: play / pause, time slider, speed, recorded camera on/off, captions), player_url (the bare player.html for an iframe), story_token (pass it to open_workshop story to play it inline), a PNG preview of the start, middle and end (preview_at: up to 6 chosen times in ms instead), and with include_doc the .build.json document itself.',
+  description:'Make an animated story (a Spider Build v2 recording, src/spider-build/spider-build-v2.md) from a model and play it on a timeline: assembly, disassembly, explosions, mechanisms, fly-throughs. The model: from (a build_model open_url) and / or steps (build_model steps). motions: [{ object | objects: [names] | match: "pyr-*", pivot: "center" (default) | "foot" | [x, y, z], ease, keys: [{ t (ms), move: [dx, dy, dz] (from the object\'s place in the model), rotate: [x, y, z] (degrees about the pivot), scale, ease: smooth (default) | linear | in | out | cut }] }]: each key is a pose relative to where the object stands in the model; before its first key an object holds that key\'s pose, after its last it holds the last (so disassembly: keys from move [0,0,0] to the far place; assembly: the reverse). One motion per object; one motion can name many objects (they move alike). camera: { orbit: { turns (default 0.25), radius, height, center, start_yaw, fov } } (default: a slow orbit round everything) or { keys: [{ t, eye, look_at | yaw + pitch, transition: smoothstep | linear | cut, fov, roll }] }. captions: [{ start, end (ms), text, channel: voiceover | operation | chapter }]. background: "transparent" (nothing behind the model: the page round the player shows through) or a #rrggbb colour (default: the player\'s own). duration_ms (default: the last key + hold_ms 800). shapes: [{ object, keys: [{ t, shape }] }] morphs an object\'s mesh continuously between other objects of the model used as shapes (an extrusion grows, a face scales; the templates are left out). mode: auto (default) | animation (GPU-blended rigid channels, at most 64 distinct motions) | frames (stop-motion every sample_ms, default 80, no limit; only moving objects are stored). Returns open_url (the spider-paint editor playing it in its Stories player: play / pause, time slider, speed, recorded camera on/off, captions), player_url (the bare player.html for an iframe), story_token (pass it to open_workshop story to play it inline), a PNG preview of the start, middle and end (preview_at: up to 6 chosen times in ms instead), and with include_doc the .build.json document itself.',
   inputSchema:{type:'object',properties:{
     title:{type:'string'},
     from:{type:'string',description:'the model: an open_url of build_model'},
@@ -106,15 +106,15 @@ async function buildModelPng(id,args,ctx){
   content.unshift({type:'text',text:JSON.stringify(out)});
   return answer(id,{content});
 }
-// a story by its token / open_url, or "story:<name>" bundled with spider-paint (models/<name>.build.json)
-function storyDocOf(story){
+// a story by its token / open_url, or "story:<name>": a story of the shared model library (3draft-models, mcp/models.js)
+const libraryStory=async(name,max=0)=>{
+  try{return await modelText(`story:${name}`,max);}
+  catch(err){throw Error(err.message==='too_large'?'bundled_story_too_large':err.message==='unknown_model'?'unknown_bundled_story':err.message);}
+};
+async function storyDocOf(story){
   const bundled=typeof story==='string'?/^story:([a-z0-9][a-z0-9-]{0,63})$/.exec(story)?.[1]:null;
   let token;
-  if(bundled){
-    let text;
-    try{text=readFileSync(new URL(`../models/${bundled}.build.json`,import.meta.url),'utf8');}catch{throw Error('unknown_bundled_story');}
-    return JSON.parse(text);
-  }
+  if(bundled)return JSON.parse(await libraryStory(bundled));
   token=typeof story==='string'?(/#story=([A-Za-z0-9_-]+)/.exec(story)?.[1]||(/^[A-Za-z0-9_-]+$/.test(story)?story:null)):null;
   if(!token)throw Error('invalid_story_token');
   try{return unpackScene(token);}catch{throw Error('invalid_story_token');}
@@ -203,7 +203,7 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
     if(params.uri!==RESOURCE_URI&&!LEGACY_RESOURCE_URIS.includes(params.uri))return err(id,-32002,'resource not found');
     resourceReads.push({uri:params.uri,at:new Date().toISOString()});if(resourceReads.length>10)resourceReads.shift();
     console.log(JSON.stringify({severity:'INFO',component:'spider-paint-mcp',phase:'resource_read',resource:String(params.uri).slice(0,64),payloadBytes:Buffer.byteLength(widgetHTML)}));
-    return answer(id,{contents:[{uri:params.uri,mimeType:'text/html;profile=mcp-app',text:widgetHTML,_meta:{ui:{csp:{frameDomains:[APP_ORIGIN]}}}}]});
+    return answer(id,{contents:[{uri:params.uri,mimeType:'text/html;profile=mcp-app',text:widgetHTML,_meta:{ui:{csp:{frameDomains:[APP_ORIGIN],connectDomains:['https://pengeszikra.github.io','https://raw.githubusercontent.com']}}}}]});
   }
   if(method==='initialize')return answer(id,{
     protocolVersion:params.protocolVersion||'2025-06-18',
@@ -258,10 +258,7 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
         const bundled=typeof args.story==='string'?/^story:([a-z0-9][a-z0-9-]{0,63})$/.exec(args.story)?.[1]:null;
         let story_token;
         if(bundled){
-          let text;
-          try{text=readFileSync(new URL(`../models/${bundled}.build.json`,import.meta.url),'utf8');}catch{throw Error('unknown_bundled_story');}
-          if(text.length>2000000)throw Error('bundled_story_too_large');
-          story_token=pack(JSON.parse(text));
+          story_token=pack(JSON.parse(await libraryStory(bundled,2000000)));
         }else story_token=typeof args.story==='string'?(/#story=([A-Za-z0-9_-]+)/.exec(args.story)?.[1]||(/^[A-Za-z0-9_-]+$/.test(args.story)?args.story:null)):null;
         if(!story_token||story_token.length>400000)throw Error('invalid_story_token');
         let doc;

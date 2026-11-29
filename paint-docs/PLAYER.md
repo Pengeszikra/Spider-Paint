@@ -18,7 +18,7 @@ instead of the whole editor. The scene files themselves are usually the bigger d
 
 ```html
 <iframe
-  src="https://spider-paint.vercel.app/player.html?scene=models/lark-4.scene.json&bg=transparent&spin=20"
+  src="https://spider-paint.vercel.app/player.html?scene=https://pengeszikra.github.io/3draft-models/lark-4.3draft&bg=transparent&spin=20"
   style="width: 640px; height: 400px; border: 0; background: transparent"
   allowtransparency="true"
   title="LARK-4"></iframe>
@@ -29,8 +29,8 @@ A transparent background works when the iframe itself has no background (as abov
 
 ### Where scenes come from
 
-- the Spider site's own models: `models/lark-4.scene.json`, `models/bridge.scene.json`, `models/lark-4.build.json`, …;
-- the online store: `scene=/api/store?name=<name>` (a scene saved with ☁ in Spider Paint);
+- the site's own models: `models/globe.3draft`, `models/deepsky.3draft`;
+- the shared model library, 3draft-models: `https://pengeszikra.github.io/3draft-models/lark-4.3draft`, `https://pengeszikra.github.io/3draft-models/bridge.3draft`, `https://pengeszikra.github.io/3draft-models/lark-4-story.3draft`, … (its `index.json` lists them all);
 - any other address that allows cross-origin reading (CORS), e.g. a raw GitHub file
   (`https://raw.githubusercontent.com/<user>/<repo>/main/x.scene.json`).
 
@@ -63,7 +63,7 @@ your own comes back with the answer.
 const player = document.querySelector('iframe').contentWindow;
 const send = (cmd, extra = {}) => player.postMessage({ target: 'spider-player', cmd, ...extra }, '*');
 
-send('load', { url: 'models/bridge.scene.json' });
+send('load', { url: 'https://pengeszikra.github.io/3draft-models/bridge.3draft' });
 send('spin', { value: 45 });
 send('background', { value: '#101820' });
 send('seek', { t: 12000, id: 'jump-1' });

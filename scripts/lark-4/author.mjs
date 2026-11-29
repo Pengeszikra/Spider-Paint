@@ -18,7 +18,7 @@ export function panel(at,w,h,d,b,k){const q=[[-w/2+b,-h/2],[w/2-b,-h/2],[w/2,-h/
 export function rod(a,b,r,k,n=10){const d=b.map((v,i)=>v-a[i]),L=Math.hypot(...d),axis=d.map(v=>v/L),ref=Math.abs(axis[1])<.9?[0,1,0]:[1,0,0],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];let up=cross(axis,ref),l=Math.hypot(...up);up=up.map(v=>v/l);return lathe([[0,r],[L,r]],{origin:a,right:axis,up,normal:cross(axis,up)},n,material(k))}
 export function annular(at,axis,sections,k,n=12){const f=frame[axis],p=[];for(let side=0;side<2;side++)for(const [u,r0,r1]of sections)for(let i=0;i<n;i++){const a=i*2*Math.PI/n,r=side?r1:r0;p.push(at.map((v,j)=>v+u*f.right[j]+r*(Math.cos(a)*f.up[j]+Math.sin(a)*f.normal[j])))}const S=sections.length,b=S*n,faces=[];for(let a=0;a<S-1;a++)for(let i=0;i<n;i++){const j=(i+1)%n;faces.push({v:[a*n+i,a*n+j,(a+1)*n+j,(a+1)*n+i],...material(k)},{v:[b+a*n+i,b+(a+1)*n+i,b+(a+1)*n+j,b+a*n+j],...material('rubber')})}for(let i=0;i<n;i++){const j=(i+1)%n;faces.push({v:[i,b+i,b+j,j],...material(k)});const t=(S-1)*n;faces.push({v:[t+i,t+j,b+t+j,b+t+i],...material(k)})}return{positions:p,faces}}
 export const footprints={outer:[[-1.65,-3],[1.65,-3],[2.05,-2.5],[2.05,1.8],[1.45,3.3],[.95,3.8],[-.95,3.8],[-1.45,3.3],[-2.05,1.8],[-2.05,-2.5]],inner:[[-1.55,-2.7],[1.55,-2.7],[1.78,-2.45],[1.78,1.65],[1.25,2.9],[.8,3.3],[-.8,3.3],[-1.25,2.9],[-1.78,1.65],[-1.78,-2.45]]};
-const path=new URL('models/lark-4-tutorial.json',root);
+const path=new URL('../3draft-models/authoring/lark-4-tutorial.json',root);
 const journal=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):{format:'spider-build-tutorial',version:1,title:"LARK–4 — four-person lander",units:'metres',palette,chapters:[],events:[],createdAt:new Date().toISOString()};
 const state=new Map();for(const e of journal.events){if(e.after)state.set(e.name,e.after);else if(e.method==='remove')state.delete(e.name)}
 const commands=[];
@@ -285,5 +285,5 @@ if(!stages[chapter])throw Error(`Chapter ${chapter} is not authored yet`);
 if(journal.chapters.some(c=>c.id===chapter))throw Error(`Chapter ${chapter} was already executed`);
 const meta=stages[chapter]();
 const pending={id:chapter,...meta,palette,commands};
-writeFileSync(new URL('models/lark-4-pending.json',root),JSON.stringify(pending));
+writeFileSync(new URL('../3draft-models/authoring/lark-4-pending.json',root),JSON.stringify(pending));
 process.stdout.write(JSON.stringify({...pending,commands:commands.map(({method,args,name})=>({method,args,name}))}));

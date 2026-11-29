@@ -2,10 +2,10 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {exportBuild} from './export-build.mjs';
 import {merge,validate,instantiate,bounds,renderView,orbit} from '../../mcp/engine/index.js';
-const root=new URL('../../',import.meta.url),journalPath=new URL('models/lark-4-tutorial.json',root),j=JSON.parse(readFileSync(journalPath,'utf8'));
+const root=new URL('../../',import.meta.url),journalPath=new URL('../3draft-models/authoring/lark-4-tutorial.json',root),j=JSON.parse(readFileSync(journalPath,'utf8'));
 const map=new Map;for(const event of j.events){if(event.after)map.set(event.name,event.after);else if(event.method==='remove')map.delete(event.name)}
 const objects=[...map.values()];
-const live=JSON.parse(readFileSync(new URL('models/lark-4-live-verification.json',root),'utf8')).objects;
+const live=JSON.parse(readFileSync(new URL('../3draft-models/authoring/lark-4-live-verification.json',root),'utf8')).objects;
 if(live.length!==objects.length)throw Error('Live construction and replay have different object counts');
 let maxError=0;for(const object of objects){const actual=live.find(o=>o.name===object.name);if(!actual)throw Error(`Live object missing: ${object.name}`);if(JSON.stringify(actual.mesh.faces.map(f=>f.v))!==JSON.stringify(object.mesh.faces.map(f=>f.v)))throw Error(`Topology mismatch: ${object.name}`);object.mesh.positions.forEach((p,i)=>p.forEach((x,k)=>maxError=Math.max(maxError,Math.abs(x-actual.mesh.positions[i][k]))));const v=validate(object.mesh);if(!v.ok)throw Error(`${object.name}: ${v.notes}`)}
 if(maxError>1e-8)throw Error(`Replay differs from live geometry by ${maxError}`);
@@ -21,8 +21,8 @@ const bb=bounds(all);
 const main={format:'3draft-scene',version:2,name:extended?'LARK–4C — crew and cargo lander':'LARK–4 — four-person lander',palette:j.palette,...pack(objects),view:{render:'webgpu',edges:false,light:true,glow:false,smooth:true,studio:true,cam:{center:extended?bb.center:[.45,2.45,.1],radius:extended?bb.radius*.93:5.25,yaw:-.65,pitch:.31}}};
 const cutaway={...main,name:extended?'LARK–4C — cargo and quarters cutaway':'LARK–4 — cabin cutaway',...pack(inside),view:{...main.view,cam:{...main.view.cam,yaw:.65,pitch:.48}}};
 for(const s of [main,cutaway])for(const o of s.objects){const m=o.proto?instantiate(s.prototypes[o.proto].lods[0],o):o.mesh;if(!validate(m).ok)throw Error(`Invalid packed object: ${o.name}`)}
-writeFileSync(new URL('models/lark-4.scene.json',root),JSON.stringify(main));
-writeFileSync(new URL('models/lark-4-cutaway.scene.json',root),JSON.stringify(cutaway));
+writeFileSync(new URL('../3draft-models/lark-4.3draft',root),JSON.stringify(main));
+writeFileSync(new URL('../3draft-models/lark-4-cutaway.3draft',root),JSON.stringify(cutaway));
 j.cutawayPrefixes=prefixes;j.finishedAt=new Date().toISOString();j.final={objects:objects.length,chapters:j.chapters.length,operations:j.events.length,bounds:{min,max,size},geometrySha256:fingerprint(objects),liveReplayMaximumError:maxError,crew:4,units:'metres',glassAlpha:.1};
 if(extended){
  j.title="LARK–4C — crew and cargo lander";j.shortTitle='LARK–4C';
@@ -44,5 +44,5 @@ if(extended){
  writeFileSync('/tmp/lark-4-hangar-view.svg',renderView(merge(...hangar.map(o=>o.mesh)),orbit({yaw:.60,pitch:.52}),opts));
  writeFileSync('/tmp/lark-4-quarters-view.svg',renderView(merge(...quarters.map(o=>o.mesh)),orbit({yaw:.75,pitch:.68}),opts));
 }
-writeFileSync(new URL('models/lark-4-verification.json',root),JSON.stringify({...j.final,nativePrototypes:Object.keys(main.prototypes).length,nativeInstances:main.objects.filter(o=>o.proto).length,cutawayObjects:inside.length},null,2));
+writeFileSync(new URL('../3draft-models/authoring/lark-4-verification.json',root),JSON.stringify({...j.final,nativePrototypes:Object.keys(main.prototypes).length,nativeInstances:main.objects.filter(o=>o.proto).length,cutawayObjects:inside.length},null,2));
 console.log(JSON.stringify({...j.final,nativePrototypes:Object.keys(main.prototypes).length,nativeInstances:main.objects.filter(o=>o.proto).length,cutawayObjects:inside.length},null,2));

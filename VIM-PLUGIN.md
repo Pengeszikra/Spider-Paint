@@ -77,7 +77,7 @@ The 3D scene with the bridge opens on the right.
 | Leave spider-paint | Enter, `/q`, Enter (or Ctrl+C) |
 | Go to the other window | Ctrl+W, then `w` |
 | Leave Vim altogether | `:qa!` and Enter |
-| Watch a scene file live | `vim ~/Spider-Paint/models/bridge.scene.json`, then `:SpiderPaint`; every save (`:w`) updates the 3D view |
+| Watch a scene file live | `vim ~/Spider-Paint/models/globe.3draft`, then `:SpiderPaint`; every save (`:w`) updates the 3D view |
 
 ## Updating
 

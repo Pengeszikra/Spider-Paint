@@ -20,7 +20,7 @@ const opt = (n, d) => {
 };
 const named = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--'))) ?? 'globe';
 const root = new URL('..', import.meta.url);
-const file = /\.(json|3draft)$/.test(named) ? named : new URL(`models/${named}.scene.json`, root);
+const file = /\.(json|3draft)$/.test(named) ? named : new URL(`models/${named}.3draft`, root);
 const s = JSON.parse(await Deno.readTextFile(file));
 if (s.vehicle === 'starship' || s.start?.eye) throw new Error(`${named} is a sky; this test draws model scenes (globe, a .json model)`);
 

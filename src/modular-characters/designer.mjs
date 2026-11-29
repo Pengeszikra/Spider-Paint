@@ -1,4 +1,6 @@
 import { PART_SLOTS, COLOR_SLOTS, characterScene, inspectionScene } from './compose.mjs';
+// the made characters (previews and .3draft scenes) live in the shared model library
+const GALLERY='https://pengeszikra.github.io/3draft-models/modular-characters/';
 
 const $=id=>document.getElementById(id);
 const labelOf=example=>`${example.name}${example.kind==='robot'?' (robot)':example.presentation==='woman'?' (woman)':''}`;
@@ -41,13 +43,13 @@ function usePreset(id) {
   if (!example) throw new Error(`Unknown preset: ${id}`);
   selection={...example.spec};$('preset').value=id;
   for (const key of [...PART_SLOTS,...COLOR_SLOTS]) $(key).value=selection[key];
-  $('fallback').src=`${id}.svg`;$('fallback').alt=labelOf(example);
+  $('fallback').src=`${GALLERY}${id}.svg`;$('fallback').alt=labelOf(example);
   render();
 }
 function fillGallery() {
   $('designs').replaceChildren(...library.examples.map(example=>{
     const article=document.createElement('article');
-    const image=document.createElement('img');image.src=`${example.id}.svg`;image.alt=labelOf(example);image.loading='lazy';
+    const image=document.createElement('img');image.src=`${GALLERY}${example.id}.svg`;image.alt=labelOf(example);image.loading='lazy';
     const caption=document.createElement('div');caption.className='caption';
     const title=document.createElement('h3');title.textContent=example.name;
     const description=document.createElement('p');
@@ -57,11 +59,11 @@ function fillGallery() {
     const links=document.createElement('div');links.className='links';
     for (const [label,href] of [
       ['Open 3D',`../../?scene=modular-characters/${example.id}`],
-      ['Front view',`${example.id}-front.svg`],
-      ['Scene JSON',`${example.id}.scene.json`],
+      ['Front view',`${GALLERY}${example.id}-front.svg`],
+      ['Scene (.3draft)',`${GALLERY}${example.id}.3draft`],
     ]) {
       const link=document.createElement('a');link.textContent=label;link.href=href;
-      if (label==='Scene JSON') link.download='';
+      if (label==='Scene (.3draft)') link.download='';
       links.append(link);
     }
     caption.append(title,description,button,links);article.append(image,caption);return article;

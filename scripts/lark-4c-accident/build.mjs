@@ -2,12 +2,12 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {instantiate,humanoidRig,boneMatrices,box} from '../../mcp/engine/index.js';
-import {validateBuildDocument,sceneAt} from '../../models/spider-build-v2.mjs';
+import {validateBuildDocument,sceneAt} from '../../src/spider-build/spider-build-v2.mjs';
 import {matrix,compose,fragmentFrame,cameraAt,pilotPose,sub,norm,add,scale,debrisTrajectory,discNormal} from './motion.mjs';
 const root=new URL('../../',import.meta.url),read=p=>JSON.parse(readFileSync(new URL(p,root),'utf8'));
 const sequence=read('scripts/lark-4c-accident/sequence.json');
-const shipSource=read('models/lark-4.scene.json'),pilotSource=read('models/betterman.scene.json'),sky=read('models/deepsky.scene.json');
-const journal=read('models/lark-4-tutorial.json'),names=new Set(sequence.ship.groups.flatMap(g=>g.objects));
+const shipSource=read('../3draft-models/lark-4.3draft'),pilotSource=read('../3draft-models/betterman.3draft'),sky=read('../3draft-models/deepsky.3draft');
+const journal=read('../3draft-models/authoring/lark-4-tutorial.json'),names=new Set(sequence.ship.groups.flatMap(g=>g.objects));
 const ship=shipSource.objects.filter(o=>names.has(o.name)).map(o=>({name:o.name,mesh:o.mesh??instantiate(shipSource.prototypes[o.proto].lods[0],o)}));
 if(ship.length!==names.size)throw Error('The source ship no longer matches the recorded fragment names.');
 for(const o of ship.filter(o=>/gate\/leaf|access\/pressure-door/.test(o.name))){const first=journal.events.find(e=>e.name===o.name&&e.after);if(first)o.mesh=first.after.mesh;}
@@ -99,12 +99,12 @@ const doc={$schema:'./spider-build-v2.schema.json',format:'spider-build-tutorial
  chapters:sequence.tracks.camera.shots.map(s=>({id:s.id,title:s.title,startMs:s.start*1000,endMs:s.end*1000})),
  tracks:{construction:{steps},animation:{timesMs,channels,bindings},camera:{initialPose:keyframes[0].pose,keyframes,presets:{}},narration:{cues:sequence.tracks.narration.cues.map((c,i)=>({id:`caption-${i}`,startMs:c.start*1000,endMs:c.end*1000,channel:'operation',language:'en',text:(c.speaker?c.speaker+': ':'')+c.text}))}},
  result:{pilot:'Betterman',pilotStandingHeight:1.8,shipObjects:ship.length,fragments:sequence.ship.groups.length,shots:7,silent:true,
- environmentSource:'models/deepsky.scene.json',blackHoleSource:sourceHole.name,blackHoles:1,backgroundPoints:cloud.n,planets:0,
+ environmentSource:'deepsky.3draft',blackHoleSource:sourceHole.name,blackHoles:1,backgroundPoints:cloud.n,planets:0,
  lighting:{...sequence.lighting,glow:true,studio:false,redLamps:roofLamps.length+cabinLamps.length},allFragmentsCaptured:true,
  debrisDynamics:{...sequence.blackHole.debrisDynamics,planeNormal:discNormal(sequence),capturedGroups:captures.length,captures:captures.map(c=>({group:c.group.id,timeMs:Math.ceil(c.time*1000)}))},
  sourceShipSha256:createHash('sha256').update(JSON.stringify(shipSource)).digest('hex')}};
 validateBuildDocument(doc);
-writeFileSync(new URL('models/lark-4c-accident.build.json',root),JSON.stringify(doc));
+writeFileSync(new URL('../3draft-models/lark-4c-accident-story.3draft',root),JSON.stringify(doc));
 const snapshot={...environment,name:doc.metadata.title,palette,objects:[...environment.objects,...sceneAt(doc,0)]};
-writeFileSync(new URL('models/lark-4c-accident.scene.json',root),JSON.stringify(snapshot));
-console.log(JSON.stringify({story:'models/lark-4c-accident.build.json',bytes:JSON.stringify(doc).length,channels:channels.length,frames:timesMs.length,backgroundPoints:cloud.n,blackHoles:1,planets:0,audio:0}));
+writeFileSync(new URL('../3draft-models/lark-4c-accident.3draft',root),JSON.stringify(snapshot));
+console.log(JSON.stringify({story:'../3draft-models/lark-4c-accident-story.3draft',bytes:JSON.stringify(doc).length,channels:channels.length,frames:timesMs.length,backgroundPoints:cloud.n,blackHoles:1,planets:0,audio:0}));

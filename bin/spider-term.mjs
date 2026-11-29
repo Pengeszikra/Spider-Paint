@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // spider-paint in a terminal: a scene file drawn with 24-bit colour half blocks (two pixels a character cell).
 //   spider-term [scene] [--once] [--spin] [--flat] [--cols N --rows N] [--yaw deg --pitch deg]
-// scene: a path (.json / .3draft) or a name of models/ (bridge, globe, human…); default: bridge.
+// scene: a path (.json / .3draft), a name of models/ (globe, deepsky) or of the shared library 3draft-models (lark-4,
+// bridge, human…: https://github.com/Pengeszikra/3draft-models); default: globe.
 //
 // Zen: only the picture, no text on it. The mouse is the program's (the terminal does not select the picture):
 //   drag: turn · wheel: zoom · the object under the pointer lights up · click: turn round it (empty space: the whole scene)
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { merge, bounds } from '../engine/45789c908f86/mesh.js';
 import { instantiate } from '../engine/45789c908f86/instances.js';
 import { BUILTIN_MATERIALS } from '../mcp/materials.js';
+import { modelText } from '../mcp/models.js';
 import { rasterize, rasterSky, lookAtAngles, ansiLines, fitZoom } from '../src/term-render.js';
 import { createHelpView } from './term-help.mjs';
 import { helpBlocks, helpSections } from '../src/md/help.js';
@@ -25,7 +27,7 @@ const opt = (name, d) => {
   return i >= 0 && argv[i + 1] !== undefined ? Number(argv[i + 1]) : d;
 };
 const VALUED = ['--cols', '--rows', '--yaw', '--pitch', '--url'];
-const named = argv.find((a, i) => !a.startsWith('--') && !VALUED.includes(argv[i - 1])) ?? 'bridge';
+const named = argv.find((a, i) => !a.startsWith('--') && !VALUED.includes(argv[i - 1])) ?? 'globe';
 
 // The app way (the default when a Chrome is found): the real spider-paint in a headless Chrome, every key works
 // (bin/term-app.mjs). --native: this file's own renderer (a viewer: the mouse turns and picks, Enter a few commands).
@@ -51,12 +53,17 @@ if (!flag('native') && !flag('once') && process.stdout.isTTY && process.stdin.is
   await new Promise((r) => setTimeout(r, 1500));
 }
 const MODELS = join(root, 'models');
-const modelNames = () => readdirSync(MODELS).filter((f) => f.endsWith('.scene.json')).map((f) => f.replace(/\.scene\.json$/, '')).sort();
-const fileOf = (n) => {
-  for (const f of [n, resolve(n), join(MODELS, n), join(MODELS, `${n}.scene.json`), join(MODELS, `${n}.json`)]) if (existsSync(f) && /\.(json|3draft)$/.test(f)) return f;
+const modelNames = () => readdirSync(MODELS).filter((f) => f.endsWith('.3draft')).map((f) => f.replace(/\.3draft$/, '')).sort();
+// a scene by path or name: this project's models/ (globe, deepsky) first, then the shared library (3draft-models)
+const sourceOf = async (n) => {
+  for (const f of [n, resolve(n), join(MODELS, n), join(MODELS, `${n}.3draft`)]) if (existsSync(f) && /\.(json|3draft)$/.test(f)) return f;
   const near = modelNames().filter((m) => m.includes(n));
-  if (near.length) return join(MODELS, `${near[0]}.scene.json`);
-  throw new Error(`no scene "${n}" (a .json / .3draft path, or a models/ name)`);
+  if (near.length) return join(MODELS, `${near[0]}.3draft`);
+  try {
+    return { file: `3draft-models/${n}`, text: await modelText(n) };
+  } catch (err) {
+    throw new Error(`no scene "${n}" (a .json / .3draft path, a models/ name, or a 3draft-models scene: ${err.message})`);
+  }
 };
 const hexRgb = (h) => {
   const f = String(h ?? '#c8c8c8').replace('#', '').padEnd(6, '0');
@@ -88,8 +95,9 @@ const loadSky = (s, file) => {
   return { sky: { points: pts, eye, start }, objects: [], name: s.name ?? file.split('/').pop() };
 };
 // a scene file -> one mesh, its palette and its objects (name + the range of their faces in the mesh)
-const load = (file) => {
-  const s = JSON.parse(readFileSync(file, 'utf8'));
+const load = (src) => {
+  const file = typeof src === 'string' ? src : src.file;
+  const s = JSON.parse(typeof src === 'string' ? readFileSync(src, 'utf8') : src.text);
   if (s.vehicle === 'starship' || s.start?.eye || (s.prototypes && (s.objects?.length ?? 0) > 1500)) return loadSky(s, file);
   const meshes = [], objects = [];
   let face = 0;
@@ -106,7 +114,7 @@ const load = (file) => {
   return { mesh: merge(...meshes), palette, objects, name: s.name ?? file.split('/').pop() };
 };
 
-let scene = load(fileOf(named));
+let scene = load(await sourceOf(named));
 const D = Math.PI / 180;
 const view = { yaw: opt('yaw', -34) * D, pitch: opt('pitch', 26) * D, zoom: 1, fit: scene.sky ? null : bounds(scene.mesh), fov: 60 * D };
 const skyStart = () => {
@@ -226,17 +234,17 @@ const run = (text) => {
     case 'l':
     case 'load':
       if (!arg) return note(`scenes: ${modelNames().join(' ')}`);
-      try {
-        scene = load(fileOf(arg));
+      note(`loading ${arg}…`);
+      sourceOf(arg).then((src) => {
+        scene = load(src);
         hover = -1;
         aim(null);
         shown = [];
         skyStart();
         fitStart();
-        return note(scene.sky ? `${scene.name}: ${scene.sky.points.filter((p) => p.name).length} sky objects (seen from the start)` : `${scene.name}: ${scene.objects.length} objects, ${scene.mesh.faces.length} faces`);
-      } catch (e) {
-        return note(e.message);
-      }
+        note(scene.sky ? `${scene.name}: ${scene.sky.points.filter((p) => p.name).length} sky objects (seen from the start)` : `${scene.name}: ${scene.objects.length} objects, ${scene.mesh.faces.length} faces`);
+      }).catch((e) => note(e.message));
+      return;
     case 'view': {
       const v = VIEWS[arg];
       if (!v) return note('front back left right top bottom iso');

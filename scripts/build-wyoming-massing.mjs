@@ -191,7 +191,7 @@ const all=merge(...expanded.map(o=>o.mesh)),bb=bounds(all),lo=[0,1,2].map(i=>Mat
 const view={render:'webgpu',edges:false,light:true,glow:false,smooth:false,studio:true,cam:{center:bb.center,radius:bb.radius*.91,yaw:.42,pitch:.12}};
 const scene={format:'3draft-scene',version:2,name:'WU-3463 Wyoming — principal masses',palette,prototypes,view,objects};
 const root=new URL('../',import.meta.url);
-writeFileSync(new URL('models/wyoming-massing.scene.json',root),JSON.stringify(scene));
+writeFileSync(new URL('../3draft-models/wyoming-massing.3draft',root),JSON.stringify(scene));
 writeFileSync('/tmp/wyoming-massing-expanded.scene.json',JSON.stringify({format:'3draft-scene',version:1,objects:expanded}));
 const materials=Object.fromEntries(palette.map(({name,...m})=>[name,m]));
 const opts={points:false,palette:materials,stroke:'#12212a35',background:'#dce2df'};

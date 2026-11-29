@@ -28,14 +28,14 @@ Faces, hair and accessories are fitted per head; tops, bottoms and shoes per bod
   (`posed()`, `boneMatrices()`, the viewer's pose mode J). The skeleton of each body is in `library.json` (`rigs`), made by
   the generator from the same numbers as the body; every vertex follows one bone (upper arm, forearm, hand, thigh, shin,
   foot, root, spine, head). `turnedPose(pose, yaw)` turns a pose made for a figure looking to +z to a turned character.
-- `index.html` + `designer.mjs`: the designer page (`/models/modular-characters/`). It picks the parts and shows the
+- `index.html` + `designer.mjs`: the designer page (`/src/modular-characters/`). It picks the parts and shows the
   character, and opens it in the app.
 - `<id>.scene.json`: the 22 ready-made characters. `lineup`, `women`, `robots`: groups of them. `bodies`, `heads`,
   `parts`: every module side by side. `*.svg`: their pictures (`-front` is the front view).
 - `cast.json`: named characters (crew, residents, robots) as selections, for scenes that need a cast.
 - `reference/`: the pictures the modelling started from.
 
-In the app the groups and module sheets are in the "+ scene" list (models/index.json), and any character opens as
+The made characters (`.3draft` scenes and SVG previews) live in the shared model library, [3draft-models/modular-characters](https://github.com/Pengeszikra/3draft-models/tree/main/modular-characters); this folder keeps the library (`library.json`), `compose.mjs` and the designer page. In the app the groups and module sheets are in the "+ scene" list (under 3draft-models), and any character opens as
 `?scene=modular-characters/<id>`.
 
 ## Building and testing

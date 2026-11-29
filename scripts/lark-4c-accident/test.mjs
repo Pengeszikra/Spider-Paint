@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validate,humanoidRig,merge,instantiate} from '../../mcp/engine/index.js';
-import {normalizeBuildDocument,animationAt,animationSkin,constructionAt,sceneAt,cameraAt} from '../../models/spider-build-v2.mjs';
+import {normalizeBuildDocument,animationAt,animationSkin,constructionAt,sceneAt,cameraAt} from '../../src/spider-build/spider-build-v2.mjs';
 import {fragmentFrame,shipFrame,point,sub,add,scale,dot,cross,norm,discNormal,discHeight,debrisAcceleration,debrisState,debrisTrajectory} from './motion.mjs';
 const read=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url),'utf8'));
-const doc=normalizeBuildDocument(read('models/lark-4c-accident.build.json')),sky=read('models/deepsky.scene.json'),sequence=read('scripts/lark-4c-accident/sequence.json');
+const doc=normalizeBuildDocument(read('../3draft-models/lark-4c-accident-story.3draft')),sky=read('../3draft-models/deepsky.3draft'),sequence=read('scripts/lark-4c-accident/sequence.json');
 test('one native self-contained story contains the ship, pilot, independent animation and seven camera shots',()=>{
  assert.equal(doc.format,'spider-build-tutorial');assert.equal(doc.chapters.length,7);
  assert.equal(doc.tracks.animation.channels.length,49);assert.equal(doc.scene.objects.length,566);

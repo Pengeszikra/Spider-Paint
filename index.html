@@ -664,22 +664,16 @@
       body.pal:not(.pwa) footer.console .read, body.pal #editbar { left: calc(50% - var(--palR) / 2); }
       body.split.pal:not(.pwa) footer.console .read, body.split.pal #editbar { left: calc(50% + (var(--splitW) - var(--palR)) / 2); }
     }
-    #sceneCloud.cloud-err { background: #8a2a14; color: #ffe2d6; }
-    #storeKeyBox { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); }
-    #storeKeyBox form { display: grid; gap: 8px; min-width: min(360px, 90vw); padding: 16px; background: var(--panel, #1b1c17); color: var(--fg, #eee); border: 1px solid var(--line, #444); border-radius: 8px; font: inherit; }
-    #storeKeyBox span { opacity: 0.7; font-size: 0.85em; }
-    #storeKeyBox input { font: inherit; padding: 6px 8px; background: #0e0f0c; color: inherit; border: 1px solid var(--line, #444); border-radius: 4px; }
-    #storeKeyBox div { display: flex; gap: 8px; justify-content: flex-end; }
     .page-ask { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); }
     .page-ask form { display: grid; gap: 10px; max-width: min(440px, 90vw); padding: 16px; background: var(--panel, #1b1c17); color: var(--fg, #eee); border: 1px solid var(--line, #444); border-radius: 8px; font: inherit; }
     .page-ask span { opacity: 0.8; font-size: 0.9em; line-height: 1.4; }
     .page-ask div { display: flex; gap: 8px; justify-content: flex-end; }
     .page-ask .danger { background: #8a2a14; color: #ffe2d6; }
-    #cmdToast, #cloudToast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 40; max-width: min(640px, 92vw); padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 0.9em; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
-    #cmdToast.busy, #cloudToast.busy { background: #24303a; color: #cfe6f0; }
-    #cmdToast.ok, #cloudToast.ok { background: #1d3a26; color: #c9f2d4; }
-    #cmdToast.info, #cloudToast.info { background: #33332c; color: #e6e2d0; }
-    #cmdToast.err, #cloudToast.err { background: #5a1c10; color: #ffd9cc; }
+    #cmdToast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 40; max-width: min(640px, 92vw); padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 0.9em; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
+    #cmdToast.busy { background: #24303a; color: #cfe6f0; }
+    #cmdToast.ok { background: #1d3a26; color: #c9f2d4; }
+    #cmdToast.info { background: #33332c; color: #e6e2d0; }
+    #cmdToast.err { background: #5a1c10; color: #ffd9cc; }
 </style>
 </head>
 <body>
@@ -754,7 +748,7 @@
     <!-- the actions first: place, take back, apply (the preview and the choices follow) -->
     <div class="crow"><button id="charPlace" type="button" class="red" title="Put the character down at the cross, facing you (one undo step): a group of instances of the library's modules">place</button><button id="charPick" type="button" class="slate" title="Take the placed character under the cross (or the target) back into the panel">edit selected</button><button id="charApply" type="button" class="cream" disabled>apply to selected</button></div>
     <div id="charView" title="Drag: turn the figure round"></div>
-    <div class="crow"><button type="button" id="charRandom" class="teal" title="Another character: every part and colour chosen at random (humans stay human, robots robot)">random</button><button type="button" id="charDesigner" class="slate" title="The modular character designer page (models/modular-characters/): every module, the line-up, the face and exploded views">designer ↗</button></div>
+    <div class="crow"><button type="button" id="charRandom" class="teal" title="Another character: every part and colour chosen at random (humans stay human, robots robot)">random</button><button type="button" id="charDesigner" class="slate" title="The modular character designer page (src/modular-characters/): every module, the line-up, the face and exploded views">designer ↗</button></div>
     <div id="charControls"></div>
     <div class="crow"><input id="charName" type="text" placeholder="name" maxlength="40" spellcheck="false" autocapitalize="off" aria-label="Character name"><button id="charSave" type="button" class="cream" title="Save this selection under the name (this browser)">save</button><select id="charLib" aria-label="Saved characters"></select><button id="charForget" type="button" class="slate" title="Forget the saved character of this name">forget</button></div>
     <p id="charNote" class="note"></p>
@@ -914,8 +908,7 @@
         <span class="row">
           <select id="examples" aria-label="Add an example or a saved scene to the scene" title="Add an example or a saved scene to the scene">
           <option value="">+ scene</option>
-        <optgroup id="savedGroup" label="saved here" hidden></optgroup>
-        <optgroup id="cloudGroup" label="online (the store: from anywhere)" hidden></optgroup></select>
+        <optgroup id="savedGroup" label="saved here" hidden></optgroup></select>
           <button id="mergeSw" type="button" class="sw on" title="Loading a scene (the list, f↑): on adds it to what is there, off clears the scene first and loads it alone"><i></i>merge</button>
           <select id="vehicle" aria-label="Vehicle: how the camera moves" title="Vehicle: how the camera moves in this scene. starship: T / Tab only turn the ship, it keeps its speed, brakes to the target's surface, 0 orbit / gravity. car: drives on the ground (two fingers: sideways the wheel, up / down the throttle). A scene file may set it (vehicle)">
           <option value="">– vehicle</option>
@@ -927,13 +920,12 @@
         <span class="row">
           <input id="sceneName" type="text" placeholder="name" maxlength="40" spellcheck="false" autocapitalize="off" aria-label="Name of the scene to save" title="The name a scene is saved under here (empty: a dated name)">
           <button id="sceneSave" type="button" class="cream ic" title="Save the scene on this computer (this browser) under that name; it then shows in the list" aria-label="Save scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14l3 3v15H3V3h1M7 3v7h10V3M7 21v-8h10v8M9 6h6"/></svg></button>
-          <button id="sceneCloud" type="button" class="teal" hidden title="Save the scene online, in the store, under that name: then every device opens it from the list (online). The first time it asks for the store's key. Shift+click: take that name out of the store">☁</button>
           <button id="sceneDown" type="button" class="cream" title="Download the scene as a .3draft file (3Draft scene JSON)">f↓</button>
           <button id="sceneOpen" type="button" class="cream" title="Add a scene from a .json file">f↑</button>
           <button id="svgBtn" type="button" class="cream" title="SVG export: the view as an SVG picture, or an animated SVG (a turntable, or a part of the story's timeline)">svg</button>
           <button id="sceneForget" type="button" class="slate" title="Forget the saved scene with the name in the box">✕</button>
           <button id="boolBtn" type="button" class="slate" title="Boolean: select two objects (B), then this; the first taken is A, the second B">bool</button>
-          <button id="charBtn" type="button" class="teal ic" title="Characters: modular low-poly humans and robots (models/modular-characters/): 20 ready ones, or every part and colour chosen; placed as a group of instances of the library's modules" aria-label="Character builder">🧍</button>
+          <button id="charBtn" type="button" class="teal ic" title="Characters: modular low-poly humans and robots (src/modular-characters/): 20 ready ones, or every part and colour chosen; placed as a group of instances of the library's modules" aria-label="Character builder">🧍</button>
           <input id="sceneFile" type="file" accept=".3draft,.json,application/json" hidden>
         </span>
       </span>
@@ -999,7 +991,7 @@
 
   <script type="module">
     import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, buildCharacter, normalizeCharacter, variateCharacter, CHARACTER_VERSION, CHARACTER_PRESETS, CHARACTER_RANGES, FACE_SHAPES, HAIR_STYLES, BEARD_STYLES, OUTFITS, PROPS as CHAR_PROPS, CHARACTER_SKINS, CHARACTER_HAIRS, CHARACTER_CLOTHS, characterPalette, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/45789c908f86/index.js';
-    import * as storyFormat from './models/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
+    import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
@@ -2245,7 +2237,7 @@
         ...r,
         right: how === 'merge' ? 'add' : 'open alone',
         take: () => {
-          if (r.value.startsWith('saved:') || r.value.startsWith('cloud:')) nameEl.value = r.value.slice(6);
+          if (r.value.startsWith('saved:')) nameEl.value = r.value.slice(6);
           addExample(r.value, how).catch((e) => sceneNote(`scene: ${e.message}`));
         },
       }));
@@ -5026,21 +5018,51 @@
         return {};
       }
     };
-    // The scene list (the "+ scene" select and the phone's Exa menu) comes from models/index.json, so every project lists its
-    // own models: { scenes: [{ value, label, group? }], menu: [names], offline: [model files] }. Inline (srcdoc) it is packaged.
+    // The scene list (the "+ scene" select and the phone's Exa menu): this project's own models (models/index.json: the globe
+    // and the deep sky, { scenes: [{ value, label, group?, file? }], menu: [names], offline: [model files] }; inline (srcdoc) it
+    // is packaged), then the shared library, 3draft-models (its index.json; ?models=<url> points elsewhere). Every model is a
+    // .3draft file; what it is (scene, story, game, sky) is its value's prefix in the list and its own `format` field.
     const MODELS_INDEX = (globalThis.__MODELS_INDEX
       ? Promise.resolve(globalThis.__MODELS_INDEX)
       : fetch('./models/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
     ).then((x) => (x && typeof x === 'object' ? x : { scenes: [], menu: ['empty'] }));
+    const MODELS_HOME = 'https://pengeszikra.github.io/3draft-models/';
+    const MODELS_RAW = 'https://raw.githubusercontent.com/Pengeszikra/3draft-models/main/'; // the same files (while Pages is off)
+    const MODELS_BASE = new URLSearchParams(location.search).get('models') || MODELS_HOME;
+    const MODEL_FILES = new Map(); // value -> the address of its .3draft file
+    MODELS_INDEX.then((idx) => { for (const s of idx.scenes ?? []) MODEL_FILES.set(s.value, `./models/${s.file ?? `${s.value}.3draft`}`); });
+    // the shared models not in the project's own list: [{ value, label, group }] (empty when the library does not answer)
+    const SHARED_MODELS = (async () => {
+      const own = await MODELS_INDEX;
+      const get = (base) => fetch(base + 'index.json', { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : Promise.reject(Error(`HTTP ${r.status}`)))).then((idx) => ({ base, idx }));
+      let lib = null;
+      try {
+        lib = await get(MODELS_BASE);
+      } catch (err) {
+        if (MODELS_BASE === MODELS_HOME) lib = await get(MODELS_RAW).catch(() => null);
+        if (!lib) console.warn(`3draft-models: ${err.message}`);
+      }
+      const ownValues = new Set((own.scenes ?? []).map((s) => s.value));
+      const extra = (lib?.idx?.scenes ?? []).filter((s) => s?.value && s.file && !ownValues.has(s.value));
+      for (const s of extra) MODEL_FILES.set(s.value, new URL(s.file, lib.base).href);
+      return extra.map((s) => ({ value: s.value, label: s.label ?? s.value, group: `3draft-models · ${s.group ?? 'scenes'}` }));
+    })();
+    // the address of a model by its value in the list ('globe', 'story:lark-4', 'game:lark', 'sky:trappist-1', ...)
+    const modelUrl = async (value) => {
+      if (!MODEL_FILES.has(value)) await MODELS_INDEX;
+      if (!MODEL_FILES.has(value)) await SHARED_MODELS;
+      const url = MODEL_FILES.get(value);
+      if (!url) throw new Error(`no model "${value}" (neither here nor in 3draft-models)`);
+      return url;
+    };
     const sceneOf = async (name) => {
       if (name.startsWith('saved:')) {
         const data = readSaved()[name.slice(6)];
         if (!data) throw new Error('no such saved scene');
         return data;
       }
-      if (name.startsWith('cloud:')) return storeLoad(name.slice(6)); // (the online store)
-      if (name.startsWith('sky:')) return fromSky(await readJson(await fetch(`./models/${name.slice(4)}.sky.json`))); // a sky catalogue (sky.md)
-      return globalThis.__EXAMPLES?.[name] ?? readJson(await fetch(`./models/${name}.scene.json`));
+      if (name.startsWith('sky:')) return fromSky(await readJson(await fetch(await modelUrl(name)))); // a sky catalogue (sky.md)
+      return globalThis.__EXAMPLES?.[name] ?? readJson(await fetch(await modelUrl(name)));
     };
     const spanOf = (meshes) => {
       const lo = [Infinity, Infinity, Infinity];
@@ -5233,7 +5255,7 @@
         ? loadGame(name.slice(5))
         : name.startsWith('story:')
         ? withLoader(name.slice(6), async () => {
-            const url = new URL(`./models/${name.slice(6)}.build.json`, location.href).href; // (a story's audio is relative to it)
+            const url = new URL(await modelUrl(name), location.href).href; // (a story's audio is relative to it)
             return openStory(await readJson(await fetch(url)), url);
           })
         : ((startScene = startScene === name ? name : null), withLoader(name.replace(/^saved:/, ''), async () => loadScene(await sceneOf(name), how === 'replace', how === 'merge' ? true : how === 'replace' ? false : ui.view.merge)));
@@ -7701,7 +7723,7 @@
       if (added) syncPalette();
     };
 
-    // ---- the character panel: modular characters (models/modular-characters/: library.json + compose.mjs). A character is a
+    // ---- the character panel: modular characters (src/modular-characters/: library.json + compose.mjs). A character is a
     // selection: one module per part slot (body, head, face, hair, accessory, top, bottom, shoes) and one colour set per colour
     // slot (skin, hair colour, outfit). Placed, it is a GROUP of INSTANCES of the library's prototypes: one object per module,
     // grouped under the character's name, so a crowd shares a few meshes. G / R / S / G G keep them instances (fitInst) and a
@@ -7710,7 +7732,7 @@
     const charViewEl = document.getElementById('charView');
     const charNoteEl = document.getElementById('charNote');
     const charControls = document.getElementById('charControls');
-    const MC_BASE = './models/modular-characters/';
+    const MC_BASE = './src/modular-characters/';
     const MC_LIB_KEY = 'spider-modular-characters';
     const MC_GROUPS = [['figure', [['body', 'body'], ['head', 'head'], ['face', 'face']]], ['hair', [['hair', 'style'], ['hairColor', 'colour'], ['accessory', 'extra']]], ['clothes', [['top', 'top'], ['bottom', 'bottom'], ['shoes', 'shoes'], ['outfit', 'colours']]], ['skin', [['skin', 'skin']]]];
     let mc = null; // { lib, compose } once loaded
@@ -8694,7 +8716,7 @@
     const gamePalette = (list) => Object.fromEntries([...characterPalette(), ...(list ?? [])].map(({ name, ...m }) => [name, m]));
     const loadGame = (name) =>
       withLoader(name, async () => {
-        const doc = await readJson(await fetch(`./models/${name}.game.json`));
+        const doc = await readJson(await fetch(await modelUrl(`game:${name}`)));
         if (doc?.format !== '3draft-game') throw new Error(`${name}: not a 3draft-game file`);
         const shipData = await sceneOf(doc.ship.scene);
         endGame();
@@ -9570,15 +9592,16 @@
     document.getElementById('clear').addEventListener('click', clearScene);
     const exampleEl = document.getElementById('examples');
     const savedGroup = document.getElementById('savedGroup');
-    MODELS_INDEX.then((idx) => {
-      const groups = new Map();
-      for (const s of idx.scenes ?? []) {
+    const listScenes = (scenes) => {
+      const groups = new Map([...exampleEl.querySelectorAll('optgroup')].map((g) => [g.label, g]));
+      for (const s of scenes) {
         const o = Object.assign(document.createElement('option'), { value: s.value, textContent: s.label ?? s.value });
         if (!s.group) { exampleEl.insertBefore(o, savedGroup); continue; }
         if (!groups.has(s.group)) groups.set(s.group, exampleEl.insertBefore(Object.assign(document.createElement('optgroup'), { label: s.group }), savedGroup));
         groups.get(s.group).append(o);
       }
-    });
+    };
+    MODELS_INDEX.then((idx) => listScenes(idx.scenes ?? [])).then(() => SHARED_MODELS).then(listScenes);
     const nameEl = document.getElementById('sceneName');
     // The scene file: { format: '3draft-scene', version: 1, name, palette: [the materials the faces use], objects: [{ name, mesh, wire? }] }.
     // The same shape as an example scene, so it loads through the same door: the list holds the examples and what was saved here.
@@ -9629,210 +9652,11 @@
       liveEl.textContent = text;
     };
     const nameOrDate = () => nameEl.value.trim() || `scene-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
-    // ---- The store: scenes and models kept online, so every device (the headset, a desktop, a phone) opens them, not only what is
-    // in the repository. On spider-paint it is /api/store (a Vercel Blob store behind a function; ?store=<url> points elsewhere).
-    // Anyone may read it; saving and taking out need the store's key (asked once, kept in this browser). The list shows it as
-    // "online"; ☁ saves the scene there; the VR workshop's own save goes there too when the key is known.
-    const STORE = (() => {
-      const q = new URLSearchParams(location.search).get('store');
-      if (q) return q;
-      return /vercel\.app$/.test(location.hostname) ? '/api/store' : null;
-    })();
-    const storeKey = () => {
-      try {
-        return localStorage.getItem('3draft.storeKey') || '';
-      } catch {
-        return '';
-      }
-    };
-    // the key, asked on the page itself (not window.prompt: embedded browsers and some headsets give no prompt at all)
-    const askStoreKey = (warn = '') =>
-      new Promise((resolve) => {
-        const box = document.createElement('div');
-        box.id = 'storeKeyBox';
-        box.innerHTML = `<form><b>The online store's key</b><span>${warn ? `<em style="color:#ff9a7a">${warn}.</em> ` : ''}SPIDER_KEY of the Vercel project; kept in this browser only</span><input type="password" autocomplete="off" spellcheck="false" aria-label="the store key" /><div><button type="button" data-no>cancel</button><button type="submit" class="teal">save</button></div></form>`;
-        const input = box.querySelector('input');
-        const done = (v) => {
-          box.remove();
-          const k = (v ?? '').trim();
-          if (k) {
-            try {
-              localStorage.setItem('3draft.storeKey', k);
-            } catch {}
-          }
-          resolve(k);
-        };
-        box.querySelector('form').addEventListener('submit', (e) => (e.preventDefault(), done(input.value)));
-        box.querySelector('[data-no]').addEventListener('click', () => done(''));
-        input.addEventListener('keydown', (e) => (e.stopPropagation(), e.key === 'Escape' && done('')));
-        document.body.append(box);
-        input.focus();
-      });
-    const storeList = async () => {
-      if (!STORE) return [];
-      let r;
-      try {
-        r = await fetch(STORE, { cache: 'no-store' });
-      } catch (err) {
-        throw new Error(`cannot reach ${STORE} (${err.message})`);
-      }
-      if (!r.ok) {
-        // (the store's own words, e.g. a missing Blob token)
-        let why = '';
-        try {
-          why = (await r.json()).error ?? '';
-        } catch {}
-        throw new Error(`HTTP ${r.status}${why ? `: ${why}` : ''}`);
-      }
-      return (await r.json()).items ?? [];
-    };
-    const storeLoad = async (name) => {
-      const r = await fetch(`${STORE}?name=${encodeURIComponent(name)}`, { cache: 'no-store' });
-      if (!r.ok) throw new Error(`the store: ${name}: HTTP ${r.status}`);
-      return readJson(r);
-    };
-    // save (or with data null: take out); ask for the key when it is missing or wrong, unless `quiet`
-    const storeWrite = async (name, data, quiet = false) => {
-      if (!STORE) throw new Error('no store here');
-      for (let tries = 0; tries < 2; tries++) {
-        let key = storeKey();
-        if (!key && !quiet) key = await askStoreKey(tries ? 'That key was refused: try again' : '');
-        if (!key) throw new Error(tries ? 'the store refused the key' : 'the store needs its key (none given)');
-        let r;
-        try {
-          r = await fetch(`${STORE}?name=${encodeURIComponent(name)}`, {
-            method: data ? 'PUT' : 'DELETE',
-            headers: { 'content-type': 'application/json', 'x-spider-key': key },
-            body: data ? JSON.stringify(data) : undefined,
-          });
-        } catch (err) {
-          throw new Error(`the store cannot be reached (${err.message}): the network?`);
-        }
-        if (r.status === 401 && !quiet) {
-          try {
-            localStorage.removeItem('3draft.storeKey');
-          } catch {}
-          continue;
-        }
-        if (!r.ok) {
-          const t = await r.text();
-          let why = t.slice(0, 160);
-          try {
-            why = JSON.parse(t).error ?? why;
-          } catch {}
-          throw new Error(`the store answered ${r.status}${r.status === 413 ? ' (too big)' : ''}: ${why}`);
-        }
-        return r.json();
-      }
-      throw new Error('the store refused the key');
-    };
-    // the online list; the ☁ button is always there where there is a store, and says what is wrong when the store does not answer
-    let cloudError = '';
-    const showCloud = async () => {
-      const group = document.getElementById('cloudGroup'), btn = document.getElementById('sceneCloud');
-      btn.hidden = false;
-      try {
-        const items = await storeList();
-        cloudError = '';
-        btn.classList.remove('cloud-err');
-        btn.textContent = '☁';
-        group.hidden = false;
-        group.label = items.length ? 'online (the store: from anywhere)' : 'online: empty (☁ saves the scene there)';
-        group.replaceChildren(...items.map((it) => Object.assign(document.createElement('option'), { value: `cloud:${it.name}`, textContent: it.name })));
-      } catch (err) {
-        cloudError = err.message;
-        btn.classList.add('cloud-err');
-        btn.textContent = '☁!';
-        group.hidden = false;
-        group.label = `online: the store does not answer (${err.message})`;
-        group.replaceChildren();
-        sceneNote(`the online store: ${err.message}`);
-        xrLog?.(`store: ${err.message}`);
-      }
-    };
-    if (STORE) showCloud();
-    // a question on the page (window.confirm gives nothing in embedded browsers and some headsets): resolves true / false
-    const pageAsk = ({ title, text, ok = 'ok', danger = false }) =>
-      new Promise((resolve) => {
-        const box = document.createElement('div');
-        box.className = 'page-ask';
-        const form = document.createElement('form');
-        const b = Object.assign(document.createElement('b'), { textContent: title });
-        const span = Object.assign(document.createElement('span'), { textContent: text });
-        const row = document.createElement('div');
-        const no = Object.assign(document.createElement('button'), { type: 'button', textContent: 'cancel' });
-        const yes = Object.assign(document.createElement('button'), { type: 'submit', textContent: ok, className: danger ? 'danger' : 'teal' });
-        row.append(no, yes);
-        form.append(b, span, row);
-        box.append(form);
-        const done = (v) => (box.remove(), document.removeEventListener('keydown', key, true), resolve(v));
-        const key = (e) => e.key === 'Escape' && (e.stopPropagation(), done(false));
-        form.addEventListener('submit', (e) => (e.preventDefault(), done(true)));
-        no.addEventListener('click', () => done(false));
-        document.addEventListener('keydown', key, true);
-        document.body.append(box);
-        yes.focus();
-      });
-    // the cloud's own feedback, beside the scene panel: what it is doing, and how it went (ok / the problem)
-    const cloudToast = (() => {
-      let el = null, timer = 0;
-      return (state, text) => {
-        el ??= Object.assign(document.createElement('div'), { id: 'cloudToast', role: 'status' });
-        if (!el.isConnected) document.body.append(el);
-        clearTimeout(timer);
-        el.className = state; // busy | ok | info | err
-        el.textContent = `${{ busy: '☁ …', ok: '☁ ✓', info: '☁', err: '☁ ✗' }[state]}  ${text}`;
-        if (state !== 'busy') timer = setTimeout(() => el.remove(), state === 'ok' ? 4000 : 9000);
-        sceneNote(text);
-      };
-    })();
-    const sizeText = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
-    let cloudBusy = false;
-    document.getElementById('sceneCloud').addEventListener('click', async (e) => {
-      if (cloudBusy) return;
-      const btn = e.currentTarget;
-      const name = nameOrDate();
-      const erase = e.shiftKey;
-      cloudBusy = true;
-      btn.disabled = true;
-      try {
-        cloudToast('busy', 'asking the online store…');
-        if (cloudError) {
-          // (first ask the store again: it may be back)
-          await showCloud();
-          if (cloudError) return void cloudToast('err', `the online store does not answer: ${cloudError}`);
-        }
-        // what is there now (fresh), to ask before overwriting or taking out
-        const there = (await storeList()).find((it) => it.name === name);
-        if (erase) {
-          if (!there) return void cloudToast('err', `no "${name}" in the online store`);
-          if (!(await pageAsk({ title: `Take "${name}" out of the online store?`, text: `Saved ${new Date(there.at).toLocaleString()} (${sizeText(there.size)}). Every device loses it; it cannot be undone.`, ok: 'take it out', danger: true }))) return void cloudToast('info', 'nothing taken out');
-          cloudToast('busy', `taking "${name}" out…`);
-          await storeWrite(name, null);
-          cloudToast('ok', `"${name}" taken out of the online store`);
-        } else {
-          if (!allObjects().length) return void cloudToast('err', 'nothing to save: the scene is empty');
-          if (there && !(await pageAsk({ title: `"${name}" is already in the online store`, text: `Saved ${new Date(there.at).toLocaleString()} (${sizeText(there.size)}). Overwrite it with this scene (${allObjects().length} objects)?`, ok: 'overwrite', danger: true }))) return void cloudToast('info', 'not saved: give it another name to keep both');
-          const data = sceneFile(name);
-          cloudToast('busy', `saving "${name}" (${sizeText(JSON.stringify(data).length)})…`);
-          await storeWrite(name, data);
-          // read the list back: it is saved when the store shows it
-          const back = (await storeList()).find((it) => it.name === name);
-          cloudToast('ok', `"${name}" saved online${back ? ` (${sizeText(back.size)})` : ''}: every device opens it from the list (online)`);
-        }
-        showCloud();
-      } catch (err) {
-        cloudToast('err', `${erase ? 'not taken out' : 'not saved'}: ${err.message}`);
-      } finally {
-        cloudBusy = false;
-        btn.disabled = false;
-      }
-    });
     exampleEl.addEventListener('change', async () => {
       const name = exampleEl.value;
       exampleEl.value = '';
       exampleEl.blur(); // so the shortcuts (U, ...) work right away
-      if (name.startsWith('saved:') || name.startsWith('cloud:')) nameEl.value = name.slice(6);
+      if (name.startsWith('saved:')) nameEl.value = name.slice(6);
       if (name) await addExample(name).catch((e) => sceneNote(`scene: ${e.message}`));
     });
     document.getElementById('sceneSave').addEventListener('click', () => {
@@ -10138,7 +9962,7 @@
         sceneNote(`file: ${e.message}`);
       }
     });
-    // ---- Story mode: a Spider Build v2 file (.build.json, app/story.js; the spec is models/spider-build-v2.md).
+    // ---- Story mode: a Spider Build v2 file (.build.json, app/story.js; the spec is src/spider-build/spider-build-v2.md).
     // A recorded build on a millisecond timeline with three independent tracks: construction (each step's resulting objects:
     // replay applies them, it does not run the tools), camera (keyframes, cut / linear / smoothstep) and narration (text and
     // audio cues; channels chapter, operation, voiceover). Loading one (the + scene list's stories, f↑ with a .build.json, MCP
@@ -10462,10 +10286,6 @@
           if (a) nameEl.value = a;
           click('sceneSave');
           return said();
-        } },
-        { names: ['cloud'], hint: 'save the scene online (the store) under a name', free: true, bare: 'save it online', run: (a) => {
-          if (a) nameEl.value = a;
-          click('sceneCloud');
         } },
         { names: ['download', 'dl'], hint: 'download the scene as a .3draft file', run: () => (click('sceneDown'), said()) },
         { names: ['open'], hint: 'add a scene from a file (.json, .3draft)', run: () => click('sceneOpen') },
@@ -14325,8 +14145,7 @@
       }
     };
     // ---- The debug report (the right hand's debug function): what the left eye sees (a quarter-size picture of the XR framebuffer, read
-    // right after it is drawn) and the state round it, sent to the store as debug/<time>.json (no key needed for a debug report;
-    // read back with /api/store?debug=list and ?debug=<name>)
+    // right after it is drawn) and the state round it, kept in this browser (localStorage 3draft-xr-debug)
     const XR_DBGQ = new URLSearchParams(location.search);
     const xrReadEye = (gl, layer, vp) => {
       const W = vp.width, H = vp.height, px = new Uint8Array(W * H * 4);
@@ -14390,16 +14209,11 @@
       }
       const name = `debug-${report.at.replace(/[:.]/g, '-')}`;
       try {
-        const r = await fetch(`${STORE || '/api/store'}?name=${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(report) });
-        if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 100)}`);
-        xrLog(`debug: sent ${name}`);
-        if (xrState.ws) wsNote(xrState.ws, `debug sent: ${name.slice(6, 25)}`);
+        localStorage.setItem('3draft-xr-debug', JSON.stringify({ ...report, picture: location.hostname === 'localhost' ? report.picture : null }));
+        xrLog(`debug: kept in this browser (3draft-xr-debug, ${name})`);
+        if (xrState.ws) wsNote(xrState.ws, `debug kept: ${name.slice(6, 25)}`);
       } catch (err) {
-        xrLog(`debug: not sent (${err.message})`, true);
-        if (xrState.ws) wsNote(xrState.ws, `debug not sent: ${err.message.slice(0, 40)}`);
-        try {
-          localStorage.setItem('3draft-xr-debug', JSON.stringify({ ...report, picture: location.hostname === 'localhost' ? report.picture : null }));
-        } catch {}
+        xrLog(`debug: not kept (${err.message})`, true);
       }
     };
     const xrFrame = (t, frame) => {
@@ -14456,7 +14270,6 @@
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
         showSaved();
         xrLog('workshop: saved as "vr workshop"');
-        if (STORE && storeKey()) storeWrite('vr workshop', all['vr workshop'], true).then(() => (xrLog('workshop: saved online'), showCloud())).catch((err) => xrLog(`workshop: online: ${err.message}`, true));
       } catch (err) {
         xrLog(`workshop: could not save (${err?.message ?? err})`, true);
       }

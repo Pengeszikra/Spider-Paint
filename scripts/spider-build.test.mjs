@@ -4,11 +4,13 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {validate as validateMesh} from '../mcp/engine/index.js';
 import {migrateV1, normalizeBuildDocument, validateBuildDocument, constructionAt,
-  constructionIndexAtTime, cameraAt, narrationAt} from '../models/spider-build-v2.mjs';
+  constructionIndexAtTime, cameraAt, narrationAt} from '../src/spider-build/spider-build-v2.mjs';
 
-const read = file => JSON.parse(readFileSync(new URL(`../models/${file}`, import.meta.url), 'utf8'));
-const legacy = read('lark-4-tutorial.json'), build = read('lark-4.build.json');
-const example = () => read('spider-build-example.build.json');
+// the recordings live in the shared model library, a 3draft-models checkout next to this repository (or MODELS_DIR)
+const MODELS = process.env.MODELS_DIR ? new URL(`file://${process.env.MODELS_DIR.replace(/\/?$/, '/')}`) : new URL('../../3draft-models/', import.meta.url);
+const read = file => JSON.parse(readFileSync(new URL(file, MODELS), 'utf8'));
+const legacy = read('authoring/lark-4-tutorial.json'), build = read('lark-4-story.3draft');
+const example = () => read('spider-build-example-story.3draft');
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 test('v1 migration is deterministic and the checked-in export is current', () => {
@@ -34,7 +36,7 @@ test('all 746 commands and all intermediate material-aware scene states survive 
   const fingerprint = hash(objects.map(o => ({name: o.name,
     positions: o.mesh.positions.map(p => p.map(x => Math.round(x * 1e8) / 1e8)), faces: o.mesh.faces.map(f => f.v)})));
   assert.equal(fingerprint, build.result.geometrySha256);
-  const live = read('lark-4-live-verification.json').objects;
+  const live = read('authoring/lark-4-live-verification.json').objects;
   let error = 0;
   for (const o of objects) {
     const actual = live.find(v => v.name === o.name);
