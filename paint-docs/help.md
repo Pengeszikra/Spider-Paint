@@ -54,6 +54,7 @@ Keys: ← → a step, Home / End the beginning / the end (Space stays the speed 
 | Studio | Key, fill and rim light that follow the camera (K) |
 | Freeze | Everything that moves stands still (`;`, which is `é` on a Hungarian keyboard) |
 | Light | Light on or off (L). Off: no light in the scene at all, only emitting surfaces (lamps, windows) and the edge lines show |
+| ● (after light) | The background colour behind the scene. It is saved with the scene (`view.background`) and kept in the browser; with the light off the background is black. Right click: back to the theme's colour |
 | Edit | Edit mode on or off (Q); red while editing |
 | + example | Add an example scene |
 | Clear | Remove every object (U brings them back) |
