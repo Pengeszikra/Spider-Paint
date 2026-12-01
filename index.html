@@ -674,6 +674,14 @@
     #cmdToast.ok { background: #1d3a26; color: #c9f2d4; }
     #cmdToast.info { background: #33332c; color: #e6e2d0; }
     #cmdToast.err { background: #5a1c10; color: #ffd9cc; }
+
+    /* the car's touch buttons: only while driving, only on a touch screen */
+    #carPad { display: none; position: fixed; left: 0; right: 0; bottom: calc(170px + env(safe-area-inset-bottom)); padding: 0 14px; justify-content: space-between; pointer-events: none; z-index: 30; }
+    body.car #carPad { display: flex; }
+    @media (pointer: fine) { body.car #carPad { display: none; } }
+    #carPad .cp-side { display: flex; gap: 12px; pointer-events: auto; }
+    #carPad button { width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(10,14,20,.45); color: #fff; font-size: 28px; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #carPad button.on { background: rgba(255,123,84,.7); border-color: #ff7b54; }
 </style>
 </head>
 <body>
@@ -910,7 +918,7 @@
           <option value="">+ scene</option>
         <optgroup id="savedGroup" label="saved here" hidden></optgroup></select>
           <button id="mergeSw" type="button" class="sw on" title="Loading a scene (the list, f↑): on adds it to what is there, off clears the scene first and loads it alone"><i></i>merge</button>
-          <select id="vehicle" aria-label="Vehicle: how the camera moves" title="Vehicle: how the camera moves in this scene. starship: T / Tab only turn the ship, it keeps its speed, brakes to the target's surface, 0 orbit / gravity. car: drives on the ground (two fingers: sideways the wheel, up / down the throttle). A scene file may set it (vehicle)">
+          <select id="vehicle" aria-label="Vehicle: how the camera moves" title="Vehicle: how the camera moves in this scene. starship: T / Tab only turn the ship, it keeps its speed, brakes to the target's surface, 0 orbit / gravity. car: drives on the ground (← → steer, ↑ gas, ↓ brake / reverse, Space handbrake; or two fingers on a trackpad). A scene file may set it (vehicle)">
           <option value="">– vehicle</option>
           <option value="starship">starship</option>
           <option value="car">car</option>
@@ -942,7 +950,7 @@
           <input id="playFile" type="file" accept=".json,application/json" hidden>
         </span>
       </span>
-      <span class="grp" data-label="drive" id="driveGrp" title="The car (vehicle: car): the steering wheel and the throttle. Two fingers sideways turn the wheel (it stays while you hold it, and turns back to the middle when you let go); two fingers up give gas, down take it back and then brake; the throttle stays where you leave it">
+      <span class="grp" data-label="drive" id="driveGrp" title="The car (vehicle: car): ← → (A D) steer, ↑ (W) gas, ↓ (S) brake and, from a stop, reverse, Space the handbrake; on a touch screen the same as buttons at the bottom corners. Two fingers sideways turn the wheel (it stays while you hold it, and turns back to the middle when you let go); two fingers up give gas, down take it back and then brake; the throttle stays where you leave it">
         <svg id="wheelGauge" viewBox="-20 -20 40 40" width="38" height="38" aria-hidden="true"><g id="wheelRot"><circle r="15" fill="none" stroke="currentColor" stroke-width="3"/><circle r="3" fill="currentColor"/><path d="M-15 0H-3M3 0H15M0 3V15" stroke="currentColor" stroke-width="2.5"/><path d="M0 -18V-12" stroke="#ff7b54" stroke-width="3"/></g></svg>
         <span id="gasGauge" aria-hidden="true"><i></i></span>
         <span id="driveText">0°<br>0%</span>
@@ -1442,6 +1450,21 @@
     const CAR_SLOW = 10 / 3.6; // m/s
     const steerGain = () => (car && car.v < CAR_SLOW ? 2 : 1);
     let car = null; // { p, heading, v, steer, throttle, steerAt, touchHold, lookYaw, lookPitch }
+    // The keyboard, as racing games do it (a key is all or nothing, so the car smooths it): ← → (A D) turn the wheel towards
+    // full lock in CAR_KEY_STEER s and let it come back to the middle in CAR_KEY_RETURN s when let go (a counter-steer, the other
+    // key while turned, goes twice as fast); ↑ (W) is the gas; ↓ (S) brakes, and from a stop it reverses (up to CAR_REV_TOP);
+    // Space is the handbrake. Let go of the gas and the car rolls out slowly (rolling and air drag). How much the wheels may turn
+    // at speed is the bicycle model's grip limit below, so a full key at 100 km/h is a gentle bend, not a spin.
+    const CAR_KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'hand' };
+    const carKeys = new Set();
+    const CAR_KEY_STEER = 0.35; // s from the middle to full lock
+    const CAR_KEY_RETURN = 0.22; // s from full lock back to the middle
+    const CAR_KEY_GAS = 0.25; // s to full gas (or full brake)
+    const CAR_REV_TOP = 7; // m/s backwards (25 km/h)
+    const CAR_REV_ACCEL = 2.5;
+    const CAR_HANDBRAKE = 12; // m/s²
+    const CAR_ROLL = 0.35; // m/s²: rolling out with no gas
+    const CAR_AIR = 0.0009; // per metre: air drag, v² times this
     const drive = () => vehicle === 'car' && !editing && !bench;
     // The ground under a point: the scene's not-steep triangles (what may be aimed at) in a grid over x-z, built once per scene;
     // a query looks only at the triangles of one cell (no kernel: a big map does not fit in its memory, and this is far cheaper).
@@ -1528,7 +1551,8 @@
       wheelRot.setAttribute('transform', `rotate(${(st * CAR_STEER * 57.3 * 3).toFixed(1)})`); // a steering wheel turns ~3x the wheels
       gasBar.classList.toggle('brake', th < 0);
       gasBar.style.height = `${Math.abs(th) * 50}%`;
-      driveText.innerHTML = `${Math.round(st * CAR_STEER * 57.3)}°<br>${th < 0 ? `<span class="brake">brake ${Math.round(-th * 100)}%</span>` : `${Math.round(th * 100)}%`}`;
+      const rev = th < 0 && (car?.v ?? 0) <= 0.05;
+      driveText.innerHTML = `${Math.round(st * CAR_STEER * 57.3)}°<br>${th < 0 ? `<span class="brake">${rev ? 'reverse' : 'brake'} ${Math.round(-th * 100)}%</span>` : `${Math.round(th * 100)}%`}`;
     };
     const placeCarCamera = () => {
       yaw = car.heading + car.lookYaw;
@@ -1552,15 +1576,33 @@
       car.gasLatch = false; // (the trackpad's gas springs back; the VR stick's stays: xrDrive)
       redraw();
     };
+    const towards = (x, target, step) => (x < target ? Math.min(target, x + step) : Math.max(target, x - step));
     const stepCar = (dt, now) => {
       if (!car) startCar();
+      // the keyboard (see CAR_KEYS): it takes the wheel and the pedals while any of its keys is held, and a little after
+      const keyed = carKeys.size > 0 || now - (car.keyAt ?? -1e9) < 600;
+      if (carKeys.size) car.keyAt = now;
+      if (keyed) {
+        const sx = (carKeys.has('right') ? 1 : 0) - (carKeys.has('left') ? 1 : 0);
+        if (sx) {
+          const counter = car.steer && Math.sign(car.steer) !== sx;
+          car.steer = towards(car.steer, sx, (dt / CAR_KEY_STEER) * (counter ? 2 : 1));
+        } else car.steer = towards(car.steer, 0, dt / CAR_KEY_RETURN);
+        car.steerAt = now;
+        // the pedals: ↑ gas (a brake while rolling backwards), ↓ brake (reverse once stopped)
+        const up = carKeys.has('gas'), down = carKeys.has('back');
+        const want = up && !down ? 1 : down && !up ? -1 : 0;
+        car.throttle = towards(car.throttle, want, dt / CAR_KEY_GAS);
+        car.gasAt = now;
+        car.gasLatch = false;
+      }
       // the wheel: held while the fingers are on it, back to the middle after
-      if (!car.touchHold && now - car.steerAt > CAR_HOLD_MS && car.steer) {
+      if (!keyed && !car.touchHold && now - car.steerAt > CAR_HOLD_MS && car.steer) {
         car.steer *= Math.exp((-dt * 3) / carTune.steerBack); // (3 / time: down to ~5 % in that time)
         if (Math.abs(car.steer) < 0.002) car.steer = 0;
       }
       // the gas and the brake come back to zero when let go
-      if (!car.touchHold && !car.gasLatch && now - (car.gasAt ?? 0) > CAR_HOLD_MS && car.throttle) {
+      if (!keyed && !car.touchHold && !car.gasLatch && now - (car.gasAt ?? 0) > CAR_HOLD_MS && car.throttle) {
         car.throttle *= Math.exp((-dt * 3) / carTune.brakeBack);
         if (Math.abs(car.throttle) < 0.002) car.throttle = 0;
       }
@@ -1573,9 +1615,23 @@
       }
       // the speed
       const t = car.throttle;
-      // gas speeds up (less and less towards CAR_TOP), the brake slows down, at zero the car keeps its speed (no drag)
-      const a = t > 0 ? t * CAR_ACCEL * Math.max(0, 1 - car.v / CAR_TOP) : t * CAR_BRAKE;
-      car.v = Math.max(0, car.v + a * dt);
+      if (keyed) {
+        // the keyboard's car: forward and backward, the brake works against the way it rolls, the handbrake stops it, with no gas
+        // it rolls out
+        const v = car.v;
+        let a;
+        if (carKeys.has('hand')) a = -Math.sign(v) * CAR_HANDBRAKE;
+        else if (t > 0) a = v < -0.05 ? t * CAR_BRAKE : t * CAR_ACCEL * Math.max(0, 1 - v / CAR_TOP);
+        else if (t < 0) a = v > 0.05 ? t * CAR_BRAKE : t * CAR_REV_ACCEL * Math.max(0, 1 + v / CAR_REV_TOP);
+        else a = -Math.sign(v) * (CAR_ROLL + CAR_AIR * v * v);
+        const nv = v + a * dt;
+        // braking (or rolling out) stops at zero, it does not push the car the other way; only the pedal of that way does
+        car.v = (t === 0 || carKeys.has('hand') || (t > 0 && v < 0) || (t < 0 && v > 0)) && Math.sign(nv) !== Math.sign(v) && v !== 0 ? 0 : nv;
+      } else {
+        // gas speeds up (less and less towards CAR_TOP), the brake slows down, at zero the car keeps its speed (no drag)
+        const a = t > 0 ? t * CAR_ACCEL * Math.max(0, 1 - car.v / CAR_TOP) : t * CAR_BRAKE;
+        car.v = Math.max(0, car.v + a * dt);
+      }
       // the turn (bicycle model) and the move
       // the faster, the less the wheels turn for the same wheel position: never more than CAR_GRIP sideways (v² / R), so a fast car
       // does not spin round; slow, the full CAR_STEER
@@ -1586,8 +1642,51 @@
       const g = groundAt(nx, car.p[1] + CAR_STEP, nz);
       car.p = [nx, g ?? car.p[1], nz];
       placeCarCamera();
-      if (car.v || car.steer || t || car.lookYaw || car.lookPitch !== CAR_LOOK_PITCH) redraw();
+      if (car.v || car.steer || t || carKeys.size || car.lookYaw || car.lookPitch !== CAR_LOOK_PITCH) redraw();
     };
+    // the keys (capture phase: while driving they are the car's, not the scene's)
+    const carKey = (down) => (e) => {
+      if (!drive() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      const k = CAR_KEYS[e.code];
+      if (!k) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (down) carKeys.add(k);
+      else carKeys.delete(k);
+      redraw();
+    };
+    window.addEventListener('keydown', carKey(true), true);
+    window.addEventListener('keyup', carKey(false), true);
+    window.addEventListener('blur', () => carKeys.clear());
+    // on a touch screen the same keys as buttons, where the thumbs are: the wheel bottom left (◀ ▶), the pedals bottom right
+    // (▲ gas, ▼ brake / reverse); each button holds its key while a finger is on it, so steering and gas go together
+    {
+      const pad = document.createElement('div');
+      pad.id = 'carPad';
+      pad.innerHTML = `<div class="cp-side"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div class="cp-side"><button data-k="back" aria-label="Brake, reverse">▼</button><button data-k="gas" aria-label="Gas">▲</button></div>`;
+      document.body.append(pad);
+      for (const b of pad.querySelectorAll('button')) {
+        const k = b.dataset.k;
+        const on = (e) => {
+          e.preventDefault();
+          b.setPointerCapture?.(e.pointerId);
+          carKeys.add(k);
+          b.classList.add('on');
+          redraw();
+        };
+        const off = () => {
+          carKeys.delete(k);
+          b.classList.remove('on');
+          redraw();
+        };
+        b.addEventListener('pointerdown', on);
+        b.addEventListener('pointerup', off);
+        b.addEventListener('pointercancel', off);
+        b.addEventListener('lostpointercapture', off);
+        b.addEventListener('contextmenu', (e) => e.preventDefault());
+      }
+    }
     // the drag that looks aside: held while a mouse button (or a finger, one) is down on the view
     let carLookHeld = false;
     stage.addEventListener('pointerdown', (e) => {
@@ -3434,7 +3533,7 @@
           // (1 ly/s = 31 557 600 c) and the distance in light years.
           const star = space(); // the starship flies in light years
           if (drive() && car) {
-            flightEl.innerHTML = `<div><b>${(car.v * 3.6).toFixed(0)} km/h</b></div><div class="vec">wheel ${Math.round(car.steer * CAR_STEER * 57.3)}° · gas ${Math.round(car.throttle * 100)}%</div>`;
+            flightEl.innerHTML = `<div><b>${car.v < -0.05 ? 'R ' : ''}${Math.abs(car.v * 3.6).toFixed(0)} km/h</b></div><div class="vec">wheel ${Math.round(car.steer * CAR_STEER * 57.3)}° · gas ${Math.round(car.throttle * 100)}%</div>`;
           }
           let v;
           let gapTo = null;
