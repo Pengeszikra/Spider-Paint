@@ -5,7 +5,7 @@
 import { dot, norm } from './vec.js';
 import { bounds, faceNormal } from './mesh.js';
 import { triangulate } from './triangulate.js';
-import { boundsOf, visibleRanges } from './cull.js';
+import { boundsOf, visibleRanges, fogOf } from './cull.js';
 import { makeCamera } from './camera.js';
 import { surfaceOf } from './material.js';
 import { planetInstances, PLANET_WGSL, PLANET_FLOATS, inv4 } from './planet.js';
@@ -622,7 +622,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
         multisample: { count: sampleCount },
     });
-    const uniforms = device.createBuffer({ size: 800, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const uniforms = device.createBuffer({ size: 816, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const boneBuffer = device.createBuffer({ size: MAX_BONES * 52, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const emission = new Float32Array(MAX_BONES);
     const entries = [{ binding: 0, resource: { buffer: uniforms } }, { binding: 1, resource: { buffer: boneBuffer } }];
@@ -699,8 +699,9 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         depth = device.createTexture({ size: [n, n], format: DEPTH_FORMAT, sampleCount, usage: GPUTextureUsage.RENDER_ATTACHMENT });
         color = sampleCount > 1 ? device.createTexture({ size: [n, n], format, sampleCount, usage: GPUTextureUsage.RENDER_ATTACHMENT }) : null;
     };
-    const draw = (mesh, view, { size = 400, fit, background = [0.98, 0.98, 0.97], transparent = false, light = {}, material = {}, palette, dpr = globalThis.devicePixelRatio || 1, instances, parts, tonemap = false, smooth = false, studio = false, edges = false, marks, unlit = false, glow = false, skin, screens, logDepth = 0, planets } = {}, readback = false) => {
+    const draw = (mesh, view, { size = 400, fit, background = [0.98, 0.98, 0.97], transparent = false, light = {}, material = {}, palette, dpr = globalThis.devicePixelRatio || 1, instances, parts, tonemap = false, smooth = false, studio = false, edges = false, marks, unlit = false, glow = false, skin, screens, logDepth = 0, planets, fog } = {}, readback = false) => {
         const L = { ...defaultLight, ...light };
+        const fogV = fogOf(fog, background);
         const filmic = tonemap ? { exposure: 1, emit: 2, ...(tonemap === true ? {} : tonemap) } : null;
         const M = { ...defaultMaterial, ...material };
         const cam = makeCamera(view, mesh, size, fit);
@@ -854,10 +855,11 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         // studio rig, relative to the camera: key upper left in front, fill from the right, rim from behind and above
         const rig = (f, r, up) => norm([0, 1, 2].map((k) => -cam.f[k] * f + cam.r[k] * r + cam.u[k] * up));
         const S = studio ? { fill: 0.4, rim: 1, ...(studio === true ? {} : studio) } : null;
-        const u = new Float32Array(52 + MAX_LIGHTS * 8 + 20);
+        const u = new Float32Array(52 + MAX_LIGHTS * 8 + 24);
         u.set(reversedViewProjection(cam, nearPlane(cam, mesh)), 0); // reversed depth (DEPTH_FORMAT)
         u.set(viewProjection({ ...cam, eye: [0, 0, 0] }, nearPlane(cam, mesh)), 52 + MAX_LIGHTS * 8); // the marks' eye-centred matrix
         u.set([cam.ortho ? 0 : cam.k * (px / size), 0, 0, 0], 52 + MAX_LIGHTS * 8 + 16);
+        u.set(fogV, 52 + MAX_LIGHTS * 8 + 20);
         u.set([...(S ? rig(0.7, -0.5, 0.6) : norm(L.direction)), unlit ? 1 : 0], 16);
         u.set([...L.sky, 0], 20);
         u.set([...L.ground, 0], 24);
@@ -962,7 +964,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             pass.setBindGroup(0, bind);
             pass.setVertexBuffer(0, vertexBuffer);
             if (partRanges.length)
-                for (const [first, count] of visibleRanges(cam, partRanges))
+                for (const [first, count] of visibleRanges(cam, partRanges, fogV[3] * 1.2 || Infinity))
                     pass.draw(count, 1, first);
             else
                 pass.draw(vertexCount);

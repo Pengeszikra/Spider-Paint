@@ -683,12 +683,16 @@
     #carPad button { width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(10,14,20,.45); color: #fff; font-size: 28px; touch-action: none; user-select: none; -webkit-user-select: none; }
     #carPad button.on { background: rgba(255,123,84,.7); border-color: #ff7b54; }
 
-    #bgPick { position: absolute; right: -18px; top: 50%; transform: translateY(-50%); display: inline-flex; cursor: pointer; }
+    #bgPick { position: absolute; right: -18px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
     .lightpair { position: relative; display: inline-flex; margin-right: 12px; }
-    #bgPick input { width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
-    #bgPick input::-webkit-color-swatch-wrapper { padding: 0; }
-    #bgPick input::-webkit-color-swatch { border: 0; border-radius: 50%; }
-    #bgPick input::-moz-color-swatch { border: 0; border-radius: 50%; }
+    #bgPick i { display: block; width: 100%; height: 100%; border-radius: 50%; }
+    #bgPick.fog i { box-shadow: inset 0 -6px 0 rgba(255,255,255,.35); }
+    #bgPop { position: fixed; z-index: 60; display: grid; gap: 8px; padding: 10px 12px; min-width: 230px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 30px #0008; font: 500 11px var(--font-mono); color: var(--muted); }
+    #bgPop[hidden] { display: none; }
+    #bgPop label { display: flex; align-items: center; gap: 8px; }
+    #bgPop input[type=color] { width: 34px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+    #bgPop input[type=range] { flex: 1; }
+    #bgPop b { min-width: 56px; text-align: right; color: var(--fg); }
 </style>
 </head>
 <body>
@@ -848,7 +852,7 @@
           <button id="freeze" type="button" class="sw red" title="Freeze: everything that moves stands still (; — é on a Hungarian keyboard)"><i></i>freeze</button>
           <button id="gpuBtn" type="button" class="sw" title="The view now: SVG, WebGPU or WebGL2 (9 switches)"><i></i><span>SVG</span></button>
           <button id="lines" type="button" class="sw" title="Edges and points (E)"><i></i>edges</button>
-          <span class="lightpair"><button id="light" type="button" class="sw on" title="Light (L): on lights the scene, off leaves no light at all: only emitting surfaces (lamps, windows) and the edge lines show"><i></i>light</button><label id="bgPick" title="The background colour behind the scene (saved with the scene; with the light off it is black). Right click: back to the theme's"><input type="color" id="bgColor" aria-label="Background colour"></label></span>
+          <span class="lightpair"><button id="light" type="button" class="sw on" title="Light (L): on lights the scene, off leaves no light at all: only emitting surfaces (lamps, windows) and the edge lines show"><i></i>light</button><button id="bgPick" type="button" title="Air: the background colour and the fog (right click: the theme's colour, no fog)" aria-label="Background and fog"><i id="bgDot"></i></button><span id="bgPop" hidden><label title="The background colour behind the scene (saved with the scene; black with the light off)">sky <input type="color" id="bgColor" aria-label="Background colour"></label><label title="Fog: far things fade into the background colour (saved with the scene). Leftmost: no fog">fog <input type="range" id="fogRange" min="0" max="100" step="1" value="0" aria-label="Fog distance"><b id="fogText">off</b></label></span></span>
           <button id="paletteBtn" type="button" class="sw" title="The material palette: paint with Ctrl+click (P)"><i></i>palette</button>
         </span>
         <span class="row">
@@ -1005,7 +1009,7 @@
   </footer>
 
   <script type="module">
-    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, buildCharacter, normalizeCharacter, variateCharacter, CHARACTER_VERSION, CHARACTER_PRESETS, CHARACTER_RANGES, FACE_SHAPES, HAIR_STYLES, BEARD_STYLES, OUTFITS, PROPS as CHAR_PROPS, CHARACTER_SKINS, CHARACTER_HAIRS, CHARACTER_CLOTHS, characterPalette, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/22c8ba5b9d65/index.js';
+    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, buildCharacter, normalizeCharacter, variateCharacter, CHARACTER_VERSION, CHARACTER_PRESETS, CHARACTER_RANGES, FACE_SHAPES, HAIR_STYLES, BEARD_STYLES, OUTFITS, PROPS as CHAR_PROPS, CHARACTER_SKINS, CHARACTER_HAIRS, CHARACTER_CLOTHS, characterPalette, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -2559,7 +2563,7 @@
     const PICK_ASYNC_FACES = 4000;
     let kernelFull = false;
     const PICK_HANG_MS = 5000;
-    const ENGINE_URL = new URL('./engine/22c8ba5b9d65/index.js', import.meta.url).href;
+    const ENGINE_URL = new URL('./engine/42d8bbd1bf71/index.js', import.meta.url).href;
     const PICK_WORKER_SRC = `
       let api = null, kernel = null, mesh = null, ver = -1;
       const ready = import(ENGINE_URL).then(async (m) => {
@@ -3449,6 +3453,7 @@
             logDepth: sky ? 1e12 : 0,
             planets: shaderPlanets,
             background: Array.isArray(storyBackdrop) ? storyBackdrop : rgb,
+            ...(fogDist ? { fog: fogDist } : {}),
             transparent: Boolean(storySkin && story?.doc.scene.environment) || storyBackdrop === 'transparent',
             glow: ui.view.glow,
             smooth: ui.view.smooth ? 40 : 0,
@@ -3472,7 +3477,7 @@
             gpu.render(scene, view, {
               palette: paletteMap, parts: sceneParts, instances: { mesh: PROTO, data: instances(now, flights.length > 0) },
               size: square, dpr: 1, fit: { ...fit, center: fit.center.map((c, i) => c + cam0.r[i] * shift) },
-              unlit: !ui.view.light, background: backdrop(), glow: ui.view.glow, smooth: ui.view.smooth ? 40 : 0, studio: ui.view.studio, skin: skinNow(), screens,
+              unlit: !ui.view.light, background: backdrop(), ...(fogDist ? { fog: fogDist } : {}), glow: ui.view.glow, smooth: ui.view.smooth ? 40 : 0, studio: ui.view.studio, skin: skinNow(), screens,
               light: { direction: [Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.6] },
             });
             if (cv.width !== half || cv.height !== H) ((cv.width = half), (cv.height = H));
@@ -3680,9 +3685,26 @@
     const bgRgb = (h) => (/^#[0-9a-f]{6}$/i.test(h) ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) : undefined);
     const backdropHex = () => (!ui.view.light ? '#000000' : bgColor ?? themeBg());
     const backdrop = () => bgRgb(backdropHex());
+    // the fog (3Draft fog): the distance where it is all but fog, in scene units; 0: none. Saved with the scene (view.fog).
+    // The slider is logarithmic: 10 to 100 000 units (10 m to 100 km in a metric scene)
+    let fogDist = 0;
+    const fogFromSlider = (v) => (v > 0 ? Math.round(10 ** (1 + (4 * v) / 100)) : 0);
+    const sliderFromFog = (d) => (d > 0 ? Math.max(1, Math.min(100, Math.round(((Math.log10(d) - 1) * 100) / 4))) : 0);
+    const fogLabel = (d) => (!d ? 'off' : d >= 1000 ? `${+(d / 1000).toFixed(d >= 10000 ? 0 : 1)} k` : `${d}`);
+    const setFog = (d) => {
+      fogDist = d > 0 ? d : 0;
+      const r = document.getElementById('fogRange');
+      if (r) r.value = String(sliderFromFog(fogDist));
+      const t = document.getElementById('fogText');
+      if (t) t.textContent = fogLabel(fogDist);
+      document.getElementById('bgPick')?.classList.toggle('fog', fogDist > 0);
+      redraw();
+    };
     const showBackdrop = () => {
       const el = document.getElementById('bgColor');
       if (el) el.value = /^#[0-9a-f]{6}$/i.test(bgColor ?? themeBg()) ? bgColor ?? themeBg() : '#121210';
+      const dot = document.getElementById('bgDot');
+      if (dot) dot.style.background = backdropHex();
       stage.style.background = bgColor || !ui.view.light ? backdropHex() : '';
       redraw();
     };
@@ -5317,6 +5339,7 @@
       edges: ui.view.edges,
       light: ui.view.light,
       ...(bgColor ? { background: bgColor } : {}),
+      ...(fogDist ? { fog: fogDist } : {}),
       glow: ui.view.glow,
       smooth: ui.view.smooth,
       studio: ui.view.studio,
@@ -5333,6 +5356,7 @@
       if (typeof v.edges === 'boolean') ui.view.edges = v.edges;
       if (typeof v.light === 'boolean' && v.light !== ui.view.light) turnLight();
       if (typeof v.background === 'string') setBackdrop(v.background);
+      setFog(Number.isFinite(v.fog) ? v.fog : 0);
       if (typeof v.glow === 'boolean' && v.glow !== ui.view.glow) toggleFilmic();
       if (typeof v.smooth === 'boolean' && v.smooth !== ui.view.smooth) toggleSmooth();
       if (typeof v.studio === 'boolean' && v.studio !== ui.view.studio) toggleStudio();
@@ -9731,7 +9755,24 @@
     document.getElementById('gpuBtn').addEventListener('click', toggleMode);
     document.getElementById('light').addEventListener('click', turnLight);
     document.getElementById('bgColor').addEventListener('input', (e) => setBackdrop(e.target.value));
-    document.getElementById('bgPick').addEventListener('contextmenu', (e) => (e.preventDefault(), e.stopPropagation(), setBackdrop(null)));
+    document.getElementById('bgPick').addEventListener('contextmenu', (e) => (e.preventDefault(), e.stopPropagation(), setBackdrop(null), setFog(0)));
+    document.getElementById('bgPick').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('bgPop');
+      pop.hidden = !pop.hidden;
+      if (!pop.hidden) {
+        // over the toolbar, above the swatch (fixed: the toolbar's groups clip what sticks out of them)
+        const r = e.currentTarget.getBoundingClientRect();
+        pop.style.left = `${Math.max(8, Math.min(innerWidth - 250, r.left - 110))}px`;
+        pop.style.bottom = `${innerHeight - r.top + 12}px`;
+      }
+    });
+    document.getElementById('fogRange').addEventListener('input', (e) => setFog(fogFromSlider(+e.target.value)));
+    document.body.append(document.getElementById('bgPop')); // out of the toolbar (its groups clip and stack below the view)
+    document.addEventListener('pointerdown', (e) => {
+      const pop = document.getElementById('bgPop');
+      if (!pop.hidden && !e.target.closest?.('#bgPop, #bgPick')) pop.hidden = true;
+    });
     showBackdrop();
     document.getElementById('filmic').addEventListener('click', toggleFilmic);
     document.getElementById('skyMine').addEventListener('click', (e) => (setSky('mine', !skyShow.mine), e.currentTarget.blur()));

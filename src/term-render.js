@@ -3,10 +3,10 @@
 // left of the eye, a little ambient). The pixels are filled by 3Draft's HEXAW rasterizer (kernel/raster.hexaw, rasterJs
 // where WebAssembly is missing): a depth buffer, and the faces with alpha below 1 blended over what is behind them, far
 // to near, as on the GPU. Pure: no node, no DOM; bin/spider-term.mjs runs it in a terminal.
-import { makeCamera, orbit, project } from '../engine/22c8ba5b9d65/camera.js';
-import { bounds } from '../engine/22c8ba5b9d65/mesh.js';
-import { surfaceOf } from '../engine/22c8ba5b9d65/material.js';
-import { createRaster } from '../engine/22c8ba5b9d65/raster.js';
+import { makeCamera, orbit, project } from '../engine/42d8bbd1bf71/camera.js';
+import { bounds } from '../engine/42d8bbd1bf71/mesh.js';
+import { surfaceOf } from '../engine/42d8bbd1bf71/material.js';
+import { createRaster } from '../engine/42d8bbd1bf71/raster.js';
 
 let raster = null; // (made on the first picture: one instance keeps its memory between frames)
 

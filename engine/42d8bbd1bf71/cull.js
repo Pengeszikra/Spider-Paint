@@ -59,11 +59,13 @@ export const sphereVisible = (cam, c, r, minPixels = 0.5) => {
         return false;
     return true;
 };
-/** The runs to draw: the parts the camera sees, neighbouring runs joined into one draw. */
-export const visibleRanges = (cam, ranges) => {
+/** The runs to draw: the parts the camera sees (nearer than `maxDistance`: beyond the fog), neighbouring runs joined. */
+export const visibleRanges = (cam, ranges, maxDistance = Infinity) => {
     const out = [];
     for (const g of ranges) {
         if (!g.count || !sphereVisible(cam, g.c, g.r))
+            continue;
+        if (maxDistance < Infinity && Math.hypot(g.c[0] - cam.eye[0], g.c[1] - cam.eye[1], g.c[2] - cam.eye[2]) - g.r > maxDistance)
             continue;
         const last = out[out.length - 1];
         if (last && last[0] + last[1] === g.first)
@@ -126,4 +128,12 @@ export const pickParts = (parts, cam, px, py, { cull = true, pickOne = pick } = 
             best = { ...h, part: i, partFace: h.face, face: starts[i] + h.face };
     }
     return best;
+};
+/** The fog uniform: [r, g, b, distance] (0 distance: no fog) from the fog option, its colour the background's by default. */
+export const fogOf = (fog, background) => {
+    const d = typeof fog === 'number' ? fog : fog?.distance;
+    if (!d || !(d > 0))
+        return [0, 0, 0, 0];
+    const c = (typeof fog === 'object' && fog.color) || background;
+    return [c[0], c[1], c[2], d];
 };

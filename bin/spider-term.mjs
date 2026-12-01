@@ -11,8 +11,8 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { merge, bounds } from '../engine/22c8ba5b9d65/mesh.js';
-import { instantiate } from '../engine/22c8ba5b9d65/instances.js';
+import { merge, bounds } from '../engine/42d8bbd1bf71/mesh.js';
+import { instantiate } from '../engine/42d8bbd1bf71/instances.js';
 import { BUILTIN_MATERIALS } from '../mcp/materials.js';
 import { modelText } from '../mcp/models.js';
 import { rasterize, rasterSky, lookAtAngles, ansiLines, fitZoom } from '../src/term-render.js';
