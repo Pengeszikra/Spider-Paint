@@ -94,6 +94,11 @@ export const publicTools = () => [
         from: { type: 'string', description: 'continue the scene of this open_url (from an earlier build_model)' },
         render: { type: 'string', enum: VIEWS, description: 'the render: sheet (default), one view, or none' },
         size: { type: 'number', description: 'render size in pixels (default 280)' },
+        view: {
+          type: 'object',
+          description: 'how open_url shows it: background (#rrggbb, or sky, dusk, night, paper), fog (the distance in scene units where far things have faded into the background; 0: none), light (false: only glowing things show), vehicle (car: drive it on the ground with the arrow keys; starship)',
+          properties: { background: { type: 'string' }, fog: { type: 'number' }, light: { type: 'boolean' }, vehicle: { type: 'string', enum: ['none', 'car', 'starship'] } },
+        },
       },
       required: ['steps'],
     },
@@ -127,6 +132,27 @@ export const publicTools = () => [
         return r.isError ? { step: i, tool, error: r.text } : { step: i, tool, result: out };
       });
       const exported = JSON.parse(scene.call('export', { compact: true }).text);
+      if (a.view !== undefined) {
+        const v = a.view ?? {};
+        const SKIES = { sky: '#bfe3fb', dusk: '#e8a27a', night: '#0b1430', paper: '#f3f1ea' };
+        const air = {};
+        if (v.background !== undefined) {
+          const t = String(v.background).trim().toLowerCase();
+          const hex = SKIES[t] ?? (/^#?[0-9a-f]{6}$/.test(t) ? `#${t.replace('#', '')}` : null);
+          if (!hex) fail('view.background: #rrggbb, sky, dusk, night or paper');
+          air.background = hex;
+        }
+        if (v.fog !== undefined) {
+          if (!(Number.isFinite(v.fog) && v.fog >= 0)) fail('view.fog: a distance in scene units (0: none)');
+          if (v.fog > 0) air.fog = v.fog;
+        }
+        if (v.light !== undefined) air.light = Boolean(v.light);
+        if (Object.keys(air).length) exported.view = { ...(exported.view ?? {}), ...air };
+        if (v.vehicle !== undefined) {
+          if (!['none', 'car', 'starship'].includes(v.vehicle)) fail('view.vehicle: none, car or starship');
+          if (v.vehicle !== 'none') exported.vehicle = v.vehicle;
+        }
+      }
       const link = `${ctx.origin}/#scene=${pack(exported)}`;
       const view = a.render ?? 'sheet';
       const svg = view === 'none' || !exported.objects.length ? null : scene.call('render', { view, size: a.size ?? 280, points: false }).text;

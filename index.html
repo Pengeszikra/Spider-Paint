@@ -3726,6 +3726,25 @@
       stage.style.background = bgColor || !ui.view.light ? backdropHex() : '';
       redraw();
     };
+    // named skies for /bgcolor and the MCP view_air tool
+    const AIR_SKIES = { sky: '#bfe3fb', dusk: '#e8a27a', night: '#0b1430', paper: '#f3f1ea', theme: null };
+    const parseAir = {
+      // '#abc', '#aabbcc', a name; undefined: not a colour (null: the theme's)
+      color: (a) => {
+        const t = String(a ?? '').trim().toLowerCase();
+        if (t in AIR_SKIES) return AIR_SKIES[t];
+        if (/^#?[0-9a-f]{6}$/.test(t)) return `#${t.replace('#', '')}`;
+        if (/^#?[0-9a-f]{3}$/.test(t)) return `#${[...t.replace('#', '')].map((c) => c + c).join('')}`;
+        return undefined;
+      },
+      // '800', '2k', '8.5k', 'off' / '0'; null: not a distance
+      fog: (a) => {
+        const t = String(a ?? '').trim().toLowerCase();
+        if (t === 'off' || t === 'none' || t === '0') return 0;
+        const m = /^(\d+(?:\.\d+)?)\s*(k|km)?$/.exec(t);
+        return m ? Math.round(+m[1] * (m[2] ? 1000 : 1)) : null;
+      },
+    };
     const setBackdrop = (hex) => {
       bgColor = /^#[0-9a-f]{6}$/i.test(hex ?? '') ? hex.toLowerCase() : null;
       try {
@@ -10632,6 +10651,23 @@
           vehicleEl.dispatchEvent(new Event('change'));
           return `vehicle: ${a}`;
         } },
+        { names: ['drive-car', 'drive'], hint: 'drive a car on the ground: ← → steer, ↑ gas, ↓ brake then reverse, Space handbrake', run: () => {
+          vehicleEl.value = 'car';
+          vehicleEl.dispatchEvent(new Event('change'));
+          return 'driving: ← → steer · ↑ gas · ↓ brake, reverse · Space handbrake';
+        } },
+        { names: ['fog'], hint: 'fog: far things fade into the sky (a distance in scene units: 800, 2k, 8.5k; off)', free: true, choices: () => [['off', 0], ['500', 500], ['2k', 2000], ['8k', 8000], ['30k', 30000]].map(([label, d]) => ({ label, value: label, right: fogDist === d ? 'now' : '' })), run: (a) => {
+          const d = parseAir.fog(a);
+          if (d === null) throw new Error('a distance (800, 2k, 8.5k) or off');
+          setFog(d);
+          return d ? `fog: ${fogLabel(d)}` : 'fog: off';
+        } },
+        { names: ['bgcolor', 'bg'], hint: 'the background colour: #rrggbb, or sky, dusk, night, paper; theme: the theme\'s', free: true, choices: () => Object.keys(AIR_SKIES).map((k) => ({ label: k, value: k, right: (k === 'theme' ? !bgColor : AIR_SKIES[k] === bgColor) ? 'now' : '' })), run: (a) => {
+          const c = parseAir.color(a);
+          if (c === undefined) throw new Error('#rrggbb, sky, dusk, night, paper or theme');
+          setBackdrop(c);
+          return `background: ${c ?? 'the theme\'s'}`;
+        } },
         { names: ['play'], hint: 'the story: play / pause', run: () => {
           if (!story) throw new Error('no story is loaded (/l story)');
           stPlay();
@@ -10841,7 +10877,7 @@
       events.onerror = () => {
         liveEl.textContent = events.readyState === EventSource.CLOSED ? 'off' : 'reconnecting…';
       };
-      // viewer commands of the MCP server (view_target, view_camera, view_vehicle, view_example)
+      // viewer commands of the MCP server (view_target, view_camera, view_vehicle, view_air, view_example)
       events.addEventListener('view', async (e) => {
         try {
           const c = JSON.parse(e.data);
@@ -10858,6 +10894,12 @@
             roll = ((c.roll ?? 0) * Math.PI) / 180;
             redraw();
           } else if (c.cmd === 'vehicle') setVehicle(c.vehicle === 'none' ? null : c.vehicle);
+          else if (c.cmd === 'air') {
+            // view_air: the sky colour, the fog, the light
+            if (c.background !== undefined) setBackdrop(parseAir.color(c.background) ?? null);
+            if (c.fog !== undefined) setFog(parseAir.fog(c.fog) ?? 0);
+            if (typeof c.light === 'boolean' && c.light !== ui.view.light) turnLight();
+          }
           else if (c.cmd === 'scene') await loadScene(c.scene, Boolean(c.replace)); // view_sky: a sky catalogue made into a scene by the server
           else if (c.cmd === 'example') await (c.replace && !c.name.startsWith('story:') ? withLoader(c.name, async () => loadScene(await sceneOf(c.name), true)) : addExample(c.name));
           reportView();
@@ -10871,7 +10913,7 @@
         if (events.readyState !== EventSource.OPEN) return;
         const deg = (a) => +((a * 180) / Math.PI).toFixed(2);
         const t = lockedObject();
-        const state = { vehicle: vehicle ?? 'none', eye: eyeNow().map((v) => +v.toFixed(4)), yaw: deg(yaw), pitch: deg(pitch), roll: deg(roll), target: t ? t.name ?? t.id : null, speed: space() ? +(Math.hypot(pace(level.f), pace(level.r), pace(level.u)) * unitNow() * throttle).toFixed(3) : null, orbit: orbit?.phase ?? null, objects: allObjects().length, scene: startScene ?? null, view: ui.render.mode };
+        const state = { background: bgColor ?? 'theme', fog: fogDist, light: ui.view.light, vehicle: vehicle ?? 'none', eye: eyeNow().map((v) => +v.toFixed(4)), yaw: deg(yaw), pitch: deg(pitch), roll: deg(roll), target: t ? t.name ?? t.id : null, speed: space() ? +(Math.hypot(pace(level.f), pace(level.r), pace(level.u)) * unitNow() * throttle).toFixed(3) : null, orbit: orbit?.phase ?? null, objects: allObjects().length, scene: startScene ?? null, view: ui.render.mode };
         fetch('/viewer-state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(state) }).catch(() => {});
       };
       setInterval(reportView, 2000);

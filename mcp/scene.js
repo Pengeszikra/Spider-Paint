@@ -1141,6 +1141,18 @@ export const createScene = () => {
       },
     },
     {
+      name: 'view_air',
+      description: 'The open viewer\'s air: the background colour behind the scene (#rrggbb, or sky, dusk, night, paper; "theme" for the theme\'s), the distance fog (scene units, e.g. 2000 or "2k"; 0 or "off" for none: far things fade into the background colour, and parts wholly beyond it are not drawn) and the light (false: only glowing things show, the background goes black). All optional; what is left out stays. Saved with the scene when the user saves it.',
+      inputSchema: { type: 'object', properties: { background: { type: 'string', description: '#rrggbb, sky, dusk, night, paper or theme' }, fog: { type: ['number', 'string'], description: 'the fog distance in scene units (2000, "2k"); 0 / "off": none' }, light: { type: 'boolean' } } },
+      live: true,
+      run: (a) => {
+        if (a.background === undefined && a.fog === undefined && a.light === undefined) fail('give background, fog or light');
+        if (a.background !== undefined && !/^(#?[0-9a-f]{3}|#?[0-9a-f]{6}|sky|dusk|night|paper|theme)$/i.test(String(a.background).trim())) fail('background: #rrggbb, sky, dusk, night, paper or theme');
+        if (a.fog !== undefined && !/^(off|none|\d+(\.\d+)?\s*(k|km)?)$/i.test(String(a.fog).trim())) fail('fog: a distance (2000, "2k") or "off"');
+        return sendView({ cmd: 'air', ...(a.background !== undefined ? { background: String(a.background) } : {}), ...(a.fog !== undefined ? { fog: String(a.fog) } : {}), ...(typeof a.light === 'boolean' ? { light: a.light } : {}) });
+      },
+    },
+    {
       name: 'view_example',
       description: 'Load one of the viewer\'s bundled scenes into the open viewer (beside the MCP objects, or instead of everything with replace: true). The names are the viewer\'s scene list, e.g. deepsky (1000 galaxies, 400 black holes, 3000 stars), stars, milkyway, stars-plain, sky:trappist-1 (a sky catalogue), globe, bridge, ex27, betterman. It is shown in the browser only: render and inspect do not see it.',
       inputSchema: { type: 'object', properties: { name: { type: 'string' }, replace: { type: 'boolean', description: 'clear the viewer first (default false)' } }, required: ['name'] },
@@ -1192,7 +1204,7 @@ export const createScene = () => {
     },
     {
       name: 'view_state',
-      description: 'What the open viewer shows now (it reports every 2 seconds): vehicle, eye, yaw / pitch / roll (degrees), the target, the speed, the object count, the loaded scene. null when no viewer is open.',
+      description: 'What the open viewer shows now (it reports every 2 seconds): background, fog, light, vehicle, eye, yaw / pitch / roll (degrees), the target, the speed, the object count, the loaded scene. null when no viewer is open.',
       inputSchema: { type: 'object', properties: {} },
       annotations: { readOnlyHint: true },
       run: () => ({ viewer: info.live?.viewer?.() ?? null, open_tabs: info.live?.clients() ?? 0 }),
