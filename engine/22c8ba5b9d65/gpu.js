@@ -5,6 +5,7 @@
 import { dot, norm } from './vec.js';
 import { bounds, faceNormal } from './mesh.js';
 import { triangulate } from './triangulate.js';
+import { boundsOf, visibleRanges } from './cull.js';
 import { makeCamera } from './camera.js';
 import { surfaceOf } from './material.js';
 import { planetInstances, PLANET_WGSL, PLANET_FLOATS, inv4 } from './planet.js';
@@ -90,33 +91,53 @@ export const buildMarks = (marks, eye = [0, 0, 0]) => {
     }
     return out;
 };
-/** Line-list endpoints (x y z, x y z) of every edge of every face, each pair of vertices once. */
-export const buildEdges = (mesh) => {
-    const seen = new Set();
+/**
+ * Line-list endpoints (x y z, x y z) of every edge of every face, each pair of vertices once.
+ * With `crease` (degrees) above 0 an edge shared by two faces of the same colour that meet flatter than that is left out.
+ */
+export const buildEdges = (mesh, crease = 0) => {
     const n = mesh.positions.length;
+    const first = new Map(); // edge key -> the first face that has it
+    const keep = new Map();
+    const order = [];
+    const cos = Math.cos((crease * Math.PI) / 180);
+    const normals = crease > 0 ? mesh.faces.map((f) => norm(faceNormal(f.v.map((i) => mesh.positions[i])))) : [];
+    const tone = (f) => f.mat ?? f.color ?? '';
+    mesh.faces.forEach((f, fi) => f.v.forEach((a, i) => {
+        const b = f.v[(i + 1) % f.v.length];
+        const k = a < b ? a * n + b : b * n + a;
+        const other = first.get(k);
+        if (other === undefined) {
+            first.set(k, fi);
+            keep.set(k, true);
+            order.push(k);
+            return;
+        }
+        if (crease > 0 && keep.get(k) && tone(mesh.faces[other]) === tone(f) && dot(normals[other], normals[fi]) > cos)
+            keep.set(k, false);
+    }));
     const out = [];
-    for (const f of mesh.faces)
-        f.v.forEach((a, i) => {
-            const b = f.v[(i + 1) % f.v.length];
-            const k = a < b ? a * n + b : b * n + a;
-            if (seen.has(k))
-                return;
-            seen.add(k);
-            out.push(...mesh.positions[a], ...mesh.positions[b]);
-        });
+    for (const k of order)
+        if (keep.get(k))
+            out.push(...mesh.positions[Math.floor(k / n)], ...mesh.positions[k % n]);
     return new Float32Array(out);
 };
 const EDGE_LIMIT = 300000; // faces: a bigger scene (a galaxy of super-stars) is drawn without edge lines
 const partEdges = new WeakMap();
+/** The crease angle an `edges` option asks for: 0 (every edge) for true. */
+export const edgeCrease = (edges) => (typeof edges === 'object' && edges ? Math.max(0, edges.crease || 0) : 0);
 /** The edge lines of a scene: of its parts (kept while a part stays the same Mesh) or of the whole mesh. Empty when the scene is huge. */
-export const sceneEdges = (mesh, parts) => {
+export const sceneEdges = (mesh, parts, crease = 0) => {
     if (parts && parts.length) {
         if (parts.reduce((n, m) => n + m.faces.length, 0) > EDGE_LIMIT)
             return new Float32Array(0);
         const built = parts.map((m) => {
-            let e = partEdges.get(m);
+            let byCrease = partEdges.get(m);
+            if (!byCrease)
+                partEdges.set(m, (byCrease = new Map()));
+            let e = byCrease.get(crease);
             if (!e)
-                partEdges.set(m, (e = buildEdges(m)));
+                byCrease.set(crease, (e = buildEdges(m, crease)));
             return e;
         });
         const all = new Float32Array(built.reduce((n, e) => n + e.length, 0));
@@ -125,7 +146,7 @@ export const sceneEdges = (mesh, parts) => {
             (all.set(e, at), (at += e.length));
         return all;
     }
-    return mesh.faces.length > EDGE_LIMIT ? new Float32Array(0) : buildEdges(mesh);
+    return mesh.faces.length > EDGE_LIMIT ? new Float32Array(0) : buildEdges(mesh, crease);
 };
 /** Floats of one glow light: position (3), reach (1), colour times intensity (3), spare (1). */
 export const LIGHT_FLOATS = 8;
@@ -656,8 +677,10 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
     let edgeMesh = null;
     let edgeParts;
     let edgeOn = false;
+    let edgeAngle = 0;
     let glassBuffer = null; // the see-through triangles, sorted far to near for the eye
     let glassCapacity = 0;
+    let partRanges = []; // per part: its run of solid vertices and bounds (empty: one mesh, always drawn)
     let glassTris = []; // centroid and offset (in floats) in glassSource
     let glassSource = new Float32Array(0);
     let glassCount = 0;
@@ -685,43 +708,48 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         const crease = smooth === true ? 40 : smooth || 0;
         if (mesh !== uploaded || palette !== uploadedPalette || crease !== uploadedSmooth) {
             uploadedSmooth = crease;
-            let all;
-            if (parts && parts.length) {
-                if (palette !== partPalette || crease !== partSmooth) {
-                    partCache = new WeakMap();
-                    partPalette = palette;
-                    partSmooth = crease;
-                }
-                const built = parts.map((m) => {
-                    let v = partCache.get(m);
-                    if (!v)
-                        partCache.set(m, (v = buildVertices(m, palette, { smooth: crease })));
-                    return v;
-                });
-                all = new Float32Array(built.reduce((n, v) => n + v.length, 0));
-                let at = 0;
-                for (const v of built) {
-                    all.set(v, at);
-                    at += v.length;
-                }
+            // the parts, one after another; for each part its run of solid vertices and its bounds (to skip what is not seen)
+            const meshes = parts && parts.length ? parts : [mesh];
+            if (parts && parts.length && (palette !== partPalette || crease !== partSmooth)) {
+                partCache = new WeakMap();
+                partPalette = palette;
+                partSmooth = crease;
             }
-            else
-                all = buildVertices(mesh, palette, { smooth: crease });
-            // split: solid triangles are drawn first; triangles with alpha < 1 are kept apart and blended afterwards
+            const built = meshes.map((m) => {
+                if (!parts || !parts.length)
+                    return buildVertices(m, palette, { smooth: crease });
+                let v = partCache.get(m);
+                if (!v)
+                    partCache.set(m, (v = buildVertices(m, palette, { smooth: crease })));
+                return v;
+            });
+            const all = new Float32Array(built.reduce((n, v) => n + v.length, 0));
+            // solid triangles first; triangles with alpha < 1 are kept apart and blended afterwards
             const tri = 3 * FLOATS;
             const solid = new Float32Array(all.length);
             let solidLen = 0;
+            let at = 0;
             glassTris = [];
-            for (let o = 0; o < all.length; o += tri) {
-                if (all[o + 11] < 1) {
-                    const c = [0, 1, 2].map((k) => (all[o + k] + all[o + FLOATS + k] + all[o + 2 * FLOATS + k]) / 3);
-                    glassTris.push({ c, at: o });
+            partRanges = [];
+            built.forEach((v, pi) => {
+                all.set(v, at);
+                const from = solidLen;
+                for (let o = at; o < at + v.length; o += tri) {
+                    if (all[o + 11] < 1) {
+                        const c = [0, 1, 2].map((k) => (all[o + k] + all[o + FLOATS + k] + all[o + 2 * FLOATS + k]) / 3);
+                        glassTris.push({ c, at: o });
+                    }
+                    else {
+                        solid.set(all.subarray(o, o + tri), solidLen);
+                        solidLen += tri;
+                    }
                 }
-                else {
-                    solid.set(all.subarray(o, o + tri), solidLen);
-                    solidLen += tri;
+                at += v.length;
+                if (parts && parts.length) {
+                    const b = boundsOf(meshes[pi]);
+                    partRanges.push({ first: from / FLOATS, count: (solidLen - from) / FLOATS, c: b.c, r: b.r });
                 }
-            }
+            });
             glassSource = all;
             glassEye = '';
             const verts = solid.subarray(0, solidLen);
@@ -738,8 +766,8 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         }
         if (!edges)
             edgeCount = 0;
-        else if (mesh !== edgeMesh || parts !== edgeParts || !edgeOn) {
-            const e = sceneEdges(mesh, parts);
+        else if (mesh !== edgeMesh || parts !== edgeParts || !edgeOn || edgeCrease(edges) !== edgeAngle) {
+            const e = sceneEdges(mesh, parts, edgeCrease(edges));
             if (e.byteLength > edgeCapacity) {
                 edgeBuffer?.destroy();
                 edgeCapacity = Math.max(e.byteLength, 4096);
@@ -751,7 +779,8 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             edgeMesh = mesh;
             edgeParts = parts;
         }
-        edgeOn = edges;
+        edgeOn = !!edges;
+        edgeAngle = edgeCrease(edges);
         if (instances?.mesh && instances.mesh !== protoMesh) {
             const v = buildVertices(instances.mesh);
             protoBuffer?.destroy();
@@ -932,7 +961,11 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             pass.setPipeline(pipeline);
             pass.setBindGroup(0, bind);
             pass.setVertexBuffer(0, vertexBuffer);
-            pass.draw(vertexCount);
+            if (partRanges.length)
+                for (const [first, count] of visibleRanges(cam, partRanges))
+                    pass.draw(count, 1, first);
+            else
+                pass.draw(vertexCount);
         }
         if (instCount && protoCount) {
             pass.setPipeline(instPipeline);

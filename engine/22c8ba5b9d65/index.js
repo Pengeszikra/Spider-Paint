@@ -4,7 +4,7 @@
 // a target cross that lies on the surface under the cursor. No textures, no
 // shading yet.
 export const name = '3draft';
-export const version = '26.11.30004';
+export const version = '26.12.1001';
 export { box, extrude, merge, rotate, bounds, faceNormal, faceCenter } from './mesh.js';
 export { validate } from './check.js';
 export { findCoplanar, fixCoplanar } from './coplanar.js';
@@ -16,6 +16,7 @@ export { saw, planeThroughLine, planeThroughTriangle, sectionSegments } from './
 export { extrudeFace, moveVertices } from './edit.js';
 export { VIEW_ORDER, makeCamera, orbit, project, ray } from './camera.js';
 export { pick, crosshair } from './pick.js';
+export { boundsOf, sphereVisible, visibleRanges, pickParts } from './cull.js';
 export { instantiate, lodLevel } from './instances.js';
 export { standOn } from './place.js';
 export { createTsh, readHands, handGestures, TSH_JOINTS, TSH_BONES } from './vrtsh.js';
@@ -45,6 +46,6 @@ export { triangulate } from './triangulate.js';
 export { galaxyPoints } from './galaxy.js';
 export { planetInstances, inv4, PLANET_FLOATS } from './planet.js';
 export { skyScene, skyPrototypes, skyAt, starClass, starTint, exoClass, exoRecipe, EXO_RECIPES, SKY_PALETTE, SKY_TYPES, STAR_CLASSES, LY_PER_PC, LY_PER_AU, LY_PER_KM, SUN_RADIUS_LY, EARTH_RADIUS_LY } from './sky.js';
-export { buildEdges, buildMarks, MARK_FLOATS, sceneEdges } from './gpu.js';
+export { buildEdges, buildMarks, MARK_FLOATS, sceneEdges, edgeCrease } from './gpu.js';
 export { humanoidRig, posed, posedJoints, boneMatrices, poseLift, walkPose, HUMANOID_POSES, HUMANOID_JOINTS } from './rig.js';
 export { buildCharacter, normalizeCharacter, variateCharacter, CHARACTER_VERSION, CHARACTER_PRESETS, CHARACTER_RANGES, CHARACTER_PARTS, FACE_SHAPES, HAIR_STYLES, BEARD_STYLES, OUTFITS, PROPS, CHARACTER_MATERIALS, CHARACTER_SKINS, CHARACTER_HAIRS, CHARACTER_CLOTHS, characterPalette } from './character.js';

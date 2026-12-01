@@ -3,7 +3,8 @@
 // It also runs on a software GL (SwiftShader), so a frame can be checked on a machine without a GPU.
 import { norm } from './vec.js';
 import { makeCamera } from './camera.js';
-import { buildVertices, buildMarks, skinCache, SKIN_FLOATS, MAX_BONES, buildScreenQuads, SCREEN_FLOATS, MARK_FLOATS, sceneEdges, sceneLights, LIGHT_FLOATS, MAX_LIGHTS, viewProjection, nearPlane, defaultLight, defaultMaterial, mul4 } from './gpu.js';
+import { boundsOf, visibleRanges } from './cull.js';
+import { buildVertices, buildMarks, skinCache, SKIN_FLOATS, MAX_BONES, buildScreenQuads, SCREEN_FLOATS, MARK_FLOATS, sceneEdges, edgeCrease, sceneLights, LIGHT_FLOATS, MAX_LIGHTS, viewProjection, nearPlane, defaultLight, defaultMaterial, mul4 } from './gpu.js';
 import { planetInstances, PLANET_GLSL_VS, PLANET_GLSL_FS, PLANET_FLOATS, inv4 } from './planet.js';
 const GL_FLOATS = 14; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1)
 const GL_INSTANCE_FLOATS = 15; // at(3) ex(3) ey(3) ez(3) color(3)
@@ -93,7 +94,12 @@ vec4 ld(vec4 p) { if (uLd > 0.0) p.z = log2(max(1e-6, uLd * p.w + 1.0)) / log2(u
 layout(location = 0) in vec3 aPos;
 void main() {
   vec4 p = ld(uVp * vec4(aPos, 1.0));
-  gl_Position = vec4(p.xy, p.z * 2.0 - p.w - 0.0004 * p.w, p.w);
+  // the nudge is a share of the distance (as in WebGPU's reversed depth): a fixed step in depth-buffer units would grow
+  // with the square of the distance and let lines show through the faces in front of them once the camera is far off.
+  // Standard depth: z/w = 1 - near/d, so a relative step is near * share in clip space, and near = w - z here.
+  // Logarithmic depth is already relative: there a fixed step is right.
+  float nudge = uLd > 0.0 ? 0.0004 * p.w : 0.004 * (p.w - p.z);
+  gl_Position = vec4(p.xy, p.z * 2.0 - p.w - nudge, p.w);
 }`;
 const GL_FRAG_LINE = `#version 300 es
 precision mediump float;
@@ -381,6 +387,7 @@ export const createGl = async (canvas, { onError } = {}) => {
     let edgeMesh = null;
     let edgeParts;
     let edgeOn = false;
+    let edgeAngle = 0;
     const meshAttrs = (b) => () => {
         gl.bindBuffer(gl.ARRAY_BUFFER, b);
         attr(0, 3, stride, 0);
@@ -434,6 +441,7 @@ export const createGl = async (canvas, { onError } = {}) => {
     let protoCount = 0;
     let instData = null;
     let instCount = 0;
+    let partRanges = []; // per part: its run of solid vertices and bounds (empty: one mesh, always drawn)
     let glassTris = [];
     let glassSource = new Float32Array(0);
     let glassCount = 0;
@@ -465,43 +473,48 @@ export const createGl = async (canvas, { onError } = {}) => {
         const crease = smooth === true ? 40 : smooth || 0;
         if (mesh !== uploaded || palette !== uploadedPalette || crease !== uploadedSmooth) {
             uploadedSmooth = crease;
-            let all;
-            if (parts && parts.length) {
-                if (palette !== partPalette || crease !== partSmooth) {
-                    partCache = new WeakMap();
-                    partPalette = palette;
-                    partSmooth = crease;
-                }
-                const built = parts.map((m) => {
-                    let v = partCache.get(m);
-                    if (!v)
-                        partCache.set(m, (v = buildVertices(m, palette, { smooth: crease })));
-                    return v;
-                });
-                all = new Float32Array(built.reduce((s, v) => s + v.length, 0));
-                let at = 0;
-                for (const v of built) {
-                    all.set(v, at);
-                    at += v.length;
-                }
+            // the parts, one after another; for each part its run of solid vertices and its bounds (to skip what is not seen)
+            const meshes = parts && parts.length ? parts : [mesh];
+            if (parts && parts.length && (palette !== partPalette || crease !== partSmooth)) {
+                partCache = new WeakMap();
+                partPalette = palette;
+                partSmooth = crease;
             }
-            else
-                all = buildVertices(mesh, palette, { smooth: crease });
+            const built = meshes.map((m) => {
+                if (!parts || !parts.length)
+                    return buildVertices(m, palette, { smooth: crease });
+                let v = partCache.get(m);
+                if (!v)
+                    partCache.set(m, (v = buildVertices(m, palette, { smooth: crease })));
+                return v;
+            });
+            const all = new Float32Array(built.reduce((s, v) => s + v.length, 0));
             // solid triangles first; triangles with alpha < 1 are kept apart and blended afterwards
             const tri = 3 * GL_FLOATS;
             const solid = new Float32Array(all.length);
             let solidLen = 0;
+            let at = 0;
             glassTris = [];
-            for (let o = 0; o < all.length; o += tri) {
-                if (all[o + 11] < 1) {
-                    const c = [0, 1, 2].map((k) => (all[o + k] + all[o + GL_FLOATS + k] + all[o + 2 * GL_FLOATS + k]) / 3);
-                    glassTris.push({ c, at: o });
+            partRanges = [];
+            built.forEach((v, pi) => {
+                all.set(v, at);
+                const from = solidLen;
+                for (let o = at; o < at + v.length; o += tri) {
+                    if (all[o + 11] < 1) {
+                        const c = [0, 1, 2].map((k) => (all[o + k] + all[o + GL_FLOATS + k] + all[o + 2 * GL_FLOATS + k]) / 3);
+                        glassTris.push({ c, at: o });
+                    }
+                    else {
+                        solid.set(all.subarray(o, o + tri), solidLen);
+                        solidLen += tri;
+                    }
                 }
-                else {
-                    solid.set(all.subarray(o, o + tri), solidLen);
-                    solidLen += tri;
+                at += v.length;
+                if (parts && parts.length) {
+                    const b = boundsOf(meshes[pi]);
+                    partRanges.push({ first: from / GL_FLOATS, count: (solidLen - from) / GL_FLOATS, c: b.c, r: b.r });
                 }
-            }
+            });
             glassSource = all;
             glassEye = '';
             upload(solidBuf, solid.subarray(0, solidLen));
@@ -511,14 +524,15 @@ export const createGl = async (canvas, { onError } = {}) => {
         }
         if (!edges)
             edgeCount = 0;
-        else if (mesh !== edgeMesh || parts !== edgeParts || !edgeOn) {
-            const e = sceneEdges(mesh, parts);
+        else if (mesh !== edgeMesh || parts !== edgeParts || !edgeOn || edgeCrease(edges) !== edgeAngle) {
+            const e = sceneEdges(mesh, parts, edgeCrease(edges));
             upload(edgeBuf, e);
             edgeCount = e.length / 3;
             edgeMesh = mesh;
             edgeParts = parts;
         }
-        edgeOn = edges;
+        edgeOn = !!edges;
+        edgeAngle = edgeCrease(edges);
         if (instances?.mesh && instances.mesh !== protoMesh) {
             const v = buildVertices(instances.mesh);
             upload(protoBuf, v);
@@ -616,7 +630,12 @@ export const createGl = async (canvas, { onError } = {}) => {
             gl.useProgram(meshProg);
             setU(meshU);
             gl.bindVertexArray(solidVao);
-            gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+            // a WebXR eye has its own field of view: there every part is drawn
+            if (partRanges.length && !xr)
+                for (const [first, count] of visibleRanges(cam, partRanges))
+                    gl.drawArrays(gl.TRIANGLES, first, count);
+            else
+                gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
         }
         if (instCount && protoCount) {
             gl.useProgram(instProg);

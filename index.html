@@ -990,7 +990,7 @@
   </footer>
 
   <script type="module">
-    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, buildCharacter, normalizeCharacter, variateCharacter, CHARACTER_VERSION, CHARACTER_PRESETS, CHARACTER_RANGES, FACE_SHAPES, HAIR_STYLES, BEARD_STYLES, OUTFITS, PROPS as CHAR_PROPS, CHARACTER_SKINS, CHARACTER_HAIRS, CHARACTER_CLOTHS, characterPalette, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/32cf731a37b4/index.js';
+    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, buildCharacter, normalizeCharacter, variateCharacter, CHARACTER_VERSION, CHARACTER_PRESETS, CHARACTER_RANGES, FACE_SHAPES, HAIR_STYLES, BEARD_STYLES, OUTFITS, PROPS as CHAR_PROPS, CHARACTER_SKINS, CHARACTER_HAIRS, CHARACTER_CLOTHS, characterPalette, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/22c8ba5b9d65/index.js';
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -2453,7 +2453,7 @@
     const PICK_ASYNC_FACES = 4000;
     let kernelFull = false;
     const PICK_HANG_MS = 5000;
-    const ENGINE_URL = new URL('./engine/32cf731a37b4/index.js', import.meta.url).href;
+    const ENGINE_URL = new URL('./engine/22c8ba5b9d65/index.js', import.meta.url).href;
     const PICK_WORKER_SRC = `
       let api = null, kernel = null, mesh = null, ver = -1;
       const ready = import(ENGINE_URL).then(async (m) => {
@@ -2803,6 +2803,21 @@
       const idx = [pick4((q) => q[0] - q[1]), pick4((q) => -(q[0] + q[1])), pick4((q) => -(q[0] - q[1])), pick4((q) => q[0] + q[1])];
       return { order: new Set(idx).size === 4 ? idx : [0, 1, 2, 3], n, c };
     };
+    // the faces that can be screens (a page, a picture, a scene on a face): found once per scene and palette, not every frame
+    let screenList = { scene: null, sig: '', list: [] };
+    const screenFaceIdx = () => {
+      const pal = paletteMap;
+      const sig = Object.entries(pal ?? {}).filter(([, m]) => m && (m.url || m.image || m.scene)).map(([k, m]) => `${k}:${m.url ?? ''}:${m.image ?? ''}:${m.scene ?? ''}`).join('|');
+      if (screenList.scene === scene && screenList.sig === sig) return screenList.list;
+      const list = [];
+      if (sig)
+        scene.faces.forEach((f, fi) => {
+          const m = f.mat !== undefined ? pal[f.mat] : undefined;
+          if (m && (m.url || m.image || m.scene) && f.v.length === 4) list.push(fi);
+        });
+      screenList = { scene, sig, list };
+      return list;
+    };
     let screenClock = performance.now();
     const sceneScreens = () => {
       if (SHOW || !(ui.render.mode === 'gpu' && gpu) || !gcam) return undefined;
@@ -2813,7 +2828,8 @@
       const drawn = new Set();
       const pal = paletteMap;
       let pages = 0;
-      scene.faces.forEach((face, fi) => {
+      screenFaceIdx().forEach((fi) => {
+        const face = scene.faces[fi];
         const m = face.mat !== undefined ? pal[face.mat] : undefined;
         if (m?.url && face.v.length === 4) {
           // a page screen: the same faces drawScreens gives an iframe (the first 6), here a hole for it in the canvas
@@ -2898,7 +2914,8 @@
       if (gcam) {
         const pal = paletteMap;
         let used = 0;
-        scene.faces.forEach((face, fi) => {
+        screenFaceIdx().forEach((fi) => {
+          const face = scene.faces[fi];
           const mat = face.mat !== undefined ? pal[face.mat] : undefined;
           // a scene screen is drawn by the GPU (sceneScreens); in the SVG view it falls back to this viewer as a player in the iframe
           const gpuOn = !SHOW && ui.render.mode === 'gpu' && gpu;
@@ -3070,8 +3087,11 @@
         // editing sees the far side of a face too: from inside a hull its walls face away, and they must still be selectable
         const cull = !editing;
         const pt = pickTarget();
-        const async = picker.ready && !picker.failed && !editing && !placing && pt.mesh.faces.length >= PICK_ASYNC_FACES;
+        // a scene of many objects (a map in tiles): the engine's pickParts looks only into the objects the ray goes through
+        const byParts = !pt.map && sceneParts.length > 1 && pt.mesh === scene;
+        const async = !byParts && picker.ready && !picker.failed && !editing && !placing && pt.mesh.faces.length >= PICK_ASYNC_FACES;
         if (async) hit = asyncPick(cam, x, y, cull);
+        else if (byParts) hit = pickParts(sceneParts, cam, x, y, { cull });
         else {
           try {
             hit = kernel && !kernelFull ? kernel.pick(pt.mesh, cam, x, y, { cull }) : pick(pt.mesh, cam, x, y, { cull });
