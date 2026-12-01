@@ -272,7 +272,7 @@
     #palette[hidden] { display: none; }
     #boolq { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 6; max-width: min(92vw, 520px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
     #boolq[hidden] { display: none; }
-    #editbar { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 6; max-width: min(94vw, 760px); padding: 0; background: none; border: 0; font: 500 12px/1.4 var(--font-mono); color: #e6e6e6; mix-blend-mode: difference; text-align: center; pointer-events: none; }
+    #editbar { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 6; max-width: min(94vw, 760px); padding: 0; background: none; border: 0; font: 500 12px/1.4 var(--font-mono); color: #e6e6e6; text-align: center; pointer-events: none; }
     #editbar { width: max-content; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
     #editbar, #editbar b { color: #fff; }
     #editbar .modes { display: inline-flex; gap: 4px; margin-left: 10px; vertical-align: middle; }
@@ -499,7 +499,7 @@
     #stClock { font: 500 10px/1 var(--font-mono); color: var(--cream); min-width: 78px; white-space: nowrap; }
     #stSpeed { max-width: 58px; }
     #stExit { padding: 6px 9px; }
-    #storyCaption { position: fixed; left: 0; right: 0; margin-inline: auto; width: fit-content; bottom: 128px; z-index: 5; max-width: min(1600px, calc(100vw - 32px)); display: grid; gap: 10px; justify-items: center; text-align: center; pointer-events: none; font: 500 min(39px, 6.5vw)/1.3 var(--font-mono); color: var(--cream); mix-blend-mode: difference; }
+    #storyCaption { position: fixed; left: 0; right: 0; margin-inline: auto; width: fit-content; bottom: 128px; z-index: 5; max-width: min(1600px, calc(100vw - 32px)); display: grid; gap: 10px; justify-items: center; text-align: center; pointer-events: none; font: 500 min(39px, 6.5vw)/1.3 var(--font-mono); color: var(--cream); }
     #storyCaption[hidden] { display: none; }
     /* a story's presentation.background (build_story background): a colour behind the model, or transparent (the embedding page shows through) */
     html:has(body.story-bg), body.story-bg, body.story-bg #stage { background: var(--story-bg) !important; }
@@ -545,7 +545,7 @@
     #vr .eye { position: relative; flex: 1 1 50%; height: 100%; overflow: hidden; }
     #vr canvas { display: block; width: 100%; height: 100%; }
     #vr .eye::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #4aa3ff; box-shadow: 0 0 0 1px #000a; }
-    #vr .eye b { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; font: 600 13px var(--font-mono); color: #cfe3ff; mix-blend-mode: difference; }
+    #vr .eye b { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; font: 600 13px var(--font-mono); color: #cfe3ff; }
     #exaBtn { display: none; }
     body.pwa #exaBtn { display: block; position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); width: calc(var(--k, 44px) * 0.9); height: calc(var(--k, 44px) * 0.8); padding: 0; border-radius: 12px; font-size: 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
     #stage.frozen::after { content: ''; position: absolute; inset: 5px; border: 3px dashed #4aa3ff; border-radius: 0; pointer-events: none; z-index: 4; }
@@ -694,11 +694,15 @@
     #bgPop input[type=range] { flex: 1; }
     #bgPop b { min-width: 56px; text-align: right; color: var(--fg); }
 
-    /* the readouts over the view (the title and build, the target, the speed): no shadow; they draw in light colours and
-       subtract themselves from the picture (mix-blend-mode: difference), so over a dark scene they stay as they are and over
-       a pale sky they turn dark: readable over any colour */
-    body:not(.pwa) header.bar, #hud, #flight { mix-blend-mode: difference; }
+    /* the readouts over the view (the title and build, the target, the speed, the edit bar, the captions): no shadow. Their
+       ink follows the sky (showBackdrop): light (as the theme has it) over a dark or a strong colour, dark over a pale sky */
     body:not(.pwa) header.bar .build, #hud, #flight { color: #e6e6e6; }
+    body.pale-sky:not(.pwa) header.bar h1, body.pale-sky #hud, body.pale-sky #flight, body.pale-sky #editbar, body.pale-sky #storyCaption { color: #15171a; }
+    body.pale-sky:not(.pwa) header.bar h1 span, body.pale-sky:not(.pwa) header.bar .build { color: #3a3d42; }
+    body.pale-sky #fps { color: #1f6b1c; }
+    body.pale-sky #flight b, body.pale-sky #hud b { color: #15171a; }
+    body.vivid-sky:not(.pwa) header.bar h1, body.vivid-sky #hud, body.vivid-sky #flight, body.vivid-sky #flight b, body.vivid-sky #hud b, body.vivid-sky #editbar { color: #fff; }
+    body.vivid-sky:not(.pwa) header.bar h1 span, body.vivid-sky:not(.pwa) header.bar .build, body.vivid-sky #fps { color: #ffec9e; }
 </style>
 </head>
 <body>
@@ -3711,6 +3715,14 @@
       if (el) el.value = /^#[0-9a-f]{6}$/i.test(bgColor ?? themeBg()) ? bgColor ?? themeBg() : '#121210';
       const dot = document.getElementById('bgDot');
       if (dot) dot.style.background = backdropHex();
+      // the readouts' ink: dark only over a pale sky (relative luminance above 0.3); over dark and strong colours (red,
+      // magenta, deep blue) the light ink reads better
+      const lin = (bgRgb(backdropHex()) ?? [0, 0, 0]).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+      const rgbNow = bgRgb(backdropHex()) ?? [0, 0, 0];
+      document.body.classList.toggle('pale-sky', lum > 0.3);
+      // a strong colour (red, magenta, a deep blue): white and pale yellow, the theme's muted tones would sink into it
+      document.body.classList.toggle('vivid-sky', lum <= 0.3 && Math.max(...rgbNow) - Math.min(...rgbNow) > 0.35);
       stage.style.background = bgColor || !ui.view.light ? backdropHex() : '';
       redraw();
     };
