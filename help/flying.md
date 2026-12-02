@@ -2,7 +2,7 @@
 
 | Key | Action |
 |---|---|
-| W A S D R F | Fly forward, left, back, right, up, down; every press is one speed step |
+| W A S D R F | Fly forward, left, back, right, up, down; every press is one speed step. A **map scene** (the file says `unit: "m"`, or its metadata `units: metres`, as an OpenStreetMap area) reads its speed in **km/h** and the distance to the target in **m / km**; other scenes in units a second |
 | Space | Speed zero |
 | Arrow keys | Rotate the view in steps; drag does the same |
 | T | Target the object under the cross; the camera keeps looking at it |

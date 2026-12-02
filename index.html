@@ -3567,11 +3567,12 @@
             v = Math.hypot(pace(level.f) * ZOOM * dist, dist * SWING * Math.hypot(pace(level.r), pace(level.u)));
           } else v = space() ? Math.hypot(...shipVelocity()) : Math.hypot(pace(level.f), pace(level.r), pace(level.u)) * UNIT; // (with the braking program's share and the cruise)
           const nice = (x) => (x >= 1e9 ? `${(x / 1e9).toFixed(1)}G` : x >= 1e6 ? `${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `${(x / 1e3).toFixed(1)}k` : x >= 100 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
-          const speedText = star ? (v ? `${lyText(v)}/s <small style="font-weight:400;opacity:.65">${nice(v * 31557600)} c</small>` : '0 ly/s') : `${v.toFixed(2)} ${editing ? 'm/s' : 'u/s'}`; // light years per second (AU, km when slower), with the multiple of the speed of light beside it
+          const map = !star && metric(); // (a map scene: km/h and metres)
+          const speedText = star ? (v ? `${lyText(v)}/s <small style="font-weight:400;opacity:.65">${nice(v * 31557600)} c</small>` : '0 ly/s') : map ? kmhText(v) : `${v.toFixed(2)} ${editing ? 'm/s' : 'u/s'}`; // light years per second (AU, km when slower), with the multiple of the speed of light beside it
           const unitText = star ? 'ly/s' : editing ? 'm/s' : 'u/s';
-          const vec = `<div class="vec">v⃗ ${star ? `${lyText(motion.v)}/s` : `${motion.v.toFixed(2)} ${unitText}`} · ω ${motion.w >= 10 ? motion.w.toFixed(0) : motion.w.toFixed(1)}°/s</div>`;
+          const vec = `<div class="vec">v⃗ ${star ? `${lyText(motion.v)}/s` : map ? kmhText(motion.v) : `${motion.v.toFixed(2)} ${unitText}`} · ω ${motion.w >= 10 ? motion.w.toFixed(0) : motion.w.toFixed(1)}°/s</div>`;
           const mode = !space() ? '' : orbit ? `<div class="orbit ${orbit.phase === 'arm' ? 'blink' : orbit.phase === 'brake' ? 'dim' : ''}">ORBIT</div>` : gravity ? `<div class="orbit grav">GRAVITY · ${hudText(gravity.name)}</div>` : '';
-          if (!(drive() && car)) flightEl.innerHTML = `<div><b>${speedText}</b></div>${vec}${mode}<div class="lock">${gapTo === null ? '' : star ? lyText(gapTo) : `${gapTo.toFixed(2)}${editing ? ' m' : ''}`}</div>`;
+          if (!(drive() && car)) flightEl.innerHTML = `<div><b>${speedText}</b></div>${vec}${mode}<div class="lock">${gapTo === null ? '' : star ? lyText(gapTo) : map ? metreText(gapTo) : `${gapTo.toFixed(2)}${editing ? ' m' : ''}`}</div>`;
         }
       }
       drawCloud(size);
@@ -5194,6 +5195,7 @@
     const clearScene = () => {
       if (!gameLoading) endGame();
       sceneBackdrop = null;
+      sceneUnit = sceneMeta = null;
       joints = [];
       springV.clear();
       setCloud(null);
@@ -5447,6 +5449,7 @@
       withLoader(data?.name ?? 'scene', async () => {
         const had = allObjects().length > 0;
         if ((replace || !merge) && had) clearScene();
+        if (replace || !merge || !had) (sceneUnit = typeof data?.unit === 'string' ? data.unit : null), (sceneMeta = data?.metadata && typeof data.metadata === 'object' ? data.metadata : null);
         await addScene(data);
         if (data.view && (replace || !merge || !had)) applyView(data.view);
         workshopNotice('native_scene_loaded', { objects: allObjects().length });
@@ -9874,6 +9877,7 @@
         format: '3draft-scene',
         version: protos.size ? 2 : 1,
         name,
+        ...(sceneUnit ? { unit: sceneUnit } : {}),
         ...(sceneBackdrop ? { backdrop: sceneBackdrop } : {}),
         palette: materials.filter((m) => used.has(m.name)).map((m) => ({ ...m })),
         view: viewOf(),
@@ -9884,6 +9888,7 @@
         ...(skyFigures.length ? { figures: skyFigures.map(({ id, name, en, lines }) => ({ id, name, en, lines })) } : {}),
         ...(skyMine.length ? { skyLines: skyMine.map((l) => [l.a, l.b]) } : {}),
         ...(skyPaths.length ? { paths: skyPaths } : {}),
+        ...(sceneMeta ? { metadata: sceneMeta } : {}),
       };
     };
     const showSaved = () => {
@@ -13254,6 +13259,12 @@
     // scene when you turn. Only to look at: they are no objects, no targets, nothing to take. Drawn after the scene with the depth
     // test on, so the floor and the walls hide what is behind them.
     let sceneBackdrop = null;
+    // the scene file's own unit (`unit: "m"`) and `metadata` (an OpenStreetMap area's source, licence, origin): kept and saved
+    // back; a map scene (metres) reads its speeds in km/h and its distances in m and km
+    let sceneUnit = null, sceneMeta = null;
+    const metric = () => sceneUnit === 'm' || /^(m|metres?|meters?)$/i.test(String(sceneMeta?.units ?? ''));
+    const kmhText = (v) => { const k = Math.abs(v) * 3.6; return `${k < 10 ? k.toFixed(1) : k.toFixed(0)} km/h`; };
+    const metreText = (d) => (d < 1000 ? `${d < 10 ? d.toFixed(1) : d.toFixed(0)} m` : `${(d / 1000).toFixed(d < 10000 ? 2 : 1)} km`);
     const backdropData = { promise: null, pts: null };
     const loadBackdrop = (name) => {
       if (backdropData.promise) return;
