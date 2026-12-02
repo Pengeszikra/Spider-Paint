@@ -35,14 +35,6 @@ The older stateless `workshop_token` continuation and `#scene=` links still work
 
 Cloud Run serves the native browser app and the MCP bridge. WebGL and ordinary geometry execution remain browser-local. The earlier standalone `workshop.html` prototype is legacy diagnostics, not the product direction.
 
-## Free 3D models: `/import`
-
-The Enter box's `/import chair`, `/import spaceship --max 500`, `/import tree --source kaykit`, `/import https://…/model.glb` and
-`/import pdb:1BNA` bring low-poly CC0 models (OmniMod: Kenney + KayKit; 3DAssets.dev; Grab3D), model files (OBJ + MTL, glTF,
-GLB, STL, PLY) and Protein Data Bank molecules into the scene as ordinary, editable objects (geometry and material colours only;
-texture colours become face colours). Over MCP: `search_assets`, `import_asset`, and the `import_asset` step of `build_model` /
-`open_workshop`. See [MCP.md](MCP.md#free-models-search_assets-import_asset-and-the-import_asset-step) and `help/commands.md`.
-
 ## Animated stories over MCP
 
 `build_story` turns a model plus keyframed motions, a camera path and captions into a Spider Build v2 story (the format of

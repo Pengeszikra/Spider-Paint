@@ -4,7 +4,7 @@
 // This is a packaging step at resource-build time in Node, in the style of workshop-browser-model.js:
 // every module gets its own lexical scope, no bundler, no network, no eval. The editor source is unchanged;
 // only its two module imports, its worker engine URL and its launch parameters are rewired here.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,7 +68,12 @@ export function nativeInlineHTML() {
   // the editor's own modules (import { … } from './src/….js'): bundled with the engine, as named constants
   const SRC_IMPORT = /^[ \t]*import \{([^}]*)\} from '\.\/(src\/[\w/-]+\.js)';[^\n]*$/gm;
   const srcImports = [...html.matchAll(SRC_IMPORT)].map((m) => ({ line: m[0], names: parseNames(m[1]), file: m[2] }));
-  const { source, names: [engineNs, storyNs, ...srcNs] } = bundleModules([engineDir + '/index.js', 'src/spider-build/spider-build-v2.mjs', ...srcImports.map((x) => x.file)]);
+  // optional parts (import('./src/….js')): bundled when the project has the file, else a rejected promise (the part stays off)
+  const OPT_IMPORT = /\bimport\('\.\/(src\/[\w/-]+\.js)'\)/g;
+  const optional = [...new Set([...html.matchAll(OPT_IMPORT)].map((m) => m[1]))].filter((f) => existsSync(resolve(REPO, f)));
+  const { source, names: [engineNs, storyNs, ...restNs] } = bundleModules([engineDir + '/index.js', 'src/spider-build/spider-build-v2.mjs', ...srcImports.map((x) => x.file), ...optional]);
+  const srcNs = restNs.slice(0, srcImports.length), optNs = restNs.slice(srcImports.length);
+  html = html.replace(OPT_IMPORT, (_, f) => (optional.includes(f) ? 'Promise.resolve(' + optNs[optional.indexOf(f)] + ')' : "Promise.reject(Error('" + f + " is not part of this project'))"));
   const engineNames = parseNames(html.match(ENGINE_IMPORT)[1]);
   srcImports.forEach((x, k) => (html = html.replace(x.line, () => '    const {' + x.names.map((n) => n.original + ':' + n.local).join(',') + '}=' + srcNs[k] + ';')));
   html = html

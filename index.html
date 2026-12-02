@@ -1025,7 +1025,6 @@
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
     import { SHAPES } from './src/shapes.js';
-    import { createAssetLibrary, parseImportArgs } from './src/import/assets.js'; // /import: free model libraries, model URLs, PDB
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
     import { toHtml, codeCss } from './src/md/markdown.js';
     document.head.append(Object.assign(document.createElement('style'), { textContent: codeCss('#helpDoc pre') })); // (the code colours: one palette with the terminal)
@@ -5889,6 +5888,11 @@
         helpMd['index.md'] = await get('index.md');
         helpIndex = helpSections(helpMd['index.md']);
         await Promise.all(helpIndex.map(async (x) => (helpMd[x.file] = await get(x.file).catch((e) => `# ${x.title}\n\nThis section could not be loaded (${e.message}).`))));
+        // an optional part's own section (help/import.md beside /import): in the row only where the part is
+        if (await globalThis.__importReady) {
+          const md = await get('import.md').catch(() => null);
+          if (md) (helpMd['import.md'] = md), helpIndex.push({ file: 'import.md', title: 'Free models' });
+        }
         helpLoaded = true;
         showHelp('index.md');
       } catch (err) {
@@ -10534,7 +10538,9 @@
         g.drawImage(bmp, 0, 0);
         return { width: bmp.width, height: bmp.height, rgba: new Uint8Array(g.getImageData(0, 0, bmp.width, bmp.height).data.buffer) };
       };
-      const impLib = () => (imp.lib ??= createAssetLibrary({ decodeImage: impDecode }));
+      // (an optional part: a project without src/import/ has no /import; the command comes once the module is here)
+      let impMod = null;
+      const impLib = () => (imp.lib ??= impMod.createAssetLibrary({ decodeImage: impDecode }));
       const kb = (n) => (n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} kB` : `${(n / 1048576).toFixed(1)} MB`);
       const impAt = () => {
         const dist = Math.max(0.5, Math.hypot(...vsub(fit.center, gcam?.eye ?? [0, 0, 5])) * 0.6);
@@ -10596,7 +10602,7 @@
         }
       };
       const impRows = () => {
-        const a = parseImportArgs(findInput.value.replace(/^\s*\/\S+\s*/, ''));
+        const a = impMod.parseImportArgs(findInput.value.replace(/^\s*\/\S+\s*/, ''));
         if (a.url) return [{ label: `/import ${a.url}`, cat: 'a model file: OBJ (+ MTL), glTF, GLB, STL or PLY', right: '↵', take: () => impTake({ url: a.url }) }];
         if (a.pdb) return [{ label: `pdb:${a.pdb}`, cat: 'Protein Data Bank: the real atoms (instanced) and bonds (stated / inferred)', right: '↵', take: () => impTake({ source: 'pdb', id: a.pdb }) }];
         if (!a.query) {
@@ -10625,8 +10631,16 @@
         for (const e of imp.res.errors) rows.push({ label: `${e.source}: not available`, cat: e.error, right: '', keep: true, take: () => {} });
         return rows.length ? rows : [{ label: 'nothing found', cat: 'other words, fewer words, or --source', right: '', keep: true, take: () => {} }];
       };
-      FIND_CMDS.push({ names: ['import', 'imp'], hint: 'a model from a free library (OmniMod: Kenney, KayKit; 3DAssets.dev), a model URL, or pdb:1BNA (--max triangles, --source)', rows: impRows });
-      globalThis.__import = { lib: impLib, place: impPlace, take: impTake }; // (the tests and the workshop)
+      const importReady = import('./src/import/assets.js').then(
+        (m) => {
+          impMod = m;
+          FIND_CMDS.push({ names: ['import', 'imp'], hint: 'a model from a free library (OmniMod: Kenney, KayKit; 3DAssets.dev; Grab3D), a model URL, or pdb:1BNA (--max triangles, --source)', rows: impRows });
+          globalThis.__import = { lib: impLib, place: impPlace, take: impTake }; // (the tests and the workshop)
+          return true;
+        },
+        () => false,
+      );
+      globalThis.__importReady = importReady;
       FIND_CMDS.push(
         { names: ['save', 's'], hint: 'save the scene here under a name', free: true, bare: 'save it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'overwrite' })), run: (a) => {
           if (a) nameEl.value = a;
@@ -14835,6 +14849,7 @@
     if (importParam)
       setTimeout(async () => {
         for (let i = 0; i < 100 && loading > 0; i++) await new Promise((r) => setTimeout(r, 100));
+        if (!(await globalThis.__importReady)) return;
         const m = /^([a-z0-9]+):(.+)$/i.exec(importParam);
         globalThis.__import?.take(/^https?:/i.test(importParam) ? { url: importParam } : m && m[1].toLowerCase() !== 'pdb' ? { source: m[1].toLowerCase(), id: m[2] } : { source: 'pdb', id: (m?.[2] ?? importParam).toUpperCase() });
       }, 50);

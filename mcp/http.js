@@ -16,13 +16,15 @@ import { skyScene, SKY_TYPES, version } from './engine/index.js';
 export const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_URL = 200000; // characters: longer links are refused (browsers and chat apps cut them)
 
+// The asset library (mcp/assets.js, src/import/) is an optional part: without it no import_asset step, and no word of it.
+const HAS_ASSETS = await import('./assets.js').then(() => true, () => false);
 const INSTRUCTIONS = [
   'spider-paint is a no-install 3D viewer in the browser (3Draft engine): a modeller, and a first-person universe browser with real-scale stars, planets, exoplanets, black holes and galaxies.',
   'This server keeps no state and cannot reach the user\'s browser: every tool that makes something returns open_url, a link that opens the viewer with exactly that scene. Give the user the link.',
   'Models: build_model takes a list of steps (add_box, add_extrusion, add_mesh, transform, instance, extrude_face, move_vertices, boolean, recolor, remove...) and runs them in order, returns a render (SVG text) and the link; continue with from: <the last open_url>. Y is up, the ground is y = 0, faces counter-clockwise seen from outside.',
   'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts, then place many copies in one step with instance { name, source, copies: [{ at, scale, rotate_y, color }] } instead of sending the same mesh again; copies with a uniform scale and no rotate_z are stored once as a prototype, so the link stays small. Per-face colors replace separate cap objects (colour the top faces of a mountain white).',
-  'Free models: search_assets finds low-poly CC0 models (Kenney, KayKit, 3DAssets.dev, Grab3D) and Protein Data Bank molecules; an import_asset step among the build_model / open_workshop steps places one (its foot at `at`), the same model again becomes an instance copy. Model what the libraries lack yourself.',
   'Space: sky_scene makes a scene from a sky catalogue (format 3draft-sky: stars, planets, moons, exoplanets, black holes, galaxies in astronomers\' units; read sky_guide first). find searches the bundled deep sky (the Solar System, 3000 stars, 500 exoplanets, 400 black holes, 1000 galaxies) and links straight to an object. examples lists the bundled scenes.',
+  ...(HAS_ASSETS ? ['Free models: search_assets finds low-poly CC0 models (Kenney, KayKit, 3DAssets.dev, Grab3D) and Protein Data Bank molecules; an import_asset step among the build_model / open_workshop steps places one (its foot at `at`), the same model again becomes an instance copy. Model what the libraries lack yourself.'] : []),
 ].join(' ');
 
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -91,7 +93,7 @@ export const publicTools = () => [
     inputSchema: {
       type: 'object',
       properties: {
-        steps: { type: 'array', description: 'the modelling steps, in order. Free models: import_asset { source, id | query (+ max_triangles) | url | pdb, name, at (its foot), scale | height, rotate_y, copies } (see search_assets; expanded into material + add_mesh + group steps, the same model again into instance copies)', items: { type: 'object', properties: { tool: { type: 'string', enum: [...MODEL_TOOLS, 'import_asset'] }, args: { type: 'object' } }, required: ['tool'] } },
+        steps: { type: 'array', description: 'the modelling steps, in order' + (HAS_ASSETS ? '. Free models: import_asset { source, id | query (+ max_triangles) | url | pdb, name, at (its foot), scale | height, rotate_y, copies } (see search_assets; expanded into material + add_mesh + group steps, the same model again into instance copies)' : ''), items: { type: 'object', properties: { tool: { type: 'string', enum: HAS_ASSETS ? [...MODEL_TOOLS, 'import_asset'] : MODEL_TOOLS }, args: { type: 'object' } }, required: ['tool'] } },
         from: { type: 'string', description: 'continue the scene of this open_url (from an earlier build_model)' },
         render: { type: 'string', enum: VIEWS, description: 'the render: sheet (default), one view, or none' },
         size: { type: 'number', description: 'render size in pixels (default 280)' },
@@ -277,7 +279,7 @@ export const handleMcp = async (msg, ctx) => {
       if (!tool) return errorOf(id, -32602, `unknown tool: ${params?.name}`);
       try {
         let args = params.arguments ?? {};
-        if (Array.isArray(args.steps) && args.steps.some((s) => s?.tool === 'import_asset')) {
+        if (HAS_ASSETS && Array.isArray(args.steps) && args.steps.some((s) => s?.tool === 'import_asset')) {
           const { expandAssetSteps } = await import('./assets.js'); // (free models: expanded into plain steps, mcp/assets.js)
           args = { ...args, steps: (await expandAssetSteps(args.steps)).steps };
         }

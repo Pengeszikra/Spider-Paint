@@ -10,8 +10,10 @@ const pack=value=>b64url(deflateRawSync(Buffer.from(JSON.stringify(value)),{leve
 const unpack=encoded=>JSON.parse(inflateRawSync(Buffer.from(encoded,'base64url'),{maxOutputLength:250000}).toString('utf8'));
 import { widgetHTML, APP_ORIGIN } from './workshop-widget.js';
 import { WORKSHOP_TOOLS } from './workshop-tools.js';
-import { searchAssetsTool, importAssetTool, expandAssetSteps, IMPORT_STEP_NOTE } from './assets.js';
-const STEP_ENUM=[...WORKSHOP_TOOLS,'import_asset']; // (import_asset is expanded on the server into the others: mcp/assets.js)
+// The asset library (mcp/assets.js, src/import/) is an optional part: a project without it has no search_assets,
+// import_asset or import_asset step, and says nothing of them.
+const ASSETS=await import('./assets.js').catch(()=>null);
+const STEP_ENUM=ASSETS?[...WORKSHOP_TOOLS,'import_asset']:WORKSHOP_TOOLS; // (import_asset is expanded on the server into the others)
 import { startTrace, recordTrace, readTrace, recentTraces, linkTraceSession, instanceInfo, WIDGET_PHASES, safeErrorCode } from './diagnostics.js';
 import { createWorkshopSession, readWorkshopSession, publishWorkshopScene, enqueueWorkshopEdit, rejectWorkshopEdit, workshopSessionExists, workshopSessionCount } from './workshop-session.js';
 
@@ -27,7 +29,7 @@ const displayTool={
   inputSchema:{
     type:'object',
     properties:{
-      steps:{type:'array',description:'Optional modeling operations; omit or pass [] to open an existing scene without editing it. Free models: '+IMPORT_STEP_NOTE,items:{type:'object',properties:{tool:{type:'string',enum:STEP_ENUM},args:{type:'object'}},required:['tool']}}, 
+      steps:{type:'array',description:'Optional modeling operations; omit or pass [] to open an existing scene without editing it.'+(ASSETS?' Free models: '+ASSETS.IMPORT_STEP_NOTE:''),items:{type:'object',properties:{tool:{type:'string',enum:STEP_ENUM},args:{type:'object'}},required:['tool']}}, 
       from:{type:'string',description:'workshop_token from previous open_workshop; older #scene links also accepted'},
       story:{type:'string',description:'play a story: the story_token (or open_url) returned by build_story, or "story:<name>" for a story of the shared model library (3draft-models: story:lark-4, story:spider-sculpt, ...); not combined with steps / from'}
     }
@@ -197,7 +199,7 @@ const ASSET_STEP_TOOLS=new Set(['build_model','open_workshop','workshop_edit','b
 async function assetAware(request,ctx){
   const {id,params={}}=request;
   if(params.name==='search_assets'){
-    try{const out=await searchAssetsTool.run(params.arguments||{});return answer(id,{content:[{type:'text',text:JSON.stringify(out)}],structuredContent:out});}
+    try{const out=await ASSETS.searchAssetsTool.run(params.arguments||{});return answer(id,{content:[{type:'text',text:JSON.stringify(out)}],structuredContent:out});}
     catch(e){return answer(id,{isError:true,content:[{type:'text',text:String(e?.message||e).slice(0,300)}]});}
   }
   let name=params.name,args={...(params.arguments||{})};
@@ -209,7 +211,7 @@ async function assetAware(request,ctx){
   let expanded={assets:[],notes:[]};
   try{
     if(Array.isArray(args.steps)&&args.steps.some(s=>s?.tool==='import_asset')){
-      expanded=await expandAssetSteps(args.steps);
+      expanded=await ASSETS.expandAssetSteps(args.steps);
       args.steps=expanded.steps;
     }
   }catch(e){return answer(id,{isError:true,content:[{type:'text',text:JSON.stringify({error:String(e?.message||e).slice(0,400)})}]});}
@@ -227,12 +229,12 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
   if(!request||Array.isArray(request)||request.jsonrpc!=='2.0'||typeof request.method!=='string')return err(request?.id??null,-32600,'invalid request');
   const {id,method,params={}}=request;
   if(id===undefined||id===null)return null;
-  if(method==='tools/call'&&!params._assetsExpanded&&((ASSET_STEP_TOOLS.has(params.name)&&Array.isArray(params.arguments?.steps)&&params.arguments.steps.some(s=>s?.tool==='import_asset'))||params.name==='search_assets'||params.name==='import_asset'))return assetAware(request,{origin,fetchText});
+  if(ASSETS&&method==='tools/call'&&!params._assetsExpanded&&((ASSET_STEP_TOOLS.has(params.name)&&Array.isArray(params.arguments?.steps)&&params.arguments.steps.some(s=>s?.tool==='import_asset'))||params.name==='search_assets'||params.name==='import_asset'))return assetAware(request,{origin,fetchText});
   if(method==='tools/list'){
     // Legacy tools remain available, but are only imported for discovery/use.
     const { publicTools }=await import('./http.js');
     const { exportSvgTool }=await import('./svg-export.js');
-    return answer(id,{tools:[...publicTools().map(withPngRender).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations})),displayTool,storyTool,exportSvgTool,debugTool,widgetEventTool,...sharedTools,...[searchAssetsTool,importAssetTool].map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations}))]});
+    return answer(id,{tools:[...publicTools().map(withPngRender).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations})),displayTool,storyTool,exportSvgTool,debugTool,widgetEventTool,...sharedTools,...(ASSETS?[ASSETS.searchAssetsTool,ASSETS.importAssetTool]:[]).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations}))]});
   }
   if(method==='resources/list')return answer(id,{resources:[RESOURCE_URI,...LEGACY_RESOURCE_URIS].map(uri=>({uri,name:'spider-paint 3D Workshop',mimeType:'text/html;profile=mcp-app',description:'Native spider-paint editor and original keyboard controls embedded in the conversation'}))});
   if(method==='resources/read'){
@@ -245,7 +247,7 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
     protocolVersion:params.protocolVersion||'2025-06-18',
     capabilities:{tools:{},resources:{listChanged:false}},
     serverInfo:{name:'spider-paint',title:'spider-paint',version},
-    instructions:'spider-paint builds scenes locally inside its MCP Apps widget in the conversation (ChatGPT, Claude and other hosts) and embeds the full native editor from its own origin. open_workshop relays modeling steps, not computed meshes. Model a repeated thing once and place copies with the instance step (source: an object or group; copies: [{ at, scale, rotate_y, color }]). Continue by passing the previous workshop_token as from. The server is the MCP bridge only.'
+    instructions:'spider-paint builds scenes locally inside its MCP Apps widget in the conversation (ChatGPT, Claude and other hosts) and embeds the full native editor from its own origin. open_workshop relays modeling steps, not computed meshes. Model a repeated thing once and place copies with the instance step (source: an object or group; copies: [{ at, scale, rotate_y, color }]). Continue by passing the previous workshop_token as from. The server is the MCP bridge only.'+(ASSETS?' Free models: search_assets, then { tool: "import_asset", args: { source, id, name, at } } steps (expanded on the server into plain steps; the same model again becomes an instance copy).':'')
   });
   if(method==='tools/call'&&sharedTools.some(x=>x.name===params.name)){
     const args=params.arguments||{};
@@ -273,7 +275,7 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
     const traceId=params.arguments?.trace_id;
     const server=instanceInfo({build:buildInfo.label,sessions:workshopSessionCount()});
     if(traceId===undefined||traceId===''){
-      return answer(id,{content:[{type:'text Free models: search_assets, then { tool: "import_asset", args: { source, id, name, at } } steps (expanded on the server into plain steps; the same model again becomes an instance copy).',text:JSON.stringify({server,ui_resource:RESOURCE_URI,resource_reads:resourceReads,recent:recentTraces(workshopSessionExists)})}]});
+      return answer(id,{content:[{type:'text',text:JSON.stringify({server,ui_resource:RESOURCE_URI,resource_reads:resourceReads,recent:recentTraces(workshopSessionExists)})}]});
     }
     const trace=readTrace(traceId,workshopSessionExists);
     return answer(id,{content:[{type:'text',text:JSON.stringify(trace||{status:'not_found_or_expired',server,recent:recentTraces(workshopSessionExists,5),hint:'This process does not know the trace: it expired, or this call reached a different server process than open_workshop (compare instance ids).'})}]});
