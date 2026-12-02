@@ -10,6 +10,8 @@ const pack=value=>b64url(deflateRawSync(Buffer.from(JSON.stringify(value)),{leve
 const unpack=encoded=>JSON.parse(inflateRawSync(Buffer.from(encoded,'base64url'),{maxOutputLength:250000}).toString('utf8'));
 import { widgetHTML, APP_ORIGIN } from './workshop-widget.js';
 import { WORKSHOP_TOOLS } from './workshop-tools.js';
+import { searchAssetsTool, importAssetTool, expandAssetSteps, IMPORT_STEP_NOTE } from './assets.js';
+const STEP_ENUM=[...WORKSHOP_TOOLS,'import_asset']; // (import_asset is expanded on the server into the others: mcp/assets.js)
 import { startTrace, recordTrace, readTrace, recentTraces, linkTraceSession, instanceInfo, WIDGET_PHASES, safeErrorCode } from './diagnostics.js';
 import { createWorkshopSession, readWorkshopSession, publishWorkshopScene, enqueueWorkshopEdit, rejectWorkshopEdit, workshopSessionExists, workshopSessionCount } from './workshop-session.js';
 
@@ -25,7 +27,7 @@ const displayTool={
   inputSchema:{
     type:'object',
     properties:{
-      steps:{type:'array',description:'Optional modeling operations; omit or pass [] to open an existing scene without editing it',items:{type:'object',properties:{tool:{type:'string',enum:WORKSHOP_TOOLS},args:{type:'object'}},required:['tool']}}, 
+      steps:{type:'array',description:'Optional modeling operations; omit or pass [] to open an existing scene without editing it. Free models: '+IMPORT_STEP_NOTE,items:{type:'object',properties:{tool:{type:'string',enum:STEP_ENUM},args:{type:'object'}},required:['tool']}}, 
       from:{type:'string',description:'workshop_token from previous open_workshop; older #scene links also accepted'},
       story:{type:'string',description:'play a story: the story_token (or open_url) returned by build_story, or "story:<name>" for a story of the shared model library (3draft-models: story:lark-4, story:spider-sculpt, ...); not combined with steps / from'}
     }
@@ -69,7 +71,7 @@ const widgetEventTool={
 };
 const sharedTools=[
   {name:'workshop_state',description:'Read the latest live spider-paint workshop scene, object bounds, revision and pending edit status using the session_id returned by open_workshop. Set include_scene=true for exact mesh geometry.',inputSchema:{type:'object',properties:{session_id:{type:'string'},include_scene:{type:'boolean'}},required:['session_id']},annotations:{readOnlyHint:true,openWorldHint:false}},
-  {name:'workshop_edit',description:'Apply changes to the SAME open spider-paint workshop. Submit browser-local modeling steps against the exact revision from workshop_state; the active widget executes and displays them. Check workshop_state later for applied status. A queued response is not completion.',inputSchema:{type:'object',properties:{session_id:{type:'string'},revision:{type:'integer'},steps:{type:'array',items:{type:'object',properties:{tool:{type:'string',enum:WORKSHOP_TOOLS},args:{type:'object'}},required:['tool']}}},required:['session_id','revision','steps']},annotations:{readOnlyHint:false,openWorldHint:false}},
+  {name:'workshop_edit',description:'Apply changes to the SAME open spider-paint workshop. Submit browser-local modeling steps against the exact revision from workshop_state; the active widget executes and displays them. Check workshop_state later for applied status. A queued response is not completion.',inputSchema:{type:'object',properties:{session_id:{type:'string'},revision:{type:'integer'},steps:{type:'array',items:{type:'object',properties:{tool:{type:'string',enum:STEP_ENUM},args:{type:'object'}},required:['tool']}}},required:['session_id','revision','steps']},annotations:{readOnlyHint:false,openWorldHint:false}},
   {name:'workshop_poll',description:'Internal read-only widget poll for queued modeling operations.',inputSchema:{type:'object',properties:{session_id:{type:'string'}},required:['session_id']},annotations:{readOnlyHint:true,openWorldHint:false}},
   {name:'workshop_publish',description:'Internal widget callback: publish native editor scene after an edit with optimistic revision matching.',inputSchema:{type:'object',properties:{session_id:{type:'string'},revision:{type:'integer'},scene:{type:'object'},batch_id:{type:'string'}},required:['session_id','revision','scene']},annotations:{readOnlyHint:false,openWorldHint:false}},
   {name:'workshop_reject',description:'Internal widget callback: release an invalid queued batch and report the error.',inputSchema:{type:'object',properties:{session_id:{type:'string'},batch_id:{type:'string'},reason:{type:'string'}},required:['session_id','batch_id']},annotations:{readOnlyHint:false,openWorldHint:false}}
@@ -188,15 +190,49 @@ function fromHistory(from) {
   validateSteps(value.steps);
   return {steps:value.steps,baseScene:value.baseScene||null};
 }
+// The asset library's tools and the import_asset step: search_assets answers here; import_asset is build_model with one
+// import_asset step; every steps list (build_model, open_workshop, workshop_edit, build_story) has its import_asset steps
+// expanded into plain modelling steps before anything else sees them (mcp/assets.js), and the answer lists the models' sources.
+const ASSET_STEP_TOOLS=new Set(['build_model','open_workshop','workshop_edit','build_story']);
+async function assetAware(request,ctx){
+  const {id,params={}}=request;
+  if(params.name==='search_assets'){
+    try{const out=await searchAssetsTool.run(params.arguments||{});return answer(id,{content:[{type:'text',text:JSON.stringify(out)}],structuredContent:out});}
+    catch(e){return answer(id,{isError:true,content:[{type:'text',text:String(e?.message||e).slice(0,300)}]});}
+  }
+  let name=params.name,args={...(params.arguments||{})};
+  if(name==='import_asset'){
+    const {from,render,size,...rest}=args;
+    name='build_model';
+    args={steps:[{tool:'import_asset',args:rest}],...(from!==undefined?{from}:{}),...(render!==undefined?{render}:{}),...(size!==undefined?{size}:{})};
+  }
+  let expanded={assets:[],notes:[]};
+  try{
+    if(Array.isArray(args.steps)&&args.steps.some(s=>s?.tool==='import_asset')){
+      expanded=await expandAssetSteps(args.steps);
+      args.steps=expanded.steps;
+    }
+  }catch(e){return answer(id,{isError:true,content:[{type:'text',text:JSON.stringify({error:String(e?.message||e).slice(0,400)})}]});}
+  const next={...request,params:{...params,name,arguments:args,_assetsExpanded:true}};
+  let res=await handleWorkshopMcp(next,ctx);
+  if(res===undefined){const {handleMcp}=await import('./http.js');res=await handleMcp(next,ctx);}
+  if(expanded.assets.length&&res?.result){
+    const info={assets:expanded.assets,...(expanded.notes.length?{notes:expanded.notes}:{})};
+    if(Array.isArray(res.result.content))res.result.content.push({type:'text',text:JSON.stringify(info)});
+    if(res.result.structuredContent&&typeof res.result.structuredContent==='object')res.result.structuredContent={...res.result.structuredContent,...info};
+  }
+  return res;
+}
 export async function handleWorkshopMcp(request,{origin,fetchText}) {
   if(!request||Array.isArray(request)||request.jsonrpc!=='2.0'||typeof request.method!=='string')return err(request?.id??null,-32600,'invalid request');
   const {id,method,params={}}=request;
   if(id===undefined||id===null)return null;
+  if(method==='tools/call'&&!params._assetsExpanded&&((ASSET_STEP_TOOLS.has(params.name)&&Array.isArray(params.arguments?.steps)&&params.arguments.steps.some(s=>s?.tool==='import_asset'))||params.name==='search_assets'||params.name==='import_asset'))return assetAware(request,{origin,fetchText});
   if(method==='tools/list'){
     // Legacy tools remain available, but are only imported for discovery/use.
     const { publicTools }=await import('./http.js');
     const { exportSvgTool }=await import('./svg-export.js');
-    return answer(id,{tools:[...publicTools().map(withPngRender).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations})),displayTool,storyTool,exportSvgTool,debugTool,widgetEventTool,...sharedTools]});
+    return answer(id,{tools:[...publicTools().map(withPngRender).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations})),displayTool,storyTool,exportSvgTool,debugTool,widgetEventTool,...sharedTools,...[searchAssetsTool,importAssetTool].map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations}))]});
   }
   if(method==='resources/list')return answer(id,{resources:[RESOURCE_URI,...LEGACY_RESOURCE_URIS].map(uri=>({uri,name:'spider-paint 3D Workshop',mimeType:'text/html;profile=mcp-app',description:'Native spider-paint editor and original keyboard controls embedded in the conversation'}))});
   if(method==='resources/read'){
@@ -237,7 +273,7 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
     const traceId=params.arguments?.trace_id;
     const server=instanceInfo({build:buildInfo.label,sessions:workshopSessionCount()});
     if(traceId===undefined||traceId===''){
-      return answer(id,{content:[{type:'text',text:JSON.stringify({server,ui_resource:RESOURCE_URI,resource_reads:resourceReads,recent:recentTraces(workshopSessionExists)})}]});
+      return answer(id,{content:[{type:'text Free models: search_assets, then { tool: "import_asset", args: { source, id, name, at } } steps (expanded on the server into plain steps; the same model again becomes an instance copy).',text:JSON.stringify({server,ui_resource:RESOURCE_URI,resource_reads:resourceReads,recent:recentTraces(workshopSessionExists)})}]});
     }
     const trace=readTrace(traceId,workshopSessionExists);
     return answer(id,{content:[{type:'text',text:JSON.stringify(trace||{status:'not_found_or_expired',server,recent:recentTraces(workshopSessionExists,5),hint:'This process does not know the trace: it expired, or this call reached a different server process than open_workshop (compare instance ids).'})}]});

@@ -1025,6 +1025,7 @@
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
     import { SHAPES } from './src/shapes.js';
+    import { createAssetLibrary, parseImportArgs } from './src/import/assets.js'; // /import: free model libraries, model URLs, PDB
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
     import { toHtml, codeCss } from './src/md/markdown.js';
     document.head.append(Object.assign(document.createElement('style'), { textContent: codeCss('#helpDoc pre') })); // (the code colours: one palette with the terminal)
@@ -5477,7 +5478,7 @@
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
       loaderStep(`building ${raw.length} objects`);
       await new Promise((r) => requestAnimationFrame(() => r()));
-      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
+      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
       // a scene may bring its own materials; the ones the palette lacks are added (and saved with a db)
       for (const m of extra ?? []) {
         if (materials.some((x) => x.name === m.name)) continue;
@@ -5505,6 +5506,7 @@
           if (o.pickable === false) (live(made) ?? made).pickable = false;
           if (o.skyLine) (live(made) ?? made).skyLine = o.skyLine;
           if (o.modular) (live(made) ?? made).modular = o.modular; // a member of a modular character (the character panel)
+          if (o.asset) (live(made) ?? made).asset = o.asset; // an imported model's source, author and licence (/import)
           if (o.character) {
             const rec = charHooks.read?.(o.character); // a placed character (character builder)
             if (rec) ((rec.frame.at[0] += dx), ((live(made) ?? made).character = rec));
@@ -6060,6 +6062,9 @@
       }
       const foot = at ?? [...fit.center];
       const made = create(`${brush.name}-${shortId()}`, shifted(mesh, foot));
+      // an imported model's brush: the copy is an instance of the same prototype (it stays one while it is only moved, turned
+      // about up or sized), and it keeps where it came from
+      if (brush.inst) Object.assign(live(made) ?? made, { inst: { ...brush.inst, at: [...foot], scale: 1, level: 0 }, ...(brush.asset ? { asset: brush.asset } : {}) });
       redraw();
       return { obj: made, foot, n: n && Math.hypot(...n) > 0.5 ? n.map((c) => c / Math.hypot(...n)) : [0, 1, 0] };
     };
@@ -8352,7 +8357,9 @@
       const pl = placeDone();
       const copyOf = (src) => {
         const m = src.mesh;
-        return create(`${src.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m, positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) });
+        const c = create(`${src.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m, positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) });
+        if (src.inst || src.asset || src.group) Object.assign(live(c) ?? c, { ...(src.inst ? { inst: { ...src.inst } } : {}), ...(src.asset ? { asset: src.asset } : {}) }); // (an imported model's copy: the same prototype, the same source)
+        return c;
       };
       let copy;
       if (pl.obj.members) {
@@ -9854,7 +9861,7 @@
         return { ...rest, name: o.name, proto: key };
       };
       const objects = allObjects().map((o) => {
-        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}) };
+        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}) };
         const inst = instOut(o);
         if (inst) return { ...inst, ...extra };
         return { name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...(o.character ? { character: o.character } : {}), ...extra };
@@ -10513,6 +10520,113 @@
       const mat = () => materials[ui.paint.current];
       const VIEWS = { front: [0, 0], back: [Math.PI, 0], right: [Math.PI / 2, 0], left: [-Math.PI / 2, 0], side: [Math.PI / 2, 0], top: [0, Math.PI / 2 - 1e-3], bottom: [0, -Math.PI / 2 + 1e-3], iso: [-Math.PI / 4, Math.atan(1 / Math.SQRT2)] };
       let helpList = [];
+      // /import: models from public, key-free libraries (src/import/assets.js: OmniMod's Kenney + KayKit OBJ, 3DAssets.dev GLB),
+      // a model URL (OBJ + MTL, glTF, GLB, STL, PLY) or a Protein Data Bank entry (pdb:1BNA). Geometry only: a textured model
+      // keeps its texture's colours as face colours. The chosen model floats at the cross like a model from the store (place
+      // mode: a click sticks it to a surface, G R S, Enter keeps it, Esc takes it back; M puts down more): that is its preview.
+      // Each part is an instance of a prototype shared by every import of the same model, so copies are saved once.
+      const imp = { lib: null, key: '', res: null, timer: 0, protos: new Map() };
+      const impDecode = async (bytes, mime) => {
+        // JPEG / WebP textures: the browser's own decoder (PNG is read by src/import/png.js everywhere)
+        const bmp = await createImageBitmap(new Blob([bytes], { type: mime || 'image/jpeg' }));
+        const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(bmp.width, bmp.height) : Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+        const g = cv.getContext('2d');
+        g.drawImage(bmp, 0, 0);
+        return { width: bmp.width, height: bmp.height, rgba: new Uint8Array(g.getImageData(0, 0, bmp.width, bmp.height).data.buffer) };
+      };
+      const impLib = () => (imp.lib ??= createAssetLibrary({ decodeImage: impDecode }));
+      const kb = (n) => (n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} kB` : `${(n / 1048576).toFixed(1)} MB`);
+      const impAt = () => {
+        const dist = Math.max(0.5, Math.hypot(...vsub(fit.center, gcam?.eye ?? [0, 0, 5])) * 0.6);
+        return { dist, at: rayPoint(dist) ?? [...fit.center] };
+      };
+      // the palette entries a model brings (an untextured material each, named <model>.<material>)
+      const impPalette = (list) => {
+        let added = false;
+        for (const m of list ?? []) {
+          if (materials.some((x) => x.name === m.name)) continue;
+          materials.push({ ...m });
+          saveMaterial(materials[materials.length - 1]);
+          added = true;
+        }
+        if (added) syncPalette();
+      };
+      // a loaded model (assets.js load) -> ordinary objects floating at the cross, one instance per part
+      const impPlace = (m) => {
+        impPalette(m.palette);
+        const key = `asset:${m.meta.source}:${m.meta.id}`;
+        if (!imp.protos.has(key)) imp.protos.set(key, new Map(m.parts.map((p) => [p.name, { halo: false, lods: [p.mesh] }])));
+        const protos = imp.protos.get(key);
+        const asset = { source: m.meta.source, id: m.meta.id, name: m.name, url: m.meta.url, license: m.meta.license, ...(m.meta.author ? { author: m.meta.author } : {}), ...(m.meta.home ? { home: m.meta.home } : {}) };
+        const { dist, at } = impAt();
+        const base = m.name.replace(/[^\w.-]+/g, '-');
+        const group = m.parts.length > 1 ? `${base}-${shortId()}` : null;
+        const made = asOneStep(() =>
+          m.parts.map((p) => {
+            const proto = protos.get(p.name);
+            const o = create(m.parts.length > 1 ? `${group}.${p.name}` : `${base}-${shortId()}`, instantiate(proto.lods[0], { at, scale: 1 }));
+            Object.assign(live(o) ?? o, { inst: { at: [...at], scale: 1, key: `${key}/${p.name}`, proto, level: 0 }, asset, ...(group ? { group } : {}) });
+            return live(o) ?? o;
+          }),
+        );
+        if (made.length === 1) {
+          useBrush({ name: base, mesh: m.parts[0].mesh, inst: { key: `${key}/${m.parts[0].name}`, proto: protos.get(m.parts[0].name) }, asset });
+          startPlace(made[0], { foot: at, n: [0, 1, 0], dist, created: true, name: base });
+        } else {
+          picked = made.map((o) => o.id);
+          startPlace(groupObj(made), { foot: at, n: [0, 1, 0], dist, created: true, name: base });
+        }
+        redraw();
+        return made;
+      };
+      const impTake = async (ref) => {
+        cmdToast('busy', `importing ${ref.name ?? ref.id ?? ref.url}…`);
+        try {
+          const m = await impLib().load(ref);
+          if (m.kind === 'scene') {
+            await loadScene(m.scene, false, true);
+            cmdToast('ok', `${m.name}: ${m.meta.atoms} atoms, ${m.meta.bondsStated} stated + ${m.meta.bondsInferred} inferred bonds (${m.meta.title || 'PDB'})`);
+            return;
+          }
+          impPlace(m);
+          const s = m.stats;
+          cmdToast('ok', `${m.name}: ${s.parts} part${s.parts > 1 ? 's' : ''}, ${s.triangles} triangles, ${s.size.map((c) => +c.toFixed(2)).join(' × ')} · ${m.meta.license} · click: stick, Enter: keep, Esc: drop${s.parts === 1 ? ', M: more' : ''}${m.meta.notes?.length ? ` · ${m.meta.notes[0]}` : ''}`);
+        } catch (e) {
+          cmdToast('err', `/import: ${e.message}`);
+        }
+      };
+      const impRows = () => {
+        const a = parseImportArgs(findInput.value.replace(/^\s*\/\S+\s*/, ''));
+        if (a.url) return [{ label: `/import ${a.url}`, cat: 'a model file: OBJ (+ MTL), glTF, GLB, STL or PLY', right: '↵', take: () => impTake({ url: a.url }) }];
+        if (a.pdb) return [{ label: `pdb:${a.pdb}`, cat: 'Protein Data Bank: the real atoms (instanced) and bonds (stated / inferred)', right: '↵', take: () => impTake({ source: 'pdb', id: a.pdb }) }];
+        if (!a.query) {
+          const ex = [['chair', 'furniture'], ['tree', 'nature'], ['spaceship --max 500', 'low poly under 500 triangles'], ['medieval house', 'buildings'], ['chair --source kaykit', 'one source: omnimod, kenney, kaykit, 3dassets'], ['pdb:1BNA', 'DNA from the Protein Data Bank'], ['https://…/model.obj', 'a model URL: OBJ, glTF, GLB, STL, PLY']];
+          return ex.map(([q, cat]) => ({ label: q, cat, right: '', keep: true, take: () => ((findInput.value = `/import ${q.startsWith('https') ? '' : q}`), (foundAt = 0), findShow(), findInput.focus()) }));
+        }
+        const key = JSON.stringify(a);
+        if (imp.key !== key) {
+          imp.key = key;
+          imp.res = null;
+          clearTimeout(imp.timer);
+          imp.timer = setTimeout(() => {
+            impLib().search(a.query, { max: a.max, source: a.source, limit: a.limit ?? 40 }).then(
+              (r) => imp.key === key && ((imp.res = r), !findBox.hidden && findShow()),
+              (e) => imp.key === key && ((imp.res = { results: [], errors: [{ source: 'search', error: e.message }] }), !findBox.hidden && findShow()),
+            );
+          }, 250);
+        }
+        if (!imp.res) return [{ label: `searching “${a.query}”…`, cat: a.source ?? 'omnimod, 3dassets', right: '', keep: true, take: () => {} }];
+        const rows = imp.res.results.map((r) => ({
+          label: r.name,
+          cat: [r.source === 'omnimod' ? r.pack : r.source, r.category, r.tris == null ? 'triangles ?' : `${r.tris} triangles`, r.license, kb(r.bytes)].filter(Boolean).join(' · '),
+          right: 'import',
+          take: () => impTake(r),
+        }));
+        for (const e of imp.res.errors) rows.push({ label: `${e.source}: not available`, cat: e.error, right: '', keep: true, take: () => {} });
+        return rows.length ? rows : [{ label: 'nothing found', cat: 'other words, fewer words, or --source', right: '', keep: true, take: () => {} }];
+      };
+      FIND_CMDS.push({ names: ['import', 'imp'], hint: 'a model from a free library (OmniMod: Kenney, KayKit; 3DAssets.dev), a model URL, or pdb:1BNA (--max triangles, --source)', rows: impRows });
+      globalThis.__import = { lib: impLib, place: impPlace, take: impTake }; // (the tests and the workshop)
       FIND_CMDS.push(
         { names: ['save', 's'], hint: 'save the scene here under a name', free: true, bare: 'save it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'overwrite' })), run: (a) => {
           if (a) nameEl.value = a;
@@ -14715,6 +14829,15 @@
         }
       }, 0);
     else if (!EMBED && !SHOW && sceneParam) setTimeout(() => addExample(sceneParam).then(() => targetByName(linkTarget)).catch((e) => sceneNote(`scene: ${e.message}`)), 0);
+
+    // ?import=pdb:1BNA | a model URL | omnimod:<id>: imported once the page (and the scene of ?scene / #scene) is up, as /import does
+    const importParam = !EMBED && !SHOW ? new URLSearchParams(location.search).get('import') : null;
+    if (importParam)
+      setTimeout(async () => {
+        for (let i = 0; i < 100 && loading > 0; i++) await new Promise((r) => setTimeout(r, 100));
+        const m = /^([a-z0-9]+):(.+)$/i.exec(importParam);
+        globalThis.__import?.take(/^https?:/i.test(importParam) ? { url: importParam } : m && m[1].toLowerCase() !== 'pdb' ? { source: m[1].toLowerCase(), id: m[2] } : { source: 'pdb', id: (m?.[2] ?? importParam).toUpperCase() });
+      }, 50);
 
     draw();
     // Embedded ChatGPT workshop opens in the existing Zen view; Z, Esc or the native exit button restores the editor.

@@ -239,12 +239,19 @@ export const createScene = () => {
   const paletteMap = () => Object.fromEntries(paletteUsed().map(({ name: n, ...m }) => [n, m]));
   const protos = new Map(); // prototype key -> mesh with its foot at the origin (instance)
   const instances = new Map(); // object name -> { proto, at, scale, rot?, color? }: made by instance, still exactly that placement
+  const assets = new Map(); // object name -> where an imported model came from { source, id, name, url, license, author } (saved with it)
+  const assetOf = (v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out = {};
+    for (const k of ['source', 'id', 'name', 'url', 'license', 'author', 'home', 'credit']) if (typeof v[k] === 'string' && v[k]) out[k] = v[k].slice(0, 400);
+    return Object.keys(out).length ? out : null;
+  };
   // compact: instance objects whose mesh is still exactly their placement are written as { proto, at, scale, rot, color }
   // (scene format v2, as the viewer's stars) and their shape once in `prototypes`; anything edited since is written plainly
   const data = ({ compact = false } = {}) => {
     const used = {};
     const out = [...objects].map(([n, mesh]) => {
-      const g = groups.has(n) ? { group: groups.get(n) } : {};
+      const g = { ...(groups.has(n) ? { group: groups.get(n) } : {}), ...(assets.has(n) ? { asset: assets.get(n) } : {}) };
       const i = compact && instances.get(n);
       if (i && protos.has(i.proto) && sameMesh(mesh, placed(protos.get(i.proto), i))) {
         used[i.proto] = { halo: false, lods: [protos.get(i.proto)] };
@@ -395,12 +402,15 @@ export const createScene = () => {
           faces: { type: 'array', items: { type: 'object', properties: { v: { type: 'array', items: { type: 'integer' }, minItems: 3 }, mat: matSchema, color: colorSchema }, required: ['v'] } },
           mat: { ...matSchema, description: 'Default material for faces without a mat or a color of their own.' },
           color: { ...colorSchema, description: 'Default color for faces without one.' },
+          asset: { type: 'object', description: 'where the mesh came from (an imported model): { source, id, name, url, license, author }; saved with the object, its copies inherit it' },
           replace: replaceSchema,
         },
         required: ['name', 'positions', 'faces'],
       },
       run: (a) => {
         const mesh = parseMesh(a.positions, a.faces, color(a.color));
+        if (assetOf(a.asset)) assets.set(name(a.name), assetOf(a.asset));
+        else assets.delete(a.name);
         const own = (i) => a.faces[i]?.mat ?? (a.faces[i]?.color === undefined ? a.mat : undefined);
         return put(name(a.name), { ...mesh, faces: mesh.faces.map((f, i) => (own(i) === undefined ? (({ mat: _m, ...rest }) => rest)(f) : ((m) => ({ ...f, mat: m.name, color: m.color }))(matNamed(own(i), `faces[${i}].mat`)))) }, a.replace);
       },
@@ -523,6 +533,8 @@ export const createScene = () => {
             }
             objects.set(pn, mesh);
             if (parts.length > 1) groups.set(pn, n);
+            if (assets.has(member)) assets.set(pn, assets.get(member));
+            else assets.delete(pn);
             made.push(pn);
           }
         });
@@ -1001,6 +1013,7 @@ export const createScene = () => {
       run: (a) => {
         need(a.name);
         objects.delete(a.name);
+        assets.delete(a.name);
         dropLinks(a.name);
         return { removed: a.name, objects: objects.size };
       },
@@ -1009,6 +1022,7 @@ export const createScene = () => {
       const n = objects.size;
       objects.clear();
       groups.clear();
+      assets.clear();
       screens.clear();
       instances.clear();
       protos.clear();
@@ -1098,12 +1112,14 @@ export const createScene = () => {
         }
         objects.clear();
         groups.clear();
+        assets.clear();
         protos.clear();
         instances.clear();
         for (const [k, v] of nextProtos) protos.set(k, v);
         for (const [k, v] of nextInst) instances.set(k, v);
         for (const [k, v] of next) objects.set(k, v);
         for (const o of parsed.objects) if (typeof o.group === 'string' && o.group) groups.set(o.name, o.group);
+        for (const o of parsed.objects) if (assetOf(o.asset)) assets.set(o.name, assetOf(o.asset));
         joints = Array.isArray(parsed.joints) ? parsed.joints.filter((j) => j && objects.has(j.a) && objects.has(j.b)) : [];
         // (the screens of its palette: the materials with an image, a scene or a url)
         screens.clear();
