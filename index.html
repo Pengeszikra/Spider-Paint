@@ -6501,7 +6501,7 @@
       return best;
     };
     // the edge (a mesh edge or a line) of the edited object near the pointer
-    const findEdge = () => {
+    const findEdge = (maxPx = 10) => {
       if (!editing || !gcam || !panelPointer) return null;
       const P = editing.mesh.positions;
       const seen = new Set();
@@ -6514,7 +6514,7 @@
       for (const [a, b] of editing.wire ?? []) if (a < P.length && b < P.length) add(a, b);
       const limit = hit ? project(gcam, hit.point).depth + fit.radius * 0.03 : Infinity;
       let best = null;
-      let bestD = 10;
+      let bestD = maxPx;
       for (const [a, b] of edges) {
         const pa = project(gcam, P[a]);
         const pb = project(gcam, P[b]);
@@ -7571,7 +7571,7 @@
       const ids = [...twin.values()];
       startXf('grab', { orig, ids, axisVec: flat ? avg : null, dirs: flat ? null : [...twin.keys()].map((v) => dirOf.get(v)), shells, eps });
     };
-    // Ctrl+R: loop cut. The selected line's ring of four-sided faces is cut across: every face on the ring splits into strips, with
+    // Ctrl+R: loop cut. The ring of four-sided faces through the line nearest the cursor (loopLine) is cut across: every face on the ring splits into strips, with
     // new points on the ring's lines. Then it is modal like G: move the pointer along the line to slide the cuts, type a number for how
     // many cuts (1 by default), Enter confirms, Esc cancels. The new loop stays selected.
     const loopRing = (mesh, a0, b0) => {
@@ -7727,9 +7727,35 @@
       zoomGoal = 1;
       redraw();
     };
+    // the line Ctrl+R cuts across: the one nearest the cursor, on the face under the cross when there is one (a line that has a
+    // four-sided face, so a ring runs across it); off the object the nearest line on the screen; else a selected line (2)
+    const loopLine = () => {
+      const m = editing.mesh;
+      const P = m.positions;
+      if (hit && owner(hit.face) === editing && gcam && panelPointer) {
+        const f = m.faces[hit.face - owners.find((o) => o.obj === editing).start];
+        let best = null;
+        let bestD = Infinity;
+        for (let k = 0; f && k < f.v.length; k++) {
+          const a = f.v[k], b = f.v[(k + 1) % f.v.length];
+          if (!loopRing(m, a, b)) continue;
+          const pa = project(gcam, P[a]);
+          const pb = project(gcam, P[b]);
+          const dx = pb.x - pa.x;
+          const dy = pb.y - pa.y;
+          const t = Math.max(0, Math.min(1, ((panelPointer.x - pa.x) * dx + (panelPointer.y - pa.y) * dy) / (dx * dx + dy * dy || 1)));
+          const d = Math.hypot(panelPointer.x - (pa.x + dx * t), panelPointer.y - (pa.y + dy * t));
+          if (d < bestD) ((bestD = d), (best = [a, b]));
+        }
+        if (best) return best;
+      }
+      const near = findEdge(Infinity);
+      if (near && loopRing(m, near[0], near[1])) return near;
+      return sel.kind === 'edge' && sel.items.length ? sel.items[0] : null;
+    };
     const loopCut = () => {
-      const [a0, b0] = sel.kind === 'edge' && sel.items.length ? sel.items[0] : [];
-      if (a0 === undefined) return noteEdit('Ctrl+R cuts a loop: select a line (2) on the ring first');
+      const [a0, b0] = loopLine() ?? [];
+      if (a0 === undefined) return noteEdit('Ctrl+R cuts a loop: put the cross near a line of four-sided faces');
       const ring = loopRing(editing.mesh, a0, b0);
       if (!ring) return noteEdit('Ctrl+R: that line has no four-sided face');
       const P = editing.mesh.positions;
