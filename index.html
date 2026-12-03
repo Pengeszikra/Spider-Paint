@@ -2170,19 +2170,22 @@
       return b;
     };
     // Q (edit): what stands between the eye and the edited object is not drawn, only what is beside or behind it. The cut is a plane
-    // across the view at the front of the edited object's ball: an object wholly in front of it is left out, one that reaches across
-    // it loses only the faces wholly in front (a hull round the edited part opens up). The edited object itself is drawn as it is.
-    // Drawing only: picking already sees nothing but the edited object (pickTarget), and owners / scene are left untouched.
+    // across the view through the edited object's nearest point: an object wholly in front of it is left out, a face reaching across
+    // it is cut along the plane and only its part behind stays (a roof or a hull over the edited part opens up like a section).
+    // The edited object itself is drawn as it is. Drawing only: picking already sees nothing but the edited object (pickTarget), and
+    // owners / scene are left untouched.
     let foreMemo = { key: '', scene: null, parts: null };
     const foreCut = (cam) => {
-      if (!editing || !cam?.eye || !has(editing)) return { scene, parts: sceneParts };
-      const b = bounds(editing.mesh);
+      if (!editing || !cam?.eye || !has(editing) || !editing.mesh.positions.length) return { scene, parts: sceneParts };
       const { eye, f } = cam;
       const depth = (q) => (q[0] - eye[0]) * f[0] + (q[1] - eye[1]) * f[1] + (q[2] - eye[2]) * f[2];
-      const clip = depth(b.center) - b.radius;
+      let clip = Infinity;
+      for (const q of editing.mesh.positions) clip = Math.min(clip, depth(q));
+      const r = ballOf(editing).radius;
+      clip -= r * 1e-3; // (a hair in front, so faces touching the edited object stay)
       if (!(clip > 0)) return { scene, parts: sceneParts }; // the eye is at or in the edited object: nothing is in front of it
-      const step = Math.max(b.radius * 0.02, 1e-6);
-      const key = [...eye.map((c) => Math.round(c / step)), ...f.map((c) => Math.round(c * 200))].join(','); // (a small move keeps the cut)
+      const step = Math.max(r * 0.01, 1e-6);
+      const key = [Math.round(clip / step), ...eye.map((c) => Math.round(c / step)), ...f.map((c) => Math.round(c * 400))].join(','); // (a small move keeps the cut)
       if (key === foreMemo.key && scene === foreMemo.scene0 && editing.mesh === foreMemo.mesh) return foreMemo;
       let cut = false;
       const parts = [];
@@ -2194,9 +2197,40 @@
         if (d - ball.radius >= clip) { parts.push(o.mesh); continue; } // wholly behind the cut
         cut = true;
         if (d + ball.radius < clip) continue; // wholly in front: left out
-        const near = o.mesh.positions.map((q) => depth(q) < clip);
-        const faces = o.mesh.faces.filter((fc) => !fc.v.every((i) => near[i]));
-        if (faces.length) parts.push(faces.length === o.mesh.faces.length ? o.mesh : { ...o.mesh, faces });
+        const P = o.mesh.positions;
+        const D = P.map((q) => depth(q) - clip); // >= 0: behind the cut
+        const pos = P.slice();
+        const made = new Map(); // edge "a,b" -> the new point on the plane
+        const onPlane = (a, b) => {
+          const k = a < b ? `${a},${b}` : `${b},${a}`;
+          let i = made.get(k);
+          if (i === undefined) {
+            const t = D[a] / (D[a] - D[b]);
+            i = pos.push(P[a].map((c, j) => c + (P[b][j] - c) * t)) - 1;
+            made.set(k, i);
+          }
+          return i;
+        };
+        const faces = [];
+        let changed = false;
+        for (const fc of o.mesh.faces) {
+          const v = fc.v;
+          let behind = 0;
+          for (const i of v) if (D[i] >= 0) behind++;
+          if (behind === v.length) { faces.push(fc); continue; }
+          changed = true;
+          if (!behind) continue;
+          // the polygon cut by the plane (Sutherland–Hodgman against one plane): its part behind it
+          const out = [];
+          for (let k = 0; k < v.length; k++) {
+            const a = v[k], b = v[(k + 1) % v.length];
+            if (D[a] >= 0) out.push(a);
+            if ((D[a] >= 0) !== (D[b] >= 0)) out.push(onPlane(a, b));
+          }
+          if (out.length >= 3) faces.push({ ...fc, v: out });
+        }
+        if (!changed) parts.push(o.mesh);
+        else if (faces.length) parts.push({ ...o.mesh, positions: pos, faces });
       }
       const out = cut ? { scene: merge(nothing, ...parts), parts } : { scene, parts: sceneParts };
       return (foreMemo = { key, scene0: scene, mesh: editing.mesh, ...out });
