@@ -7050,7 +7050,7 @@
             return g;
           })
         : null;
-      xf = { group, mirror: extra.mirror ?? null, kind, obj, mesh0: obj.mesh, orig: extra.orig ?? obj.mesh, ids, from: ids.map((i) => P[i]), c, p0: planePoint(c, extra.place?.n) ?? c, place: extra.place ?? null, s0: { ...panelPointer }, sc: { x: sc.x, y: sc.y }, dist0, base: Math.max(dist0, 40), lock: null, axisVec: extra.axisVec ?? null, typed: '', changed: false, a0: Math.atan2(panelPointer.y - sc.y, panelPointer.x - sc.x), accum: 0, loop: extra.loop ?? null, sel0: sel, shells: extra.shells ?? null, eps: extra.eps ?? 0, wire0: extra.wire0, fixFaces: extra.fixFaces ?? null };
+      xf = { group, mirror: extra.mirror ?? null, kind, obj, mesh0: obj.mesh, orig: extra.orig ?? obj.mesh, ids, from: ids.map((i) => P[i]), c, p0: planePoint(c, extra.place?.n) ?? c, place: extra.place ?? null, s0: { ...panelPointer }, sc: { x: sc.x, y: sc.y }, dist0, base: Math.max(dist0, 40), lock: null, axisVec: extra.axisVec ?? null, typed: '', changed: false, a0: Math.atan2(panelPointer.y - sc.y, panelPointer.x - sc.x), accum: 0, loop: extra.loop ?? null, sel0: sel, shells: extra.shells ?? null, eps: extra.eps ?? 0, wire0: extra.wire0, fixFaces: extra.fixFaces ?? null, dirs: extra.dirs ?? null, pull: 0 };
       xfUpdate();
     };
     // how far (in world units) the pointer has moved along an axis, measured on the screen
@@ -7128,7 +7128,16 @@
       let text;
       if (x.kind === 'grab') {
         let delta;
-        if (A) {
+        if (x.dirs && !x.lock) {
+          // an extruded curved region: every point along its own normal; the pointer's distance from the selection's middle on the
+          // screen, against where it started, is the push (away: out, toward: in)
+          const sc = project(gcam, x.c);
+          const perPx = Math.max(sc.depth, 1e-9) / gcam.k / zoomNow;
+          const v = typed ?? (Math.hypot(panelPointer.x - sc.x, panelPointer.y - sc.y) - x.dist0) * perPx;
+          x.pull = v;
+          text = `${fmt(v)} m along the normals`;
+          moves = x.ids.map((i, k) => [i, x.from[k].map((c, j) => c + x.dirs[k][j] * v)]);
+        } else if (A) {
           const v = typed ?? axisDistance(x, A);
           delta = A.map((c) => c * v);
           text = `${fmt(v)} m`;
@@ -7199,12 +7208,14 @@
         moved = faceTheCamera({ ...moved, faces: [...moved.faces, ...quads] }, quads.map((_, k) => moved.faces.length + k));
       } else {
         let base0 = x.mesh0;
-        if (x.eps && x.axisVec && x.kind === 'grab' && moves.length && vdot(vsub(moves[0][1], x.from[0]), x.axisVec) < 0) {
+        const inward = x.kind === 'grab' && x.eps && moves.length && (x.dirs && !x.lock ? x.pull < 0 : x.axisVec && vdot(vsub(moves[0][1], x.from[0]), x.axisVec) < 0);
+        if (inward) {
           // a closed shell pulled the other way (inward, against the face's normal) would be inside out: its faces are turned round
           const flip = new Set((x.shells ?? []).flat());
           // (and the pulled-out cap starts on the inner side, so the sides do not fold through zero height on the way)
           const cap = new Set(x.ids);
-          base0 = { positions: base0.positions.map((q, i) => (cap.has(i) ? q.map((c, k) => c - 2 * x.eps * x.axisVec[k]) : q)), faces: base0.faces.map((f, i) => (flip.has(i) ? { ...f, v: [...f.v].reverse() } : f)) };
+          const dirAt = new Map(x.ids.map((id, k) => [id, x.dirs && !x.lock ? x.dirs[k] : x.axisVec]));
+          base0 = { positions: base0.positions.map((q, i) => (cap.has(i) ? q.map((c, k) => c - 2 * x.eps * dirAt.get(i)[k]) : q)), faces: base0.faces.map((f, i) => (flip.has(i) ? { ...f, v: [...f.v].reverse() } : f)) };
         }
         moved = x.group ? movedRigid(base0, moves) : reshape(base0, moves);
       }
@@ -7494,41 +7505,71 @@
       noteEdit(`sketch: ${made.length} face${made.length === 1 ? '' : 's'}, ${lineCount} line${lineCount === 1 ? '' : 's'}`);
       redraw();
     };
+    // E on faces: the selected faces are pushed out together, as one region (Blender's extrude region): the lines they share stay inside
+    // (no walls between them), only the region's outline gets side faces. Every point moves along its own normal, the average of the
+    // selected faces round it (kept at an even thickness), so a band of faces round a barrel rises from it as a hoop. A flat region (all
+    // its faces facing one way) moves along that one normal, and X / Y / Z can lock it as before. Pull the pointer away from the
+    // selection to push it out, toward it to push it in; a typed number is metres.
     const extrude = (keepBack = false) => {
       if (sel.kind === 'vertex' || sel.kind === 'edge') return selOn() ? extrudeLoose() : noteEdit('E: select a point (1), a line (2) or a face (3) first');
       if (sel.kind !== 'face' || !selOn()) return noteEdit('E extrudes: select a point (1), a line (2) or a face (3), then E');
       const orig = editing.mesh;
-      let mesh = orig;
-      const eps = 1e-4 * (bounds(mesh).radius || 1);
-      let axis = [0, 0, 0];
-      const caps = [];
-      const shells = [];
-      for (const key of sel.items) {
-        const fi = mesh.faces.findIndex((f) => f.v.length === key.length && faceKey(f).join() === key.join());
-        if (fi < 0) continue;
-        const n = faceNormal(mesh.faces[fi].v.map((v) => mesh.positions[v]));
-        const l = Math.hypot(...n) || 1;
-        axis = axis.map((c, i) => c + n[i] / l);
-        // a face that hangs free (a sketch outline on a surface: none of its lines is shared) keeps its old self as the back, so what
-        // is pulled out is a closed shell and can be sawn / used in a boolean
-        const old = mesh.faces[fi];
-        const edgeOf = (g, a, b) => g.v.some((x, k) => (x === a && g.v[(k + 1) % g.v.length] === b) || (x === b && g.v[(k + 1) % g.v.length] === a));
-        const free = old.v.every((a, k) => !mesh.faces.some((g, gi) => gi !== fi && edgeOf(g, a, old.v[(k + 1) % old.v.length])));
-        const first = mesh.faces.length; // the quads of the sides come after the existing faces
-        mesh = extrudeFace(mesh, fi, { distance: eps }).mesh;
-        if (free || keepBack) {
-          mesh = { ...mesh, faces: [...mesh.faces, { ...old, v: [...old.v].reverse() }] }; // Ctrl+E: the starting side keeps a face too
-          shells.push([fi, ...Array.from({ length: mesh.faces.length - first }, (_, k) => first + k)]); // cap, sides, back: one closed shell
-        }
-        caps.push(faceKey(mesh.faces[fi]));
+      const P = orig.positions;
+      const eps = 1e-4 * (bounds(orig).radius || 1);
+      const picked = [...new Set(sel.items.map((key) => orig.faces.findIndex((f) => f.v.length === key.length && faceKey(f).join() === key.join())).filter((fi) => fi >= 0))];
+      if (!picked.length) return;
+      const chosen = new Set(picked);
+      const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+      const fn = new Map(picked.map((fi) => [fi, unit(faceNormal(orig.faces[fi].v.map((v) => P[v])))]));
+      // the points of the region and their normals
+      const sum = new Map();
+      for (const fi of picked) for (const v of orig.faces[fi].v) sum.set(v, vadd(sum.get(v) ?? [0, 0, 0], fn.get(fi)));
+      const avg = unit([...fn.values()].reduce((t, n) => vadd(t, n), [0, 0, 0]));
+      const flat = Math.hypot(...[...fn.values()].reduce((t, n) => vadd(t, n), [0, 0, 0])) > 1e-9 && [...fn.values()].every((n) => vdot(n, avg) > 0.9998);
+      const dirOf = new Map();
+      for (const [v, t] of sum) {
+        if (flat) { dirOf.set(v, avg); continue; }
+        const d = unit(t);
+        // even thickness: a point between faces at an angle goes a little further, so every face moves out by the same distance
+        let c = 0, k = 0;
+        for (const fi of picked) if (orig.faces[fi].v.includes(v)) ((c += vdot(d, fn.get(fi))), k++);
+        const cos = Math.max(0.35, k ? c / k : 1);
+        dirOf.set(v, d.map((x) => x / cos));
       }
-      if (!caps.length) return;
-      const l = Math.hypot(...axis);
-      if (l < 1e-9) return noteEdit('the selected faces point in opposite directions: extrude them one by one');
+      // which lines are the region's outline: used once by the selected faces (a line two selected faces share stays inside)
+      const ek = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
+      const useIn = new Map();
+      for (const fi of picked) { const v = orig.faces[fi].v; for (let k = 0; k < v.length; k++) { const e = ek(v[k], v[(k + 1) % v.length]); useIn.set(e, (useIn.get(e) ?? 0) + 1); } }
+      // a region hanging free (none of its lines is shared with a face outside it, e.g. a sketch outline on a surface) keeps its old self
+      // as the back, so what is pulled out is a closed shell and can be sawn / used in a boolean; Ctrl+E keeps the back anyway
+      const outside = new Set();
+      orig.faces.forEach((f, fi) => { if (chosen.has(fi)) return; const v = f.v; for (let k = 0; k < v.length; k++) outside.add(ek(v[k], v[(k + 1) % v.length])); });
+      const free = [...useIn.keys()].every((e) => !outside.has(e));
+      const positions = [...P];
+      const twin = new Map(); // old point -> its pushed-out copy
+      for (const v of sum.keys()) twin.set(v, positions.push(vadd(P[v], dirOf.get(v).map((c) => c * eps))) - 1);
+      const faces = orig.faces.map((f, fi) => (chosen.has(fi) ? { ...f, v: f.v.map((v) => twin.get(v)) } : f));
+      const first = faces.length;
+      for (const fi of picked) {
+        const f = orig.faces[fi];
+        const v = f.v;
+        const surface = { color: f.color, ...(f.mat !== undefined ? { mat: f.mat } : {}) };
+        for (let k = 0; k < v.length; k++) {
+          const a = v[k], b = v[(k + 1) % v.length];
+          if (useIn.get(ek(a, b)) === 1) faces.push({ v: [a, b, twin.get(b), twin.get(a)], ...surface });
+        }
+      }
+      const shells = [];
+      if (free || keepBack) {
+        for (const fi of picked) faces.push({ ...orig.faces[fi], v: [...orig.faces[fi].v].reverse() }); // Ctrl+E: the starting side keeps a face too
+        shells.push([...picked, ...Array.from({ length: faces.length - first }, (_, k) => first + k)]); // caps, sides, backs: one closed shell
+      }
+      const mesh = { ...orig, positions, faces };
       editing.mesh = mesh;
       rebuild();
-      sel = { kind: 'face', items: caps };
-      startXf('grab', { orig, axisVec: axis.map((c) => c / l), shells, eps });
+      sel = { kind: 'face', items: picked.map((fi) => faceKey(faces[fi])) };
+      const ids = [...twin.values()];
+      startXf('grab', { orig, ids, axisVec: flat ? avg : null, dirs: flat ? null : [...twin.keys()].map((v) => dirOf.get(v)), shells, eps });
     };
     // Ctrl+R: loop cut. The selected line's ring of four-sided faces is cut across: every face on the ring splits into strips, with
     // new points on the ring's lines. Then it is modal like G: move the pointer along the line to slide the cuts, type a number for how

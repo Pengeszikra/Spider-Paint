@@ -9,7 +9,7 @@ Put the cross on an object and press **Q**. That object is the active one, and t
 | G | Grab: move the selection with the pointer; X Y Z lock an axis; type metres; click or Enter confirms, Esc cancels |
 | S | Scale about the centre; X Y Z scale along an axis; type a factor |
 | R | Rotate: about the middle of the selected points or faces; with a selected **line** the line is the axis (the other selected parts turn about it, or the whole object when the line is all that is selected). Move the pointer round the pivot, X Y Z turn about a world axis, type degrees |
-| E | Extrude and grab at once: a point becomes a line, a line becomes a face, a face is pushed out along its normal |
+| E | Extrude and grab at once: a point becomes a line, a line becomes a face, a face is pushed out along its normal; several faces go out together as one region, each point along its own normal (a band of faces round a barrel rises as a hoop) |
 | 5 | Sketch mode: V draws lines on the surface; **Enter** (or 5 again) turns the drawing into the mesh: a chain that comes back near where it began (within a third of a stroke) becomes a face, an open chain becomes lines. The new faces are selected, so E pulls them out. They take the selected material and sit a hair above the surface |
 | V | Sketch a line from point to point on the surface (in the sketch mode, 5; Enter builds it) |
 | 4, then V | **Saw**: V puts two or three points. Two on one face: a cut square to it. Three: a cut through the triangle. **Enter** cuts the object into closed solids that keep their material |
@@ -31,7 +31,7 @@ Pressing **Q** with the eye inside the object (inside its bounding box, e.g. fly
 In edit mode select lines (**2**), then **Ctrl+B** (Cmd+B on a Mac): each line becomes a strip. Move the pointer away to set the width, the **wheel** or **↑ ↓** sets the number of segments (1 is a flat chamfer, more make a round edge), or type the width in metres. **Enter** or a click confirms, **Esc** cancels. Corners where several lines meet are filled. The width stops at what the faces allow.
 
 ## Ctrl+E: extrude with a back face
-In edit mode **E** pulls the selected faces out (open at the start side where they were part of the model). **Ctrl+E** (Cmd+E on a Mac) does the same but leaves a face on the starting side as well, so what you pull out is a closed shell: good for building a mass inward from a wall, and for sawing or boolean afterwards.
+In edit mode **E** pulls the selected faces out (open at the start side where they were part of the model). Selected faces that touch move as one region: the lines they share get no walls, only the region's outline does. A flat region moves along its normal (X / Y / Z lock it); a curved one, such as a band round a barrel, moves every point along its own normal at an even thickness: pull the pointer away from the selection to push it out, toward it to push it in, or type metres. **Ctrl+E** (Cmd+E on a Mac) does the same but leaves a face on the starting side as well, so what you pull out is a closed shell: good for building a mass inward from a wall, and for sawing or boolean afterwards.
 
 Pulled the other way (against the face's normal, e.g. building a mass inward from a wall), Ctrl+E keeps the shell's normals outward, so it stays a proper solid; the sides of an inward E stay whole four-sided faces.
 
