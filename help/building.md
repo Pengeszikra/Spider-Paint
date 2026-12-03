@@ -7,7 +7,7 @@
 | G | Grab the target (T) or the object under the cross: it follows the pointer; X, Y or Z locks an axis, type metres, click or Enter confirms, Esc cancels |
 | Ctrl+D | Duplicate: a copy (a new model, not an instance) that is grabbed at once, so you can move it right away |
 | U, Backspace | Undo |
-| V | Spider bar: join two surface points with a thin bar |
+| V | Spider bar: join two surface points with a thin bar. On the same surface the bars chain: each end is the start of the next bar (V, V, V…); a point on another object ends the chain, V over empty space forgets the start |
 | B | **Select objects:** B, then drag a box round them (B twice quickly: draw a lasso). An object is taken when its middle is inside; Shift adds to the selection, Esc clears it. Selected objects get a teal box, and **G**, **G G**, **R**, **S** move, place, turn (round the vertical axis) and size them together (Shift+R / Shift+S still fly) |
 | bool button | **Boolean:** select two objects (B; the first taken is A, orange, the second B, green), press **bool** in the SYS group, then choose 1 union, 2 A−B, 3 B−A, 4 intersect, 5 cancel |
 | H | Move gizmo: world axes, its own axes, off |

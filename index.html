@@ -5017,14 +5017,19 @@
     // V: the Spider bar. The first V remembers the surface point under the cross, the second one
     // joins the two points with a thin prism (a quarter of the base of a shot prism) made of the selected material.
     // V over empty space forgets a pending first point.
+    // V: a spider bar from point to point. On one surface the bars chain: the end of a bar is the start of the next one (V, V, V…
+    // draws a line of bars along the surface); a point on another object ends the chain there, V over empty space forgets the start.
     let spiderFrom = null;
+    let spiderOn = null; // the object the chain runs on (its id)
     const spider = () => {
       if (!hit) {
         spiderFrom = null;
         return redraw();
       }
+      const on = owner(hit.face)?.id ?? null;
       if (!spiderFrom) {
         spiderFrom = [...hit.point];
+        spiderOn = on;
         return redraw();
       }
       const a = spiderFrom;
@@ -5032,7 +5037,7 @@
       const d = b.map((c, i) => c - a[i]);
       const length = Math.hypot(...d);
       if (length < 1e-3) return; // the same point twice: keep waiting for another one
-      spiderFrom = null;
+      spiderFrom = on !== null && on === spiderOn ? [...b] : null; // the same surface: the next bar starts here
       const ey = d.map((c) => c / length);
       const side = Math.abs(ey[1]) > 0.95 ? [1, 0, 0] : UP; // anything not parallel to the bar
       const ez0 = [ey[1] * side[2] - ey[2] * side[1], ey[2] * side[0] - ey[0] * side[2], ey[0] * side[1] - ey[1] * side[0]];
@@ -9853,7 +9858,7 @@
       z: { cap: 'Z', sub: 'zen', cat: 'slate', text: 'Zen: hide everything but the model. Z or Esc brings the panels back.' },
       x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },
       c: { cap: 'C', sub: 'glow', cat: 'teal', text: 'Glow: emitting materials light their surroundings as local lights (no shadows). With the light off, only they light the scene.' },
-      v: { cap: 'V', sub: 'bar', cat: 'red', text: 'Spider bar: joins two surface points with a thin bar. In a star map (starship): a star line, a light yellow glowing bar from the centre of one object to the centre of another (V on the first, V on the second); the sky group\'s lines switch shows or hides them.', edit: 'In the lathe (6): puts a contour point on the face plane. Sketches a line from point to point on the surface (sketch mode, 5; Enter then makes faces and lines of the drawing). In saw mode (4): puts a saw point (two on one face: a cut square to it; three: a cut through the triangle).' },
+      v: { cap: 'V', sub: 'bar', cat: 'red', text: 'Spider bar: joins two surface points with a thin bar; on the same surface the bars chain, each end starting the next (V, V, V…). In a star map (starship): a star line, a light yellow glowing bar from the centre of one object to the centre of another (V on the first, V on the second); the sky group\'s lines switch shows or hides them.', edit: 'In the lathe (6): puts a contour point on the face plane. Sketches a line from point to point on the surface (sketch mode, 5; Enter then makes faces and lines of the drawing). In saw mode (4): puts a saw point (two on one face: a cut square to it; three: a cut through the triangle).' },
       7: { cap: '7', sub: 'store', cat: 'teal', text: 'Open or close the store: a second 3D view on the left (a third of the width) with the loose objects (timber stock). The keys go to the view the pointer is over. In the store: target one (T) and press M, and it becomes the model M puts down in the build view.' },
       n: { cap: 'N', sub: 'smooth', cat: 'teal', text: 'Smooth shading: faces that meet at a shallow angle share their normals.' },
       m: { cap: 'M', sub: 'place', cat: 'red', text: 'Puts a prism down at the cross (or shoots one into empty space).', solo: 'In isolated mode the prism is a bullet: where it lands it carves A−B out of the surface; if it misses it disappears.' },
