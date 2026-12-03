@@ -1195,12 +1195,13 @@
       const l = Math.hypot(n[0], n[1], n[2]) || 1;
       return { obj: best.obj, point: [...best.obj.inst.at], normal: n.map((c) => c / l), face: -1, px: best.px, depth: best.depth, distance: l };
     };
-    // the scene the pointer's surface hits are looked for in: without the objects that are not to be aimed at (pickable: false, but the
-    // one being edited always is) and without the galaxies' stand-ins; map: a face of it -> the face of the scene
+    // the scene the pointer's surface hits are looked for in: without the objects that are not to be aimed at (pickable: false) and
+    // without the galaxies' stand-ins; while editing (Q) only the edited object, everything else is numb until Q ends;
+    // map: a face of it -> the face of the scene
     let pickCache = { scene: null, editing: null, mesh: null, map: null }; // (scene: null forces a new one: pickable changed)
     const pickTarget = () => {
       if (pickCache.scene === scene && pickCache.editing === editing) return pickCache;
-      const out = (o) => (o.pickable === false && o !== editing) || isGalaxy(o.inst);
+      const out = (o) => (editing ? o.id !== editing.id : o.pickable === false) || isGalaxy(o.inst); // Q: only the edited object is felt
       let mesh = scene;
       let map = null;
       if (owners.some((w) => w.end > w.start && out(w.obj))) {
@@ -2167,6 +2168,38 @@
       let b = ballCache.get(o.mesh);
       if (!b) ballCache.set(o.mesh, (b = bounds(o.mesh)));
       return b;
+    };
+    // Q (edit): what stands between the eye and the edited object is not drawn, only what is beside or behind it. The cut is a plane
+    // across the view at the front of the edited object's ball: an object wholly in front of it is left out, one that reaches across
+    // it loses only the faces wholly in front (a hull round the edited part opens up). The edited object itself is drawn as it is.
+    // Drawing only: picking already sees nothing but the edited object (pickTarget), and owners / scene are left untouched.
+    let foreMemo = { key: '', scene: null, parts: null };
+    const foreCut = (cam) => {
+      if (!editing || !cam?.eye || !has(editing)) return { scene, parts: sceneParts };
+      const b = bounds(editing.mesh);
+      const { eye, f } = cam;
+      const depth = (q) => (q[0] - eye[0]) * f[0] + (q[1] - eye[1]) * f[1] + (q[2] - eye[2]) * f[2];
+      const clip = depth(b.center) - b.radius;
+      if (!(clip > 0)) return { scene, parts: sceneParts }; // the eye is at or in the edited object: nothing is in front of it
+      const step = Math.max(b.radius * 0.02, 1e-6);
+      const key = [...eye.map((c) => Math.round(c / step)), ...f.map((c) => Math.round(c * 200))].join(','); // (a small move keeps the cut)
+      if (key === foreMemo.key && scene === foreMemo.scene0 && editing.mesh === foreMemo.mesh) return foreMemo;
+      let cut = false;
+      const parts = [];
+      for (const w of owners) {
+        const o = w.obj;
+        if (o.id === editing.id) { parts.push(o.mesh); continue; }
+        const ball = ballOf(o);
+        const d = depth(ball.center);
+        if (d - ball.radius >= clip) { parts.push(o.mesh); continue; } // wholly behind the cut
+        cut = true;
+        if (d + ball.radius < clip) continue; // wholly in front: left out
+        const near = o.mesh.positions.map((q) => depth(q) < clip);
+        const faces = o.mesh.faces.filter((fc) => !fc.v.every((i) => near[i]));
+        if (faces.length) parts.push(faces.length === o.mesh.faces.length ? o.mesh : { ...o.mesh, faces });
+      }
+      const out = cut ? { scene: merge(nothing, ...parts), parts } : { scene, parts: sceneParts };
+      return (foreMemo = { key, scene0: scene, mesh: editing.mesh, ...out });
     };
     const eyeNow = () => makeCamera(orbit_({ yaw, pitch }), nothing, 100, fit).eye;
     const INSIDE_FOV = (80 * Math.PI) / 180;
@@ -3235,6 +3268,7 @@
       gcam = makeCamera(view, scene, size, shown_fit);
       drawing = { left: r.left + (r.width - size) / 2, top: r.top + (r.height - size) / 2 };
       gcam = makeCamera(view, scene, size, shown_fit);
+      const fore = foreCut(gcam); // Q: the scene as drawn, without what is in front of the edited object
       snapV = -1;
       snapE = null;
       snapF = -1;
@@ -3448,7 +3482,7 @@
         const sky = space() && !drive();
         const gpuMarks = shiftMarks(marks.map((m) => (m.color ? m : { ...m, color: /^#[0-9a-f]{6}$/i.test(cur) ? cur : '#0b7285' })), ro);
         const screens = shiftScreens(sceneScreens(), ro);
-        const gScene = shiftMesh(scene, ro);
+        const gScene = shiftMesh(fore.scene, ro);
         const gFit = ro ? { ...shown_fit, center: vsub(shown_fit.center, ro) } : shown_fit;
         const sunLight = sky ? sunDirection() : null;
         const shaderPlanets = scenePlanets(ro);
@@ -3456,7 +3490,7 @@
         xrArgs = { scene: gScene, view, origin: ro, opts: {
             screens,
             palette: paletteMap,
-            parts: shiftParts(sceneParts, ro),
+            parts: shiftParts(fore.parts, ro),
             instances: { mesh: PROTO, data: shiftInstances(instances(now, flights.length > 0), ro) },
             size,
             fit: gFit,
@@ -3484,8 +3518,8 @@
           const ipd = fit.radius * 0.02;
           eyes.forEach((cv, k) => {
             const shift = ((k ? 1 : -1) * ipd) / 2;
-            gpu.render(scene, view, {
-              palette: paletteMap, parts: sceneParts, instances: { mesh: PROTO, data: instances(now, flights.length > 0) },
+            gpu.render(fore.scene, view, {
+              palette: paletteMap, parts: fore.parts, instances: { mesh: PROTO, data: instances(now, flights.length > 0) },
               size: square, dpr: 1, fit: { ...fit, center: fit.center.map((c, i) => c + cam0.r[i] * shift) },
               unlit: !ui.view.light, background: backdrop(), ...(fogDist ? { fog: fogDist } : {}), glow: ui.view.glow, smooth: ui.view.smooth ? 40 : 0, studio: ui.view.studio, skin: skinNow(), screens,
               light: { direction: [Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.6] },
@@ -3501,7 +3535,7 @@
       } else {
         drawBridge(0, 0); // (the SVG view: no bridge)
         layer.className = '';
-        layer.innerHTML = renderView(shown, view, { size, fit: shown_fit, marks, occlude: true, palette: paletteMap });
+        layer.innerHTML = renderView(fore.scene === scene ? shown : flights.length ? merge(fore.scene, ...flights.map((p) => shifted(p.mesh, p.from.map((c) => c * remaining(p, now))))) : fore.scene, view, { size, fit: shown_fit, marks, occlude: true, palette: paletteMap });
       }
       drawScreens(size);
       document.getElementById('editSw').classList.toggle('on', Boolean(editing));
