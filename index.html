@@ -2169,71 +2169,65 @@
       if (!b) ballCache.set(o.mesh, (b = bounds(o.mesh)));
       return b;
     };
-    // Q (edit): what stands between the eye and the edited object is not drawn, only what is beside or behind it. The cut is a plane
-    // across the view through the edited object's nearest point: an object wholly in front of it is left out, a face reaching across
-    // it is cut along the plane and only its part behind stays (a roof or a hull over the edited part opens up like a section).
-    // The edited object itself is drawn as it is. Drawing only: picking already sees nothing but the edited object (pickTarget), and
-    // owners / scene are left untouched.
-    let foreMemo = { key: '', scene: null, parts: null };
+    // Q (edit): every other object that comes nearer to the eye than the edited object's nearest point is not drawn as a solid, only
+    // as its lines (thin, pale marks), so nothing covers the edited object, not even a neighbour beside it; what lies wholly beyond
+    // that depth is drawn as usual. The edited object itself is drawn as it is. Drawing only: picking already sees nothing but the
+    // edited object (pickTarget), and owners / scene are left untouched.
+    const FORE_LINES_MAX = 60000; // (more line segments than this: the farthest of the near objects keep only their solid hidden)
+    let foreMemo = { key: '', scene: null, parts: null, lines: null };
+    const edgesOf = (mesh) => {
+      const seen = new Set();
+      const out = [];
+      for (const fc of mesh.faces) {
+        const v = fc.v;
+        for (let k = 0; k < v.length; k++) {
+          const a = v[k], b = v[(k + 1) % v.length];
+          const key = a < b ? a * 1e7 + b : b * 1e7 + a;
+          if (a === b || seen.has(key)) continue;
+          seen.add(key);
+          out.push([mesh.positions[a], mesh.positions[b]]);
+        }
+      }
+      return out;
+    };
+    const foreEdges = new WeakMap(); // mesh -> its edges (an object's lines are made once)
     const foreCut = (cam) => {
-      if (!editing || !cam?.eye || !has(editing) || !editing.mesh.positions.length) return { scene, parts: sceneParts };
+      const none = { scene, parts: sceneParts, lines: null };
+      if (!editing || !cam?.eye || !has(editing) || !editing.mesh.positions.length) return none;
       const { eye, f } = cam;
       const depth = (q) => (q[0] - eye[0]) * f[0] + (q[1] - eye[1]) * f[1] + (q[2] - eye[2]) * f[2];
-      let clip = Infinity;
-      for (const q of editing.mesh.positions) clip = Math.min(clip, depth(q));
+      let near = Infinity;
+      for (const q of editing.mesh.positions) near = Math.min(near, depth(q));
       const r = ballOf(editing).radius;
-      clip -= r * 1e-3; // (a hair in front, so faces touching the edited object stay)
-      if (!(clip > 0)) return { scene, parts: sceneParts }; // the eye is at or in the edited object: nothing is in front of it
+      const clip = near + r * 1e-3; // (a neighbour level with the edited object's front counts as nearer too)
       const step = Math.max(r * 0.01, 1e-6);
-      const key = [Math.round(clip / step), ...eye.map((c) => Math.round(c / step)), ...f.map((c) => Math.round(c * 400))].join(','); // (a small move keeps the cut)
+      const key = [Math.round(clip / step), ...eye.map((c) => Math.round(c / step)), ...f.map((c) => Math.round(c * 400))].join(','); // (a small move keeps the split)
       if (key === foreMemo.key && scene === foreMemo.scene0 && editing.mesh === foreMemo.mesh) return foreMemo;
-      let cut = false;
       const parts = [];
+      const front = [];
       for (const w of owners) {
         const o = w.obj;
-        if (o.id === editing.id) { parts.push(o.mesh); continue; }
+        if (o.id === editing.id || !o.mesh.positions.length) { parts.push(o.mesh); continue; }
         const ball = ballOf(o);
         const d = depth(ball.center);
-        if (d - ball.radius >= clip) { parts.push(o.mesh); continue; } // wholly behind the cut
-        cut = true;
-        if (d + ball.radius < clip) continue; // wholly in front: left out
-        const P = o.mesh.positions;
-        const D = P.map((q) => depth(q) - clip); // >= 0: behind the cut
-        const pos = P.slice();
-        const made = new Map(); // edge "a,b" -> the new point on the plane
-        const onPlane = (a, b) => {
-          const k = a < b ? `${a},${b}` : `${b},${a}`;
-          let i = made.get(k);
-          if (i === undefined) {
-            const t = D[a] / (D[a] - D[b]);
-            i = pos.push(P[a].map((c, j) => c + (P[b][j] - c) * t)) - 1;
-            made.set(k, i);
-          }
-          return i;
-        };
-        const faces = [];
-        let changed = false;
-        for (const fc of o.mesh.faces) {
-          const v = fc.v;
-          let behind = 0;
-          for (const i of v) if (D[i] >= 0) behind++;
-          if (behind === v.length) { faces.push(fc); continue; }
-          changed = true;
-          if (!behind) continue;
-          // the polygon cut by the plane (Sutherland–Hodgman against one plane): its part behind it
-          const out = [];
-          for (let k = 0; k < v.length; k++) {
-            const a = v[k], b = v[(k + 1) % v.length];
-            if (D[a] >= 0) out.push(a);
-            if ((D[a] >= 0) !== (D[b] >= 0)) out.push(onPlane(a, b));
-          }
-          if (out.length >= 3) faces.push({ ...fc, v: out });
+        let nearest = d - ball.radius;
+        if (nearest < clip) {
+          nearest = Infinity;
+          for (const q of o.mesh.positions) nearest = Math.min(nearest, depth(q));
         }
-        if (!changed) parts.push(o.mesh);
-        else if (faces.length) parts.push({ ...o.mesh, positions: pos, faces });
+        if (nearest < clip) front.push({ o, d });
+        else parts.push(o.mesh);
       }
-      const out = cut ? { scene: merge(nothing, ...parts), parts } : { scene, parts: sceneParts };
-      return (foreMemo = { key, scene0: scene, mesh: editing.mesh, ...out });
+      if (!front.length) return (foreMemo = { key, scene0: scene, mesh: editing.mesh, ...none });
+      front.sort((a, b) => a.d - b.d); // the nearest first: if the lines are too many, the far ones go without
+      const lines = [];
+      for (const { o } of front) {
+        let e = foreEdges.get(o.mesh);
+        if (!e) foreEdges.set(o.mesh, (e = edgesOf(o.mesh)));
+        if (lines.length + e.length > FORE_LINES_MAX) continue;
+        for (const l of e) lines.push(l);
+      }
+      return (foreMemo = { key, scene0: scene, mesh: editing.mesh, scene: merge(nothing, ...parts), parts, lines });
     };
     const eyeNow = () => makeCamera(orbit_({ yaw, pitch }), nothing, 100, fit).eye;
     const INSIDE_FOV = (80 * Math.PI) / 180;
@@ -3323,7 +3317,7 @@
         const own = under ? ballOf(under).radius : Infinity;
         return Math.min(fit.radius * 0.07, away * 0.03, Math.max(own * 0.5, away * 0.004)) / zoomNow; // (as big on screen whatever the zoom)
       };
-      const marks = [...skyMarks(), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
+      const marks = [...skyMarks(), ...(fore.lines?.length ? [{ name: 'fore', color: '#9aa3ad', width: 1, opacity: 0.45, lines: fore.lines }] : []), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
       // four short 45° ticks in the corners round a middle (R px on screen), drawn with the marks
       const ticksAt = (point, px, turn = 0) => {
         const depth = Math.max(vdot(vsub(point, gcam.eye), gcam.f), 1e-9);
