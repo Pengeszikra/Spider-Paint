@@ -6395,6 +6395,35 @@
       else if (on) sel = { kind, items: sel.items.filter((x) => itemKey(x) !== k) };
       else sel = { kind, items: [...(same ? sel.items : []), item] };
     };
+    // No selection needed anywhere in edit mode: a command that finds nothing selected takes what is under the cross, in the select mode
+    // that is on (1: the nearest point, 2: the nearest line, 3: the face under the cross); before 1 / 2 / 3 (the sketch mode) the face
+    // under the cross, and the mode turns to faces. It becomes the selection, so the command acts on it and it stays selected after.
+    // want: the kinds the command can take. Returns false when there is nothing under the cross either.
+    const cursorItem = (want) => {
+      if (sel.items.length && want.includes(sel.kind)) return true;
+      if (!editing || !gcam || !panelPointer) return false;
+      const m = editing.mesh;
+      const P = m.positions;
+      const w = hit && owner(hit.face) === editing ? owners.find((o) => o.obj === editing) : null;
+      const under = w ? m.faces[hit.face - w.start] : null;
+      let kind = ['vertex', 'edge', 'face'].includes(ui.edit.mode) ? ui.edit.mode : 'face';
+      if (!want.includes(kind)) kind = want.includes('face') ? 'face' : want[0];
+      const px = (i) => { const a = project(gcam, P[i]); return Math.hypot(a.x - panelPointer.x, a.y - panelPointer.y); };
+      let item = null;
+      if (kind === 'face') item = under ? faceKey(under) : null;
+      else if (kind === 'edge') {
+        const e = findEdge(Infinity);
+        item = e ? [...e].sort((a, b) => a - b) : null;
+      } else {
+        const v = findSnap();
+        item = v >= 0 ? v : under ? under.v.reduce((b, i) => (px(i) < px(b) ? i : b), under.v[0]) : null;
+      }
+      if (item === null) return false;
+      ui.edit.mode = kind;
+      sel = { kind, items: [item] };
+      showBar();
+      return true;
+    };
     const selectAll = () => {
       if (!['vertex', 'edge', 'face'].includes(ui.edit.mode)) return noteEdit('select with 1 (points), 2 (lines) or 3 (faces) first');
       const m = editing.mesh;
@@ -6626,7 +6655,7 @@
       return [vdot(d, frame.right), rr < frame.height * 0.03 ? 0 : rr]; // near the axis is on it (a tip); below it is on it too
     };
     const startLathe = () => {
-      if (sel.kind !== 'face' || !sel.items.length) return noteEdit('lathe: select a face with 3 first (its plane is the drawing board, its bottom line the axis), then 6');
+      if (!cursorItem(['face'])) return noteEdit('lathe: put the cross on a face (its plane is the drawing board, its bottom line the axis), then 6');
       const fr = faceFrame(editing.mesh, faceAt(sel.items[0]));
       const P = editing.mesh.positions;
       const f = editing.mesh.faces[faceAt(sel.items[0])];
@@ -7361,8 +7390,9 @@
         const l = Math.hypot(...v);
         return l > 1e-9 ? v.map((c) => c / l) : null;
       };
+      cursorItem(['vertex', 'edge', 'face']);
       let ids = selVerts().filter((i) => i < P.length);
-      if (!ids.length) return noteEdit('R rotates: select points, lines or faces first (1 / 2 / 3)');
+      if (!ids.length) return noteEdit('R rotates: put the cross on the object, or select points, lines or faces (1 / 2 / 3)');
       let c = ids.reduce((t, i) => t.map((v, k) => v + P[i][k] / ids.length), [0, 0, 0]);
       let axis = null;
       if (sel.kind === 'edge') {
@@ -7623,8 +7653,10 @@
       rebuild();
       redraw();
     };
+    let lastLoop = null; // the face loop L made last: { keys, n, f0 (its first face), way (0 / 1: which of its two loops) }
     const selectLoop = () => {
       const m = editing.mesh;
+      cursorItem(['edge', 'face']);
       if (sel.kind === 'edge' && sel.items.length) {
         const lines = new Map();
         for (const [a, b] of sel.items)
@@ -7637,10 +7669,13 @@
         sel = { kind: 'edge', items: [...lines.values()] };
         noteEdit(`loop: ${lines.size} lines`);
       } else if (sel.kind === 'face' && sel.items.length) {
-        const f0 = m.faces[faceAt(sel.items[0])];
+        // L again on the loop L just made: the same first face, the other way round
+        const again = lastLoop && sel.items.length === lastLoop.n && sel.items.every((k) => lastLoop.keys.has(k.join())) && faceAt(lastLoop.f0) >= 0;
+        const f0 = m.faces[faceAt(again ? lastLoop.f0 : sel.items[0])];
         if (!f0 || f0.v.length !== 4) return noteEdit('L: the loop runs through four-sided faces');
         let tries = [[f0.v[0], f0.v[1]], [f0.v[1], f0.v[2]]];
-        if (sel.items.length > 1) {
+        if (again) tries = [tries[1 - lastLoop.way], tries[lastLoop.way]];
+        else if (sel.items.length > 1) {
           const f1 = m.faces[faceAt(sel.items[1])];
           const shared = f1 && f0.v.map((v, i) => [v, f0.v[(i + 1) % 4]]).find(([a, b]) => f1.v.some((x, j) => (x === a && f1.v[(j + 1) % f1.v.length] === b) || (x === b && f1.v[(j + 1) % f1.v.length] === a)));
           if (shared) tries = [shared];
@@ -7649,9 +7684,11 @@
         const rings = tries.map((e) => loopRing(m, e[0], e[1]) ?? []).map((r) => r.map((x) => faceKey(m.faces[x.fi])));
         const pick = rings.find((r) => r.length && !(r.length === now.size && r.every((k) => now.has(k.join())))) ?? rings[0];
         if (!pick?.length) return noteEdit('L: no loop here');
+        const way = tries.length > 1 ? ([[f0.v[0], f0.v[1]], [f0.v[1], f0.v[2]]].findIndex((e) => e[0] === tries[rings.indexOf(pick)][0] && e[1] === tries[rings.indexOf(pick)][1])) : 0;
+        lastLoop = { keys: new Set(pick.map((k) => k.join())), n: pick.length, f0: faceKey(f0), way: Math.max(0, way) };
         sel = { kind: 'face', items: pick };
         noteEdit(`loop: ${pick.length} faces${tries.length > 1 ? ' (L again: the other way round)' : ''}`);
-      } else return noteEdit('L selects the loop: select a line (2) or a face (3) first');
+      } else return noteEdit('L selects the loop: put the cross on a face (3) or near a line (2)');
       redraw();
     };
     const loopMesh = (mesh, ring, n, slide) => {
@@ -7686,7 +7723,7 @@
     // Ctrl+B: bevel the selected lines (Blender's): each becomes a strip of the given width and number of segments, the corners are filled.
     // The pointer sets the width, the wheel or the arrows the segments.
     const startBevel = () => {
-      if (sel.kind !== 'edge' || !sel.items.length) return noteEdit('Ctrl+B bevels lines: select them (2) first');
+      if (!cursorItem(['edge'])) return noteEdit('Ctrl+B bevels lines: put the cross near a line, or select lines (2)');
       const P = editing.mesh.positions;
       const lines = sel.items.filter(([a, b]) => a < P.length && b < P.length);
       const c = lines.reduce((t, [a, b]) => t.map((v, k) => v + (P[a][k] + P[b][k]) / (2 * lines.length)), [0, 0, 0]);
@@ -8621,7 +8658,7 @@
       const o = editing;
       if (!o) return;
       if (o.text !== undefined) return askText({ fix: o, text: o.text });
-      if (sel.kind !== 'face' || !sel.items.length) return noteEdit('select a face with 3 first: it sets where the text starts and how big it is, then T');
+      if (!cursorItem(['face'])) return noteEdit('T: put the cross on a face: it sets where the text starts and how big it is');
       askText({ frame: faceFrame(o.mesh, faceAt(sel.items[0])), text: '' });
     };
     const putText = () => {
@@ -8702,7 +8739,7 @@
         // B in edit mode: a box (B B: a lasso) round points, lines or faces, whichever 1 2 3 is on
         e.preventDefault();
         if (e.repeat) return true;
-        if (!['vertex', 'edge', 'face'].includes(ui.edit.mode)) return (noteEdit('B selects points, lines or faces: press 1, 2 or 3 first'), true);
+        if (!['vertex', 'edge', 'face'].includes(ui.edit.mode)) ((ui.edit.mode = 'face'), (sel = emptySel()), showBar()); // (before 1 2 3: faces)
         startSelect();
         return true;
       }
@@ -8724,7 +8761,7 @@
       if (editing && !xf && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) {
         e.preventDefault();
         if (e.repeat) return true;
-        if (!['vertex', 'edge', 'face'].includes(ui.edit.mode) || !sel.items.length) return (noteEdit('M mirrors what is selected: select points, lines or faces (1 2 3) first'), true);
+        if (!(sel.items.length && ['vertex', 'edge', 'face'].includes(sel.kind)) && !cursorItem(['face'])) return (noteEdit('M mirrors: put the cross on a face, or select points, lines or faces (1 2 3)'), true);
         mirrorWait = { neg: false };
         noteEdit('mirror: X, Y or Z (- first: to the minus side) · Esc');
         return true;
@@ -8809,7 +8846,7 @@
       if (k === 'g' || k === 's' || k === 'e') {
         e.preventDefault();
         if (e.repeat) return true;
-        if (!['vertex', 'edge', 'face'].includes(ui.edit.mode) && !(k === 'e' && ui.edit.mode === 'face')) return (noteEdit('select with 1 (points), 2 (lines) or 3 (faces) first'), true);
+        if (!cursorItem(['vertex', 'edge', 'face'])) return (noteEdit('put the cross on the object, or select with 1 (points), 2 (lines) or 3 (faces)'), true);
         if (k === 'e') extrude(false);
         else startXf(k === 'g' ? 'grab' : 'scale');
         return true;
@@ -8817,7 +8854,7 @@
       if (k === 'r') {
         e.preventDefault();
         if (e.repeat) return true;
-        if (!['vertex', 'edge', 'face'].includes(ui.edit.mode)) return (noteEdit('select with 1 (points), 2 (lines) or 3 (faces) first'), true);
+        if (!cursorItem(['vertex', 'edge', 'face'])) return (noteEdit('put the cross on the object, or select with 1 (points), 2 (lines) or 3 (faces)'), true);
         startRotate();
         return true;
       }
