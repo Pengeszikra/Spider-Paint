@@ -2,6 +2,8 @@
 
 Enter opens the find box (in the edit mode, where Enter builds, cuts or turns: **Shift+Enter**); a text starting with **/** is a command, the words after it are its argument. **/** alone lists the commands; a command with choices lists them as you type (↑↓ choose, Enter runs, Esc closes); the answer shows for a moment at the bottom.
 
+While the box is open the scene feels nothing: keys go to the box, a tap outside only closes it. The list can take the focus too (click it; on the phone the first tap on a row chooses it and hides the keyboard, a tap on the chosen row takes it): there ↑↓ (Tab) choose, Enter takes, Esc closes, and a typed letter or Backspace goes back to the input. On the phone the **/** button before the input starts a command (its keyboard has the / far away), and the pad's ⏎, Tab and Esc work on the list.
+
 | Command | What it does |
 |---|---|
 | `/l name`, `/load` | open a scene of the + scene list (examples, stories, saved here, online) **alone**: the scene before goes (U brings it back) |

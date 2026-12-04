@@ -443,7 +443,11 @@
     #textBox[hidden] { display: none; }
     #findBox { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 40; width: min(420px, calc(100vw - 32px)); }
     #findBox[hidden] { display: none; }
-    #findInput { width: 100%; box-sizing: border-box; background: #14160f; color: var(--cream); border: 1px solid var(--cream); border-radius: 8px; padding: 11px 14px; font: 600 15px/1 var(--font-mono); outline: none; box-shadow: 0 6px 30px #000c; }
+    #findRow { display: flex; gap: 6px; align-items: stretch; }
+    #findSlash { display: none; flex: none; width: 46px; padding: 0; border-radius: 8px; font: 700 20px/1 var(--font-mono); touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 6px 30px #000c; }
+    body.pwa #findSlash { display: block; } /* the phone: a / is far on its keyboard, so the box has its own */
+    #findList:focus { outline: 1px solid var(--cream); outline-offset: 1px; }
+    #findInput { min-width: 0; flex: 1; width: 100%; box-sizing: border-box; background: #14160f; color: var(--cream); border: 1px solid var(--cream); border-radius: 8px; padding: 11px 14px; font: 600 15px/1 var(--font-mono); outline: none; box-shadow: 0 6px 30px #000c; }
     #findList { margin-top: 4px; background: #14160fee; border-radius: 8px; overflow: hidden; font: 500 12px/1.2 var(--font-mono); }
     #findList:empty { display: none; }
     #findList div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 14px; color: #c9cbbf; cursor: pointer; }
@@ -738,7 +742,7 @@
 
   <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K the studio light. Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, H puts the move gizmo (helper) on the object under the cross with the world axes, the next H switches to the object's own axes, the third takes it off; drag an arrow to move the object; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" hidden role="status"><div class="orb" aria-hidden="true"><i></i><b></b><b></b><b></b></div><span>loading…</span><em id="loaderStep"></em><s id="loaderBar"><u></u></s></div><div id="workNote" hidden aria-live="polite"></div></main>
 
-  <div id="findBox" hidden><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"><div id="findList"></div></div>
+  <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <input id="textBox" type="text" placeholder="text (Enter: make it, Esc: cancel)" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden>
   <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V: sketch lines (nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · Shift+W A S D R F fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
 
@@ -1079,6 +1083,13 @@
         workshopNotice('native_scene_error');
       }
     });
+    // While the Enter box (find a target, / commands) is open the scene is not sensitive: its keys go to the box (typing, or the
+    // list's arrows and Enter when the list has the focus, also the pad's buttons), a tap or a wheel outside it only closes it.
+    // Registered before every other listener, so it is the first capture listener of the window (findHooks: set with the box).
+    const findHooks = { open: () => false, key: null, outside: null };
+    window.addEventListener('keydown', (e) => findHooks.open() && findHooks.key?.(e), true);
+    for (const type of ['pointerdown', 'wheel', 'contextmenu'])
+      window.addEventListener(type, (e) => findHooks.open() && findHooks.outside?.(e), { capture: true, passive: false });
     let workshopKeySeen = false;
     if (WORKSHOP_EMBED) window.addEventListener('keydown', (e) => {
       if (workshopKeySeen || e.repeat || e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -2542,6 +2553,7 @@
     const closeFind = () => {
       findBox.hidden = true;
       findInput.blur();
+      findList.blur();
       lastFrame = performance.now(); // (the held-still time is not flown afterwards)
       redraw();
     };
@@ -2569,19 +2581,72 @@
       if (f) takeFound(f.o);
     };
     findInput.addEventListener('input', () => ((foundAt = 0), findShow()));
-    findInput.addEventListener('keydown', (e) => {
-      e.stopPropagation(); // typing is not a command
-      if (e.key === 'Escape') return void (e.preventDefault(), closeFind());
-      if (e.key === 'Enter') return void (e.preventDefault(), findTake());
-      const count = () => Math.max(1, (findRows ?? found).length);
-      if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) return void (e.preventDefault(), (foundAt = (foundAt + 1) % count()), findShow());
-      if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) return void (e.preventDefault(), (foundAt = (foundAt - 1 + count()) % count()), findShow());
-    });
+    // The box's keys (findHooks.key, the window's first capture listener while the box is open): from the input, from the list
+    // when it has the focus, and from the pad (keys sent to the document). Arrows / Tab move the choice, Enter takes it, Esc
+    // closes; in the list a typed letter or Backspace goes back into the input. Everything else stops here: the scene feels nothing.
+    const findStep = (d) => {
+      const n = Math.max(1, (findRows ?? found).length);
+      foundAt = (foundAt + d + n) % n;
+      findShow();
+      findList.querySelector('.sel')?.scrollIntoView?.({ block: 'nearest' });
+    };
+    const findType = (edit) => {
+      findInput.focus();
+      findInput.value = edit(findInput.value);
+      findInput.setSelectionRange(findInput.value.length, findInput.value.length);
+      foundAt = 0;
+      findShow();
+    };
+    findHooks.open = () => !findBox.hidden;
+    findHooks.key = (e) => {
+      const t = e.target;
+      if (t !== findInput && t !== findList && t !== document && t !== document.body && !(t instanceof HTMLButtonElement)) return; // (another field)
+      e.stopImmediatePropagation(); // nothing behind the box hears it
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // (copy, paste… in the input)
+      const k = e.key;
+      if (k === 'Escape') return void (e.preventDefault(), closeFind());
+      if (k === 'Enter') return void (e.preventDefault(), findTake());
+      if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) return void (e.preventDefault(), findStep(1));
+      if (k === 'ArrowUp' || (k === 'Tab' && e.shiftKey)) return void (e.preventDefault(), findStep(-1));
+      if (t === findInput) return; // typing: the letter goes into the input
+      e.preventDefault();
+      if (t !== findList) return; // a pad button (W, M, Q…): nothing while the box is open
+      if (k === 'Home' || k === 'End') return void ((foundAt = k === 'Home' ? 0 : Math.max(0, (findRows ?? found).length - 1)), findStep(0));
+      if (k === 'Backspace') return findType((v) => v.slice(0, -1));
+      if (k.length === 1) return findType((v) => v + k);
+    };
+    // a tap (or wheel) outside the box: the scene does not get it, the box closes; the pad's buttons still work (they send keys)
+    findHooks.outside = (e) => {
+      const t = e.target;
+      if (t instanceof Node && (findBox.contains(t) || t.closest?.('#pad, #enterBtn'))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.type === 'pointerdown') closeFind();
+    };
     findInput.addEventListener('keyup', (e) => e.stopPropagation());
-    findInput.addEventListener('blur', () => setTimeout(() => document.activeElement !== findInput && !findBox.hidden && closeFind(), 150));
+    // the focus may go from the input to the list and back; it leaving the box closes it
+    const findBlur = () => setTimeout(() => !findBox.hidden && !findBox.contains(document.activeElement) && closeFind(), 150);
+    findInput.addEventListener('blur', findBlur);
+    findList.addEventListener('blur', findBlur);
+    findList.addEventListener('keyup', (e) => e.stopPropagation());
+    // a row: a click takes it; on the phone (the app) the first tap chooses it and gives the list the focus (the keyboard goes
+    // away, the arrows and Enter of the list work), a tap on the chosen row takes it
     findList.addEventListener('pointerdown', (e) => {
       const row = e.target.closest('[data-i]');
-      if (row) (e.preventDefault(), findTake(Number(row.dataset.i)));
+      if (!row) return; // (the list itself: it takes the focus)
+      e.preventDefault();
+      const i = Number(row.dataset.i);
+      if (document.body.classList.contains('pwa') && i !== foundAt) {
+        foundAt = i;
+        findShow();
+        return findList.focus({ preventScroll: true });
+      }
+      findTake(i);
+    });
+    // the / button (the app): a command from the start, the input keeps the focus (the keyboard stays)
+    document.getElementById('findSlash').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      findType((v) => (v.trimStart().startsWith('/') ? '/' : `/${v.trimStart()}`));
     });
 
     const travelTo = () => {
