@@ -14,6 +14,17 @@ spider-paint is the interactive 3D workshop and eyes for AI agents: a bidirectio
 - Preserve the current clean, sharp-edged rendering approach. Texture-heavy/PBR pipelines are not a prerequisite.
 - Prefer plain browser ES modules, no bundler, and minimal runtime dependencies. Keep code and docs in English; user-facing discussions may be Hungarian.
 
+## Modeling skills — mandatory context for scene creation
+
+Before modeling, read the relevant skill documents. They describe construction methods and acceptance checks, not new UI or engine APIs.
+
+- [Character modeling](skills/character-modeling.md): silhouette, primary masses, characteristic edges, negative forms, current character generator and pose.
+- [Technical modeling](skills/technical-modeling.md): dimensions, packaging, structural continuity, mechanisms and functional clearances.
+- [Scene composition](skills/scene-composition.md): consistent units, world-first construction, asset placement, crowds and camera-independent verification. Read this for every scene-building task.
+- [Stage and presentation lighting](skills/stage-lighting.md): lighting intent, actual renderer capabilities and honest limitations.
+
+Measure before detailing. Use the actual current generator and tool contracts, validate a representative asset before repetition, and inspect resulting geometry and scene state. Preserve the user's accepted work. A queued command, attractive single view or emissive approximation is not proof of successful modeling, synchronization or lighting.
+
 ## ChatGPT-native Workshop — primary product direction
 - The standalone `workshop.html` / `npm run workshop` UI was rejected by the owner: do not extend or promote it as the product. Keep legacy prototype only for diagnostics until deliberately removed.
 - The **primary** spider-paint workshop is an MCP App widget rendered *inside the ChatGPT conversation*, not another browser tab.
