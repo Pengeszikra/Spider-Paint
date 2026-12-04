@@ -96,6 +96,11 @@ class Target {
     for (let n = this.parentNode; n; n = n.parentNode) path.push(n);
     if (this !== globalThis && this instanceof Node) path.push(globalThis);
     for (const n of [...path].reverse()) {
+      if (n === globalThis) {
+        winFire(e, 'capture'); // the window's capture listeners come first, as in a browser
+        if (e._stop) return !e.defaultPrevented;
+        continue;
+      }
       const caps = (n._on?.get(e.type) ?? []).filter((l) => l.capture);
       for (const l of caps) {
         e.currentTarget = n;
@@ -111,7 +116,7 @@ class Target {
     if (e.bubbles) for (const n of path) {
       if (e._stop) break;
       if (n === globalThis) {
-        winFire(e);
+        winFire(e, 'bubble'); // (only the window's bubbling listeners: its capture ones heard it on the way down)
         continue;
       }
       n._fire(e);
@@ -898,8 +903,11 @@ export class Document extends Node {
 }
 
 const winListeners = new Map();
-const winFire = (e) => {
+// phase: 'capture' the window's capture listeners (an event on its way down to a node), 'bubble' the others (on its way up),
+// none: every listener (an event sent to the window itself)
+const winFire = (e, phase) => {
   for (const l of [...(winListeners.get(e.type) ?? [])]) {
+    if (phase && (phase === 'capture') !== l.capture) continue;
     if (l.once) winListeners.get(e.type).splice(winListeners.get(e.type).indexOf(l), 1);
     try {
       typeof l.fn === 'function' ? l.fn.call(globalThis, e) : l.fn.handleEvent(e);
@@ -1039,7 +1047,7 @@ export const installDom = ({ html, url, readFile, width = 1280, height = 720, la
   set('addEventListener', (type, fn, opts) => {
     if (!fn) return;
     const l = winListeners.get(type) ?? [];
-    l.push({ fn, once: typeof opts === 'object' && opts?.once });
+    l.push({ fn, once: typeof opts === 'object' && opts?.once, capture: opts === true || (typeof opts === 'object' && Boolean(opts?.capture)) });
     winListeners.set(type, l);
   });
   set('removeEventListener', (type, fn) => winListeners.set(type, (winListeners.get(type) ?? []).filter((l) => l.fn !== fn)));
