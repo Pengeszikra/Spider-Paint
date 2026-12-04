@@ -466,7 +466,7 @@
 
         #pick { width: 7ch; } #mode { width: 12ch; }
 
-    /* Installed app (PWA) or ?pwa: no keyboard, so the keys are buttons: W A S D, Space, Tab, Esc, Shift, M, V, X, P and the GPU/SVG switch */
+    /* Installed app (PWA) or ?pwa: no keyboard, so the keys are buttons: W A S D R F, Space, Tab, Esc, M, V, Shift+X, Q (edit mode, with its own tool set), U and the GPU/SVG switch */
     #pad { display: none; }
     body.pwa header.bar, body.pwa footer.bar, body.pwa #keypanel, body.pwa #zenOff { display: none; }
     body.pwa { padding: 0; gap: 0; }
@@ -480,6 +480,7 @@
     #pad button.wide2 { grid-column: span 2; } #pad button.wide3 { grid-column: span 3; } #pad button.wide4 { grid-column: span 4; }
     #pad button.long { font-size: calc(var(--k) * 0.23); }
     #pad button.gap { visibility: hidden; pointer-events: none; }
+    #pad .grp.qtools, body.editing #pad .grp.tools { display: none; } body.editing #pad .grp.qtools { display: grid; } /* Q: the tools give way to the Q tools, the camera stays */
     #flight { position: fixed; z-index: 3; top: 46px; right: 28px; text-align: right; font: 500 12px/1.45 var(--font-mono); color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
     #flight b { color: var(--fg, inherit); font-weight: 600; }
     #flight .lock { color: #4dabf7; }
@@ -9690,9 +9691,9 @@
         document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }));
         document.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true, ...extra }));
       };
-      const group = (cells, cols = 3) => {
+      const group = (cells, cols = 3, kind = '', fly = false) => {
         const g = document.createElement('div');
-        g.className = 'grp';
+        g.className = `grp ${kind}`.trim();
         g.style.setProperty('--cols', cols);
         for (const [label, key, cls, sub] of cells) {
           const b = document.createElement('button');
@@ -9700,19 +9701,7 @@
           b.className = cls ?? 'cream';
           if (!key) b.classList.add('gap');
           if (label) b.innerHTML = sub ? `${label}<small>${sub}</small>` : label;
-          if (key === 'paint') {
-            // Paint: the cross already marks the target; pressing it paints that face with the selected material,
-            // pressing it twice quickly paints the whole object
-            b.id = 'padPaint';
-            let lastPaint = 0;
-            b.addEventListener('pointerdown', (e) => {
-              e.preventDefault();
-              const t = performance.now();
-              if (t - lastPaint < 400) paintModel(true);
-              else paintFace(true);
-              lastPaint = t;
-            });
-          } else if (key === 'freeze') {
+          if (key === 'freeze') {
             b.id = 'padFreeze';
             b.classList.add('freeze');
             b.addEventListener('pointerdown', (e) => {
@@ -9722,7 +9711,9 @@
           } else if (key) {
             b.addEventListener('pointerdown', (e) => {
               e.preventDefault();
-              press(key);
+              // in Q (edit mode) W A S D R F are edit keys: the camera buttons fly with Shift there, as the console's fly panel does
+              if (fly && editing && 'wasdrf'.includes(key)) press(key.toUpperCase(), { shiftKey: true });
+              else press(key);
             });
           }
           g.append(b);
@@ -9794,15 +9785,27 @@
       loader.id = 'loader';
       loader.innerHTML = '<i></i><span></span>';
       document.body.append(loader);
-      // left: W R / A S D F / Space; right: Esc Tab Target / U M V / X Paint P
-      //   . W R      Esc Tab Target
-      //   A S D       U  M   V
-      //   Space F     X Paint P
-      const gap = ['', '', ''];
+      // left: the camera (it stays in Q too); right: the tools, swapped for the Q tools while editing (body.editing)
+      //   Freeze W R    Esc Tab Target        1  2  3
+      //   A S D          M   V   ⇧X     Q:     4  5  6
+      //   Space F        .   Q   U             G  S  R
+      //                                        E  F  M
+      //                                        X  Y  Z
+      //                                        V  ⏎  Esc
+      //                                        ⇧X Q  U
       padEl.append(
-        group([['Freeze', 'freeze', 'teal long'], ['W', 'w'], ['R', 'r', 'teal'], ['A', 'a'], ['S', 's'], ['D', 'd'], ['Space', ' ', 'slate wide2', 'speed 0'], ['F', 'f', 'teal']], 3),
+        group([['Freeze', 'freeze', 'teal long'], ['W', 'w'], ['R', 'r', 'teal'], ['A', 'a'], ['S', 's'], ['D', 'd'], ['Space', ' ', 'slate wide2', 'speed 0'], ['F', 'f', 'teal']], 3, 'cam', true),
         document.getElementById('vec'), // the speed vector sits between the two groups
-        group([['Esc', 'Escape', 'slate'], ['Tab', 'Tab', 'teal', 'next'], ['Target', 't', 'teal long'], ['U', 'u', 'slate', 'undo'], ['M', 'm', 'cream', 'place'], ['V', 'v', 'cream', 'bar'], ['⇧X', 'X', 'red', 'del'], ['Paint', 'paint', 'red long'], ['P', 'p', 'red', 'palette']]),
+        group([['Esc', 'Escape', 'slate'], ['Tab', 'Tab', 'teal', 'next'], ['Target', 't', 'teal long'], ['M', 'm', 'cream', 'place'], ['V', 'v', 'cream', 'bar'], ['⇧X', 'X', 'red', 'del'], [], ['Q', 'q', 'red', 'edit'], ['U', 'u', 'slate', 'undo']], 3, 'tools'),
+        group([
+          ['1', '1', 'red', 'pt'], ['2', '2', 'red', 'ln'], ['3', '3', 'red', 'fc'],
+          ['4', '4', 'red', 'saw'], ['5', '5', 'red', 'sketch'], ['6', '6', 'red', 'lathe'],
+          ['G', 'g', 'cream', 'move'], ['S', 's', 'cream', 'scale'], ['R', 'r', 'cream', 'rot'],
+          ['E', 'e', 'cream', 'extr'], ['F', 'f', 'cream', 'fill'], ['M', 'm', 'cream', 'mirror'],
+          ['X', 'x', 'slate', 'axis'], ['Y', 'y', 'slate', 'axis'], ['Z', 'z', 'slate', 'axis'],
+          ['V', 'v', 'cream', 'draw'], ['⏎', 'Enter', 'teal', 'ok'], ['Esc', 'Escape', 'slate'],
+          ['⇧X', 'X', 'red', 'del'], ['Q', 'q', 'teal', 'done'], ['U', 'u', 'slate', 'undo'],
+        ], 3, 'qtools'),
       );
     };
     let appBuilt = false;
