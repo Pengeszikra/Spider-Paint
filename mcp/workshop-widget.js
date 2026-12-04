@@ -5,6 +5,13 @@ import { buildInfo } from './build-info.js';
 import { bundleBrowserModel } from './workshop-browser-model.js';
 import { nativeInlineHTML } from './workshop-native-inline.js';
 import { WORKSHOP_TOOLS } from './workshop-tools.js';
+import { readFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
+
+// The modular character library (add_character) packed into the widget: deflate-raw, base64 (about 150 kB for 1.6 MB of JSON),
+// unpacked once in the browser before the first step runs.
+const characterFile = (name) => JSON.parse(readFileSync(new URL(`../src/modular-characters/${name}`, import.meta.url), 'utf8'));
+const CHARACTER_PACK = deflateRawSync(Buffer.from(JSON.stringify({ library: characterFile('library.json'), cast: characterFile('cast.json') })), { level: 9 }).toString('base64');
 
 export const APP_ORIGIN = 'https://spider-paint.vercel.app';
 const template = String.raw`
@@ -34,6 +41,15 @@ html,body{margin:0;width:100%;height:100%;background:#090d12;color:#d3e5ec;font:
 __MODEL_SOURCE__
 (()=>{
 'use strict';
+// the modular character library for add_character: packed here, unpacked once; every step runner waits for it
+const charactersReady=(async()=>{
+  try{
+    const bytes=Uint8Array.from(atob('__CHARACTER_PACK__'),c=>c.charCodeAt(0));
+    const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    const {library,cast}=JSON.parse(text);
+    setCharacterLibrary(library,cast);
+  }catch(e){console.warn('[spider-paint] no modular character library:',e)}
+})();
 const APP_ORIGIN=__APP_ORIGIN_JSON__;
 const BUILD=__BUILD_LABEL_JSON__;
 // The complete native editor (index.html + 3Draft engine) packaged as one document. It runs in the child
@@ -139,6 +155,7 @@ async function pollEdits(){
     }
     const batch=state.pending;
     if(!batch)return;
+    await charactersReady; // (add_character needs the character library)
     const model=new WorkshopModel(latestScene);
     const result=model.replay(batch.steps);
     const errors=result.filter(x=>x.error);
@@ -212,6 +229,7 @@ async function callAppTool(name,args){
     const steps=args.steps;
     if(!Array.isArray(steps)||!steps.length||steps.length>400||steps.some(s=>!s||typeof s.tool!=='string'||!STEP_TOOLS.includes(s.tool)))
       return textResult('Nothing was changed. Pass steps: [{tool, args}] (1-400), tool one of: '+STEP_TOOLS.join(', ')+'.',true);
+    await charactersReady; // (add_character needs the character library)
     const model=new WorkshopModel(viewScene);
     const results=model.replay(steps);
     const errors=results.filter(x=>x.error);
@@ -337,6 +355,7 @@ async function receive(){
     }
     const data=Array.isArray(output.steps)?output:await unpackHistory(output.workshop_token);
     if(request!==serial)return;
+    await charactersReady; // (add_character needs the character library)
     const model=new WorkshopModel(data.baseScene||undefined);
     const results=model.replay(data.steps);
     const errors=results.filter(x=>x.error);
@@ -493,6 +512,7 @@ receive();
 `;
 const shell=template
   .replace('__MODEL_SOURCE__',()=>bundleBrowserModel())
+  .replace('__CHARACTER_PACK__',()=>CHARACTER_PACK)
   .replace('__APP_ORIGIN_JSON__',JSON.stringify(APP_ORIGIN))
   .replace('__STEP_TOOLS_JSON__',JSON.stringify(WORKSHOP_TOOLS))
   .replace('__APP_VERSION_JSON__',JSON.stringify(buildInfo.version))

@@ -6,7 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BUILTIN_MATERIALS, MATERIAL_KEYS } from './materials.js';
 import { resolve, relative, isAbsolute, extname } from 'node:path';
-import { skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, buildCharacter, normalizeCharacter, variateCharacter, characterPalette, posed, walkPose, HUMANOID_POSES, CHARACTER_PRESETS, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
+import { skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
+import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
 
 export class ToolError extends Error {}
 const fail = (message) => {
@@ -188,7 +189,7 @@ const sameMesh = (a, b) =>
   a.positions.every((p, i) => p.every((v, k) => Math.abs(v - b.positions[i][k]) <= 1e-9 * (1 + Math.abs(v)))) &&
   a.faces.every((f, i) => f.color === b.faces[i].color && f.mat === b.faces[i].mat && f.v.length === b.faces[i].v.length && f.v.every((k, j) => k === b.faces[i].v[j]));
 const placed = (proto, p) => {
-  const m = instantiate(proto, { at: p.at, scale: p.scale, ...(p.rot ? { rot: p.rot } : {}), ...(p.color ? { color: p.color } : {}) });
+  const m = instantiate(proto, { at: p.at, scale: p.scale, ...(p.rot ? { rot: p.rot } : {}), ...(p.color ? { color: p.color } : {}), ...(p.mats ? { mats: p.mats } : {}) });
   return { positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) };
 };
 /** A v2 scene (with `prototypes` and instance objects) made plain: every instance object gets its own `mesh` (v1 readers). */
@@ -198,8 +199,8 @@ export const expandInstances = (scene) => {
     if (!o?.proto) return o;
     const proto = scene.prototypes[o.proto]?.lods?.[0];
     if (!proto) throw new ToolError(`object "${o.name}": no prototype "${o.proto}"`);
-    const { proto: _p, at, scale, rot, color: c, mats: _m, ...rest } = o;
-    return { ...rest, mesh: placed(proto, { at, scale, rot, color: c }) };
+    const { proto: _p, at, scale, rot, color: c, mats, ...rest } = o;
+    return { ...rest, mesh: placed(proto, { at, scale, rot, color: c, mats }) };
   });
   const { prototypes: _x, ...rest } = scene;
   return { ...rest, version: 1, objects };
@@ -238,7 +239,8 @@ export const createScene = () => {
   };
   const paletteMap = () => Object.fromEntries(paletteUsed().map(({ name: n, ...m }) => [n, m]));
   const protos = new Map(); // prototype key -> mesh with its foot at the origin (instance)
-  const instances = new Map(); // object name -> { proto, at, scale, rot?, color? }: made by instance, still exactly that placement
+  const instances = new Map(); // object name -> { proto, at, scale, rot?, color?, mats? }: made by instance (or add_character), still exactly that placement
+  const modulars = new Map(); // object name -> { spec, name }: a member of a modular character (add_character; the viewer's character panel)
   const assets = new Map(); // object name -> where an imported model came from { source, id, name, url, license, author } (saved with it)
   const assetOf = (v) => {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
@@ -251,11 +253,11 @@ export const createScene = () => {
   const data = ({ compact = false } = {}) => {
     const used = {};
     const out = [...objects].map(([n, mesh]) => {
-      const g = { ...(groups.has(n) ? { group: groups.get(n) } : {}), ...(assets.has(n) ? { asset: assets.get(n) } : {}) };
+      const g = { ...(groups.has(n) ? { group: groups.get(n) } : {}), ...(assets.has(n) ? { asset: assets.get(n) } : {}), ...(modulars.has(n) ? { modular: modulars.get(n) } : {}) };
       const i = compact && instances.get(n);
       if (i && protos.has(i.proto) && sameMesh(mesh, placed(protos.get(i.proto), i))) {
         used[i.proto] = { halo: false, lods: [protos.get(i.proto)] };
-        return { name: n, proto: i.proto, at: i.at, scale: i.scale, ...(i.rot ? { rot: i.rot } : {}), ...(i.color ? { color: i.color } : {}), ...g };
+        return { name: n, proto: i.proto, at: i.at, scale: i.scale, ...(i.rot ? { rot: i.rot } : {}), ...(i.color ? { color: i.color } : {}), ...(i.mats ? { mats: i.mats } : {}), ...g };
       }
       return { name: n, mesh, ...g };
     });
@@ -284,6 +286,7 @@ export const createScene = () => {
   const dropLinks = (n) => {
     groups.delete(n);
     instances.delete(n);
+    modulars.delete(n);
     joints = joints.filter((j) => j.a !== n && j.b !== n);
   };
 
@@ -620,17 +623,19 @@ export const createScene = () => {
     },
     {
       name: 'add_character',
-      description: 'Add a character from the viewer\'s character builder: a stylized figure (about 1.6-1.9 tall, the units are metres) in a few meshes merged into one object, its feet on y = 0 at `at`, facing `yaw`. Presets: scientist, mechanic, crew (Space 1999 style uniform), astronaut. `seed` makes a random variation of the preset, `spec` overrides any field of the builder\'s spec (base: "male" | "female", body: { height, build, shoulders, head }, face: { shape, skin }, hair: { style, mat }, outfit: { kind, main, second, helmet }, prop). Pose: stand, sit (the seat under the hips at about 0.44) or walk (one stride). Give `onto` (and `at`) to stand it on a surface, as place_on.',
+      description: 'Add a modular low-poly character, the same as the viewer\'s character panel places (src/modular-characters/): a human or a robot built from interchangeable modules on one body height (the units are metres; at scale 1 about 1.91 m to the crown, 1.9-2.05 m with hair, so give scale about 0.92 for an average adult), standing with its feet at `at`, facing `yaw`. It is a GROUP named `name` of one object per module (<name>.body, .head, .face, .hair, .top, .bottom, .shoes, .accessory), each an instance of the library\'s module, so a crowd costs a few shapes; the viewer\'s panel can edit it (edit selected) and pose mode (J) bends it. Choose it with `character` (a ready-made one: dockhand, crew.captain… an unknown id lists them all), or `seed` (a random one, the same for the same seed; `kind` human or robot), and/or `spec`: the slots body, head, face, hair, top, bottom, shoes, accessory, skin, hairColor, outfit (an unknown value lists the options of that slot); nothing chosen: the library\'s default figure. Pose: stand (instances) or sit / walk (one stride; the members become plain meshes in that pose). Give `onto` (and `at`) to stand it on a surface, as place_on.',
       inputSchema: {
         type: 'object',
         properties: {
           name: nameSchema,
-          preset: { type: 'string', enum: Object.keys(CHARACTER_PRESETS), description: 'default crew' },
-          seed: { type: 'integer', description: 'a random variation of the preset (face, hair, colours)' },
-          spec: { type: 'object', description: 'fields that override the preset (see the description)' },
+          character: { type: 'string', description: 'a ready-made character: the library\'s examples (dockhand, …) or the cast (crew.captain, …)' },
+          seed: { type: 'integer', description: 'a random character (every slot at random, humans with human parts, robots with robot parts); the same seed gives the same one' },
+          kind: { type: 'string', enum: ['human', 'robot'], description: 'with seed: a human or a robot (default: a robot one time in four)' },
+          spec: { type: 'object', description: `slots over the chosen character: ${CHARACTER_SLOTS.join(', ')}` },
           pose: { type: 'string', enum: ['stand', 'sit', 'walk'], description: 'default stand' },
           at: { ...vec3Schema, description: 'where it stands (the middle of its feet), default [0, 0, 0]; with onto only x and z count' },
           yaw: { type: 'number', description: 'degrees: 0 faces +z, 90 faces +x, 180 faces -z' },
+          scale: { type: 'number', description: 'uniform size, default 1 (about 1.91 m to the crown); the result gives the measured height' },
           onto: { description: 'stand it on the surface of this object (or these), straight down at `at`', oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
           replace: replaceSchema,
         },
@@ -638,35 +643,53 @@ export const createScene = () => {
       },
       run: (a) => {
         name(a.name);
-        if (objects.has(a.name) && !a.replace) fail(`"${a.name}" already exists; pass replace: true to overwrite it, or pick another name.`);
-        const preset = a.preset ?? 'crew';
-        if (!CHARACTER_PRESETS[preset]) fail(`unknown preset "${preset}"; one of ${Object.keys(CHARACTER_PRESETS).join(', ')}`);
-        if (a.spec !== undefined && (typeof a.spec !== 'object' || Array.isArray(a.spec) || a.spec === null)) fail('spec must be an object');
-        const P = CHARACTER_PRESETS[preset], o = a.spec ?? {};
-        const merged = { ...P, ...o, body: { ...P.body, ...o.body }, face: { ...P.face, ...o.face }, hair: { ...P.hair, ...o.hair }, outfit: { ...P.outfit, ...o.outfit } };
-        let spec = normalizeCharacter(merged);
-        if (a.seed !== undefined) spec = variateCharacter(spec, Math.trunc(number(a.seed, 'seed')));
+        let sel;
+        try {
+          sel = characterSelection({ character: a.character, seed: a.seed === undefined ? undefined : number(a.seed, 'seed'), kind: a.kind, spec: a.spec });
+        } catch (e) {
+          fail(e.message);
+        }
         const pose = a.pose ?? 'stand';
         if (!['stand', 'sit', 'walk'].includes(pose)) fail('pose must be stand, sit or walk');
-        const c = buildCharacter(spec);
-        const local = merge(...posed(c.parts.map((p) => p.mesh), c.rig, pose === 'sit' ? HUMANOID_POSES.sit : pose === 'walk' ? walkPose(0.12) : (HUMANOID_POSES.bind ?? {}), { ground: true }));
-        const at = vec3(a.at, 'at', [0, 0, 0]);
-        const yaw = (number(a.yaw, 'yaw', { fallback: 0 }) * Math.PI) / 180;
-        const cy = Math.cos(yaw), sy = Math.sin(yaw);
-        let mesh = { positions: local.positions.map((p) => [at[0] + p[0] * cy + p[2] * sy, at[1] + p[1], at[2] - p[0] * sy + p[2] * cy]), faces: local.faces.map((f) => ({ ...f, v: [...f.v] })) };
+        const scale = number(a.scale, 'scale', { min: 1e-6, fallback: 1 });
+        const { parts, palette, rig, height } = characterParts(sel);
+        const memberName = (slot) => `${a.name}.${slot}`;
+        for (const n of [a.name, ...parts.map((p) => memberName(p.slot))]) if (objects.has(n) && !a.replace) fail(`"${n}" already exists; pass replace: true to overwrite it, or pick another name.`);
+        // a character made again under the same name: its old members go (also slots the new one has not got, e.g. hair)
+        for (const [n, g] of [...groups]) if (g === a.name && modulars.has(n)) (objects.delete(n), dropLinks(n));
+        if (objects.has(a.name)) (objects.delete(a.name), dropLinks(a.name));
+        let at = vec3(a.at, 'at', [0, 0, 0]);
         let surface;
         if (a.onto !== undefined) {
-          const names = [a.onto].flat();
-          const targets = names.map((n) => [n, need(n)]);
+          const ontoNames = [a.onto].flat();
+          const targets = ontoNames.map((n) => [n, need(n)]);
           const top = Math.max(...targets.map(([, m]) => extent(m).max[1]));
           surface = castRay(targets, [at[0], top + 1, at[2]], [0, -1, 0]);
-          if (!surface) fail(`nothing of ${names.join(', ')} under x ${at[0]}, z ${at[2]}`);
-          const d = [0, surface.point[1] - at[1], 0];
-          mesh = { ...mesh, positions: mesh.positions.map((p) => p.map((v, i) => v + d[i])) };
+          if (!surface) fail(`nothing of ${ontoNames.join(', ')} under x ${at[0]}, z ${at[2]}`);
+          at = [at[0], surface.point[1], at[2]];
         }
-        for (const m of characterPalette()) if (!materials.has(m.name)) materials.set(m.name, materialOf(m)); // (its skin, hair and cloth go with the scene's palette)
-        objects.set(a.name, mesh);
-        return { ...summary(a.name, mesh), preset, pose, base: spec.base, height: r6(spec.body.height), ...(surface ? { surface: { object: surface.object, point: rv(surface.point) } } : {}) };
+        const yaw = (number(a.yaw, 'yaw', { fallback: 0 }) * Math.PI) / 180;
+        for (const m of palette) if (!materials.has(m.name)) materials.set(m.name, materialOf(m)); // (its skin, hair and outfit go with the scene's palette)
+        const modular = { spec: { ...sel }, name: a.name };
+        const members = parts.map((p) => memberName(p.slot));
+        if (pose === 'stand') {
+          parts.forEach((p, i) => {
+            const rec = { proto: p.key, at: at.map(r6), scale, ...(yaw ? { rot: [0, r6(yaw)] } : {}), mats: { ...p.mats } };
+            if (!protos.has(p.key)) protos.set(p.key, p.proto);
+            objects.set(members[i], placed(protos.get(p.key), rec));
+            instances.set(members[i], rec);
+          });
+        } else {
+          // posed: the modules in their materials at the origin, bent by the character's rig, then turned, sized and put down
+          const local = parts.map((p) => instantiate(p.proto, { at: [0, 0, 0], scale: 1, mats: p.mats }));
+          const bent = posed(local, rig(), pose === 'sit' ? HUMANOID_POSES.sit : walkPose(0.12), { ground: true });
+          const cy = Math.cos(yaw), sy = Math.sin(yaw);
+          bent.forEach((m, i) => objects.set(members[i], { positions: m.positions.map((q) => [at[0] + scale * (q[0] * cy + q[2] * sy), at[1] + scale * q[1], at[2] + scale * (-q[0] * sy + q[2] * cy)]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) }));
+        }
+        for (const n of members) (groups.set(n, a.name), modulars.set(n, modular), assets.delete(n));
+        const whole = merge(...members.map((n) => objects.get(n)));
+        const ext = extent(whole);
+        return { name: a.name, group: a.name, members, pose, spec: sel, height: r6(ext.max[1] - ext.min[1]), reference_height: r6(height * scale), ...ext, ...(surface ? { surface: { object: surface.object, point: rv(surface.point) } } : {}) };
       },
     },
     {
@@ -1025,6 +1048,7 @@ export const createScene = () => {
       assets.clear();
       screens.clear();
       instances.clear();
+      modulars.clear();
       protos.clear();
       joints = [];
       return { removed: n };
@@ -1105,7 +1129,7 @@ export const createScene = () => {
             // an instance (v2): its prototype from `prototypes`, placed as the viewer places it
             const pm = parsed.prototypes?.[o.proto]?.lods?.[0] ?? fail(`object "${o.name}": no prototype "${o.proto}"`);
             if (!nextProtos.has(o.proto)) nextProtos.set(o.proto, parseMesh(pm.positions, pm.faces));
-            const p = { proto: o.proto, at: vec3(o.at, 'at'), scale: number(o.scale, 'scale', { min: 1e-12 }), ...(Array.isArray(o.rot) ? { rot: [number(o.rot[0], 'rot'), number(o.rot[1], 'rot')] } : {}), ...(o.color !== undefined ? { color: color(o.color) } : {}) };
+            const p = { proto: o.proto, at: vec3(o.at, 'at'), scale: number(o.scale, 'scale', { min: 1e-12 }), ...(Array.isArray(o.rot) ? { rot: [number(o.rot[0], 'rot'), number(o.rot[1], 'rot')] } : {}), ...(o.color !== undefined ? { color: color(o.color) } : {}), ...(o.mats && typeof o.mats === 'object' && !Array.isArray(o.mats) ? { mats: Object.fromEntries(Object.entries(o.mats).filter(([, v]) => typeof v === 'string')) } : {}) };
             next.set(o.name, placed(nextProtos.get(o.proto), p));
             nextInst.set(o.name, p);
           } else next.set(o.name, parseMesh(o.mesh?.positions, o.mesh?.faces));
@@ -1113,6 +1137,7 @@ export const createScene = () => {
         objects.clear();
         groups.clear();
         assets.clear();
+        modulars.clear();
         protos.clear();
         instances.clear();
         for (const [k, v] of nextProtos) protos.set(k, v);
@@ -1120,6 +1145,7 @@ export const createScene = () => {
         for (const [k, v] of next) objects.set(k, v);
         for (const o of parsed.objects) if (typeof o.group === 'string' && o.group) groups.set(o.name, o.group);
         for (const o of parsed.objects) if (assetOf(o.asset)) assets.set(o.name, assetOf(o.asset));
+        for (const o of parsed.objects) if (o.modular?.spec && typeof o.modular.spec === 'object') modulars.set(o.name, { spec: { ...o.modular.spec }, name: String(o.modular.name ?? o.group ?? o.name) });
         joints = Array.isArray(parsed.joints) ? parsed.joints.filter((j) => j && objects.has(j.a) && objects.has(j.b)) : [];
         // (the screens of its palette: the materials with an image, a scene or a url)
         screens.clear();

@@ -6,6 +6,7 @@
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { createScene } from './scene.js';
+import './characters-node.js'; // the modular character library for add_character
 import { startLive } from './live.js';
 import { version } from './engine/index.js';
 

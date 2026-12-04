@@ -10,7 +10,7 @@ const steps = [
   { tool: 'add_box', args: { name: 'Bench', size: [2, 0.1, 1], at: [0, 0.8, 0], color: '#8b5a2b' } },
   { tool: 'add_box', args: { name: 'Cube', size: [0.3, 0.3, 0.3], at: [0, 3, 0], color: '#44aaff' } },
   { tool: 'place_on', args: { name: 'Cube', onto: 'Bench', at: [0.4, 0] } },
-  { tool: 'add_character', args: { name: 'Mechanic', preset: 'mechanic', pose: 'stand', at: [0, 0, 1.2], yaw: 180 } },
+  { tool: 'add_character', args: { name: 'Mechanic', character: 'mechanic', pose: 'stand', at: [0, 0, 1.2], yaw: 180 } },
 ];
 
 // the PNG header: size and RGB

@@ -7,6 +7,8 @@ import { dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT=dirname(fileURLToPath(import.meta.url));
+// Shared modules outside mcp/ that the model may use (pure code, no I/O): the modular characters' composer.
+const SHARED=new Set([resolve(ROOT,'../src/modular-characters/compose.mjs')]);
 const ENGINE={
   skyScene:'sky.js',SKY_TYPES:'sky.js',instantiate:'instances.js',
   box:'mesh.js',extrude:'mesh.js',faceNormal:'mesh.js',faceCenter:'mesh.js',
@@ -15,8 +17,6 @@ const ENGINE={
   makeCamera:'camera.js',orbit:'camera.js',ray:'camera.js',VIEW_ORDER:'camera.js',
   pick:'pick.js',renderView:'svg.js',renderSheet:'svg.js',
   validate:'check.js',boolean:'csg.js',triangulate:'triangulate.js',
-  buildCharacter:'character.js',normalizeCharacter:'character.js',
-  variateCharacter:'character.js',CHARACTER_PRESETS:'character.js',characterPalette:'character.js',
   posed:'rig.js',walkPose:'rig.js',HUMANOID_POSES:'rig.js',
   makeJoint:'joints.js',jointNow:'joints.js',hingeTo:'joints.js',
   pivotTo:'joints.js',railTo:'joints.js',carried:'joints.js',
@@ -31,7 +31,7 @@ export function bundleBrowserModel(){
   const modules=new Map(),output=[];
   function compile(path){
     const file=resolve(ROOT,path);
-    if(!file.startsWith(ROOT+sep))throw Error('Unexpected module outside workshop: '+path);
+    if(!file.startsWith(ROOT+sep)&&!SHARED.has(file))throw Error('Unexpected module outside workshop: '+path);
     if(modules.has(file))return modules.get(file);
     const ns='__native_m'+modules.size;
     modules.set(file,ns);
@@ -60,7 +60,7 @@ export function bundleBrowserModel(){
           bindings.push('const {'+group.map(n=>n.original+':'+n.local).join(',')+'}='+depNs+';');
         }
       }else{
-        if(!dep.startsWith('./'))throw Error('Unsupported browser import: '+dep);
+        if(!dep.startsWith('./')&&!SHARED.has(resolve(dirname(file),dep)))throw Error('Unsupported browser import: '+dep);
         const depNs=compile(relative(ROOT,resolve(dirname(file),dep)));
         bindings.push('const {'+names.map(n=>n.original+':'+n.local).join(',')+'}='+depNs+';');
       }
@@ -77,5 +77,5 @@ export function bundleBrowserModel(){
     return ns;
   }
   const entry=compile('workshop-client.js');
-  return output.join('\n')+'\nconst {WorkshopModel}='+entry+';\n';
+  return output.join('\n')+'\nconst {WorkshopModel,setCharacterLibrary}='+entry+';\n';
 }

@@ -138,3 +138,36 @@ export function turnedPose(pose, turn) {
   }
   return out;
 }
+
+// ---- a random selection: every slot at random, humans with human parts and robots with robot parts (the library's options name
+// them robot-… and a few by what they are). `random` gives numbers in [0, 1) (Math.random, or a seeded one for a crowd that comes
+// out the same every time); `robot` true / false decides the kind, undefined: a robot one time in four.
+const ROBOTISH = /^robot|^(led-pair|scanner|mono-eye|antenna|aerials|shell|armour|open-frame|actuators|armoured-legs|magnetic|split-foot)$/;
+export function randomSelection(library, random = Math.random, robot = random() < 0.25) {
+  const pick = (key) => {
+    const all = library.options[key].map((o) => o.id);
+    const fit = ['skin', 'hairColor', 'accessory'].includes(key)
+      ? all.filter((id) => !robot || key !== 'accessory' || id === 'none')
+      : all.filter((id) => (key === 'outfit' ? id.startsWith('robot') === robot : key === 'hair' && robot ? ['bald', 'antenna', 'aerials'].includes(id) : ROBOTISH.test(id) === robot || (robot && id === 'bald')));
+    const list = fit.length ? fit : all;
+    return list[Math.floor(random() * list.length)];
+  };
+  const spec = Object.fromEntries(Object.keys(library.defaults).map((k) => [k, pick(k)]));
+  try {
+    return selectionOf(library, spec);
+  } catch {
+    return selectionOf(library, {});
+  }
+}
+
+/** Numbers in [0, 1) from an integer seed (mulberry32): the same seed, the same characters. */
+export function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

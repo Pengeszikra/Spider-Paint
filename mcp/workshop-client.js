@@ -3,8 +3,11 @@
 // No server geometry calculation, networking, browser imports or dynamic loading.
 import { createScene } from './scene.js';
 import { WORKSHOP_TOOLS as SHARED_TOOLS } from './workshop-tools.js';
+import { setCharacterLibrary as setLibrary } from './characters.js';
 
 export const WORKSHOP_TOOLS=SHARED_TOOLS;
+// the modular character library (add_character): the widget unpacks its packed copy and hands it over before the first step
+export const setCharacterLibrary=(library,cast)=>setLibrary(library,cast);
 const json=output=>{
   try{return JSON.parse(output.text)}catch{return output.text}
 };

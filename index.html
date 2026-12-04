@@ -1020,7 +1020,7 @@
   </footer>
 
   <script type="module">
-    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, buildCharacter, normalizeCharacter, variateCharacter, CHARACTER_VERSION, CHARACTER_PRESETS, CHARACTER_RANGES, FACE_SHAPES, HAIR_STYLES, BEARD_STYLES, OUTFITS, PROPS as CHAR_PROPS, CHARACTER_SKINS, CHARACTER_HAIRS, CHARACTER_CLOTHS, characterPalette, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
+    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -1280,10 +1280,6 @@
     let storySkin = null; // stable bind geometry; only animation matrices change during a cinematic story
     let holdRebuild = 0; // inside asOneStep the scene is merged once at the end, not after every object
     let rebuildWanted = false;
-    // walking characters drawn as a GPU skin are left out of the merged scene (characters, below)
-    let walkHidden = new Set();
-    let walkSkin = null; // { key, figs, meshes, weights, bones }
-    const charHooks = { follow: null, tick: null, read: null };
     const rebuild = () => {
       if (holdRebuild) return void (rebuildWanted = true);
       rebuilds++;
@@ -1292,7 +1288,6 @@
       if (solo) objs = objs.filter((o) => o.id === solo);
       if (skinned()) objs = objs.filter((o) => !posing.ids.has(o.id)); // the posed figure is drawn as a GPU skin, not from the scene
       if (storySkin && ui.render.mode === 'gpu' && gpu) objs = objs.filter((o) => !storySkin.names.has(o.name) && !isHole(o.inst));
-      if (walkHidden.size) objs = objs.filter((o) => !walkHidden.has(o.id)); // so are the walking characters
       if (!skyShow.mine || !skyShow.iau) objs = objs.filter((o) => !o.skyLine || skyShow[o.skyLine]); // the sky switches
       let n = 0;
       owners = objs.map((o) => ({ obj: o, start: n, end: (n += o.mesh.faces.length) }));
@@ -3204,7 +3199,6 @@
     const drawFrame = () => {
       fpsFrames++;
       queued = false;
-      charHooks.tick?.(performance.now()); // walking characters
       stepTravel(performance.now());
       gameStep(performance.now()); // a game: the walk on the bridge
       jointTick(performance.now()); // the joints: a held part's drag, the springs
@@ -5215,7 +5209,6 @@
         if (next) obj.inst = next;
         else delete obj.inst;
       }
-      charHooks.follow?.(obj, mesh); // a character's frame follows a move, an edit makes it a plain object
       if (obj.textFrame && obj.mesh.positions.length === mesh.positions.length && mesh.positions.length) {
         // a text model that is only moved takes the place its words stand in along
         const d = mesh.positions[0].map((c, i) => c - obj.mesh.positions[0][i]);
@@ -5577,10 +5570,6 @@
           if (o.skyLine) (live(made) ?? made).skyLine = o.skyLine;
           if (o.modular) (live(made) ?? made).modular = o.modular; // a member of a modular character (the character panel)
           if (o.asset) (live(made) ?? made).asset = o.asset; // an imported model's source, author and licence (/import)
-          if (o.character) {
-            const rec = charHooks.read?.(o.character); // a placed character (character builder)
-            if (rec) ((rec.frame.at[0] += dx), ((live(made) ?? made).character = rec));
-          }
         }),
       );
       // the joints: by the names of the objects just made
@@ -6467,7 +6456,7 @@
       return ((hi - lo) * gcam.k) / dist;
     };
     const skinned = () => Boolean(posing && ui.render.mode === 'gpu' && gpu);
-    const skinNow = () => storySkin ?? (skinned() ? { meshes: posing.bind, weights: posing.rig.skin, bones: posing.bones } : walkSkin && walkHidden.size ? { meshes: walkSkin.meshes, weights: walkSkin.weights, bones: walkSkin.bones } : undefined);
+    const skinNow = () => storySkin ?? (skinned() ? { meshes: posing.bind, weights: posing.rig.skin, bones: posing.bones } : undefined);
     let poseHint = ''; // a note of pose mode, or why J did nothing
     let objNote = ''; // a line for the object selection (outside edit mode)
     const noteObj = (text) => {
@@ -7877,7 +7866,6 @@
       if (editing || xf) return hintPose('J poses a figure: leave edit mode (Q) first');
       const body = pointedObject();
       if (!body) return hintPose('J poses a figure: put the cross on it, or target it (T), first');
-      if (body.character) return hintPose('a character of the old builder: it stands, sits or walks as it was made');
       let objs, rig, turn = 0;
       if (body.modular) {
         // a modular character (the character panel): the library's skeleton for its body, its members as the meshes
@@ -7964,160 +7952,8 @@
       }
       return false;
     };
-    // ---- Characters (the character builder, engine: character.ts). A placed character is an ordinary object (one merged mesh, so
-    // it paints, moves, saves and undoes like any other) that also carries `character`: { format, version, spec, pose, frame, parts }.
-    // The mesh is made from it: the spec's figure (buildCharacter), in its pose (stand, sit, a walk step), turned by the frame's yaw,
-    // scaled and put at frame.at (its feet). G / R / S move the frame with it (charFollow in change()); an edit that bends the mesh
-    // makes it a plain object. Walking characters are drawn as one GPU skin (up to CHAR_SKIN_MAX at a time) and walk to and fro along
-    // their heading; frozen, in the SVG view or while posing they stand in a walk step where they were put.
-    const CHAR_FORMAT = '3draft-character';
-    const CHAR_LIB_KEY = '3draft-characters';
-    const CHAR_SKIN_MAX = 4; // walkers in the skin: 4 x 15 joints of the 64 a skin may have
-    const CHAR_WALK_SPAN = 3.2; // m each way (times the figure's scale)
-    const charCache = new Map(); // spec JSON -> Character (the last 32)
-    const charOf = (spec) => {
-      const key = JSON.stringify(normalizeCharacter(spec));
-      let c = charCache.get(key);
-      if (!c) {
-        c = buildCharacter(JSON.parse(key));
-        charCache.set(key, c);
-        if (charCache.size > 32) charCache.delete(charCache.keys().next().value);
-      } else (charCache.delete(key), charCache.set(key, c));
-      return c;
-    };
-    const charPoseOf = (pose, t = 0.12) => (pose === 'sit' ? HUMANOID_POSES.sit : pose === 'walk' ? walkPose(t) : HUMANOID_POSES.bind ?? {});
-    // the figure in a pose, standing on y = 0 round its own feet (local: looks to +z)
-    const charLocal = (spec, pose, t) => {
-      const c = charOf(spec);
-      return merge(...posed(c.parts.map((p) => p.mesh), c.rig, charPoseOf(pose, t), { ground: true }));
-    };
+    // a point turned about y by `yaw` and scaled by `s` (round the origin)
     const yawTurn = (p, yaw, s = 1) => [s * (p[0] * Math.cos(yaw) + p[2] * Math.sin(yaw)), s * p[1], s * (-p[0] * Math.sin(yaw) + p[2] * Math.cos(yaw))];
-    const charMesh = (ch) => {
-      const m = charLocal(ch.spec, ch.pose);
-      const { at, yaw, scale: s } = ch.frame;
-      return { ...m, positions: m.positions.map((p) => yawTurn(p, yaw, s).map((c, i) => c + at[i])) };
-    };
-    const charRecord = (spec, pose, frame) => {
-      const c = charOf(spec);
-      return { format: CHAR_FORMAT, version: CHARACTER_VERSION, spec: c.spec, pose, frame, parts: c.parts.map((p) => p.id) };
-    };
-    // a character from a scene file or the library: checked, and brought up to date
-    const charRead = (raw) => {
-      if (!raw || typeof raw !== 'object' || !raw.spec) return null;
-      const frame = raw.frame && Array.isArray(raw.frame.at) ? { at: raw.frame.at.map(Number), yaw: Number(raw.frame.yaw) || 0, scale: Number(raw.frame.scale) || 1 } : { at: [0, 0, 0], yaw: 0, scale: 1 };
-      charMats(); // its faces name these materials
-      return charRecord(raw.spec, ['stand', 'sit', 'walk'].includes(raw.pose) ? raw.pose : 'stand', frame);
-    };
-    // G / R / S on a character: the move from its old mesh to the new one must be a turn about y, a uniform scale and a shift;
-    // then the frame follows it. Anything else (an edit) makes it a plain object.
-    let charSetting = false;
-    const charFollow = (obj, mesh) => {
-      if (charSetting || !obj.character) return;
-      const a = obj.mesh.positions, b = mesh.positions;
-      const drop = () => delete obj.character;
-      if (a.length !== b.length || !a.length) return drop();
-      const mid = (ps) => ps.reduce((s, p) => [s[0] + p[0] / ps.length, s[1] + p[1] / ps.length, s[2] + p[2] / ps.length], [0, 0, 0]);
-      const ca = mid(a), cb = mid(b);
-      let far = 0;
-      a.forEach((p, i) => { if (Math.hypot(p[0] - ca[0], p[2] - ca[2]) > Math.hypot(a[far][0] - ca[0], a[far][2] - ca[2])) far = i; });
-      const ra = Math.hypot(...vsub(a[far], ca)), rb = Math.hypot(...vsub(b[far], cb));
-      if (ra < 1e-9) return drop();
-      const s = rb / ra;
-      const th = Math.atan2(b[far][0] - cb[0], b[far][2] - cb[2]) - Math.atan2(a[far][0] - ca[0], a[far][2] - ca[2]);
-      const map = (p) => yawTurn(vsub(p, ca), th, s).map((c, i) => c + cb[i]);
-      const tol = 1e-5 * Math.max(1, ra * s);
-      if (!a.every((p, i) => Math.hypot(...vsub(map(p), b[i])) < tol)) return drop();
-      const f = obj.character.frame;
-      obj.character = { ...obj.character, frame: { at: map(f.at), yaw: f.yaw + th, scale: f.scale * s } };
-    };
-    // put a new mesh and record on a character object (no undo step of its own)
-    const charSet = (o, record, mesh = charMesh(record)) => {
-      const obj = live(o) ?? o;
-      charSetting = true;
-      try {
-        obj.character = record;
-        change(obj, mesh, undefined);
-      } finally {
-        charSetting = false;
-      }
-      walkSkin = null;
-    };
-
-    // ---- walking characters: one GPU skin, the bones turned and moved to where each one walks this frame
-    const charT0 = performance.now();
-    const walkersOn = () => !ui.view.frozen && ui.render.mode === 'gpu' && Boolean(gpu) && !posing && !vr && !storySkin;
-    const walkerIds = () => new Set(allObjects().filter((o) => o.character?.pose === 'walk').slice(0, CHAR_SKIN_MAX).map((o) => o.id));
-    const walkFrame = (now) => {
-      if (!walkersOn()) return null;
-      const walkers = allObjects().filter((o) => o.character?.pose === 'walk').slice(0, CHAR_SKIN_MAX);
-      if (!walkers.length) return (walkSkin = null);
-      const key = walkers.map((o) => `${o.id}:${JSON.stringify(o.character.spec)}`).join('|');
-      if (walkSkin?.key !== key) {
-        const figs = walkers.map((o) => ({ id: o.id, c: charOf(o.character.spec) }));
-        const meshes = [], weights = [];
-        figs.forEach((f, k) => {
-          const base = k * f.c.rig.joints.length;
-          f.c.parts.forEach((p, i) => {
-            meshes.push(p.mesh);
-            weights.push(f.c.rig.skin[i].map((w) => w.map(([j, x]) => [j + base, x])));
-          });
-        });
-        walkSkin = { key, figs, meshes, weights, bones: new Float32Array(figs.reduce((n, f) => n + f.c.rig.joints.length * 12, 0)) };
-      }
-      const t = (now - charT0) / 1000;
-      let o12 = 0;
-      for (const f of walkSkin.figs) {
-        const obj = walkers.find((w) => w.id === f.id);
-        const { at, yaw, scale: s } = obj.character.frame;
-        const speed = 1.25 * (f.c.height / 1.75) * s; // m/s, one walk cycle (two steps) per 1.1 s
-        const span = CHAR_WALK_SPAN * s;
-        const d = (t * speed + (f.id.charCodeAt(0) % 7) * 0.37) % (2 * span); // (each one starts somewhere else)
-        const back = d > span;
-        const u = back ? 2 * span - d : d;
-        const heading = yaw + (back ? Math.PI : 0);
-        const pos = yawTurn([0, 0, u], yaw).map((c, i) => c + at[i]);
-        const pose = walkPose(((t * speed) / (1.25 * (f.c.height / 1.75) * s * 1.1)) % 1);
-        const lift = poseLift(f.c.parts.map((p) => p.mesh), f.c.rig, pose);
-        const local = boneMatrices(f.c.rig, pose, { move: [0, lift, 0] });
-        const ch = Math.cos(heading), sh = Math.sin(heading);
-        // world = T(pos) . R_y(heading) . S(s) . local
-        for (let j = 0; j < f.c.rig.joints.length; j++) {
-          const L = local.subarray(j * 12, j * 12 + 12);
-          const row = (r) => [L[r * 4], L[r * 4 + 1], L[r * 4 + 2], L[r * 4 + 3]];
-          const [r0, r1, r2] = [row(0), row(1), row(2)];
-          const out = [
-            r0.map((v, k) => s * (ch * v + sh * r2[k]) + (k === 3 ? pos[0] : 0)),
-            r1.map((v, k) => s * v + (k === 3 ? pos[1] : 0)),
-            r2.map((v, k) => s * (-sh * r0[k] + ch * v) + (k === 3 ? pos[2] : 0)),
-          ];
-          walkSkin.bones.set([...out[0], ...out[1], ...out[2]], o12 + j * 12);
-        }
-        o12 += f.c.rig.joints.length * 12;
-      }
-      return walkSkin;
-    };
-    let walkWas = '';
-    // once a frame: the walkers' bones, the scene without them when they are skinned, and the next frame while they walk
-    const charTick = (now) => {
-      const on = walkersOn() && allObjects().some((o) => o.character?.pose === 'walk');
-      const state = on ? [...walkerIds()].join(',') : '';
-      if (state !== walkWas) ((walkWas = state), (walkHidden = new Set(state.split(',').filter(Boolean))), rebuild());
-      if (!on) return;
-      walkFrame(now);
-      redraw();
-    };
-
-    // the palette entries of the old builder's figures (a scene that still holds one: charRead)
-    const charMats = () => {
-      let added = false;
-      for (const m of characterPalette()) {
-        if (materials.some((x) => x.name === m.name)) continue;
-        materials.push({ ...m });
-        saveMaterial(materials[materials.length - 1]);
-        added = true;
-      }
-      if (added) syncPalette();
-    };
 
     // ---- the character panel: modular characters (src/modular-characters/: library.json + compose.mjs). A character is a
     // selection: one module per part slot (body, head, face, hair, accessory, top, bottom, shoes) and one colour set per colour
@@ -8214,20 +8050,7 @@
     // random: every slot at random, humans with human parts and robots with robot parts (the library's options name them robot-…)
     document.getElementById('charRandom').addEventListener('click', () => {
       if (!mc) return;
-      const robot = Math.random() < 0.25;
-      const pick = (key) => {
-        const all = mc.lib.options[key].map((o) => o.id);
-        const robotish = (id) => /^robot|^(led-pair|scanner|mono-eye|antenna|aerials|shell|armour|open-frame|actuators|armoured-legs|magnetic|split-foot)$/.test(id);
-        const fit = ['skin', 'hairColor', 'accessory'].includes(key) ? all.filter((id) => !robot || key !== 'accessory' || id === 'none') : all.filter((id) => (key === 'outfit' ? id.startsWith('robot') === robot : key === 'hair' && robot ? ['bald', 'antenna', 'aerials'].includes(id) : robotish(id) === robot || (robot && id === 'bald')));
-        const list = fit.length ? fit : all;
-        return list[Math.floor(Math.random() * list.length)];
-      };
-      const spec = Object.fromEntries(Object.keys(mc.lib.defaults).map((k) => [k, pick(k)]));
-      try {
-        charChoose(spec);
-      } catch {
-        charChoose(mc.lib.defaults);
-      }
+      charChoose(mc.compose.randomSelection(mc.lib));
       charNameEl.value = '';
     });
     document.getElementById('charDesigner').addEventListener('click', () => window.open(MC_BASE, '_blank', 'noopener'));
@@ -8392,9 +8215,6 @@
     };
     document.getElementById('charBtn').addEventListener('click', openCharacters);
     document.getElementById('charClose').addEventListener('click', () => closeSide());
-    charHooks.follow = charFollow;
-    charHooks.tick = charTick;
-    charHooks.read = charRead;
     // G outside edit mode: grab the target (T) or the object under the cross, whole. Ctrl+D: a copy (a new model, not an instance) that is
     // grabbed at once.
     const grabObject = (o, copied = false) => {
@@ -8468,8 +8288,7 @@
       return { foot, n };
     };
     const placeGrabbed = (o, point, normal) => {
-      // a character is always held by where it stands (the middle of its footprint, up is up), wherever it was grabbed
-      const { foot, n } = o.character ? { foot: baseCentre(o.mesh), n: [0, 1, 0] } : footOf(o.mesh, point, normal);
+      const { foot, n } = footOf(o.mesh, point, normal);
       startPlace(o, { foot, n, dist: Math.max(0.05, Math.hypot(...vsub(point, gcam.eye))) });
     };
     // the state the operation in progress leaves behind (where the foot went, which way is up now)
@@ -9111,7 +8930,7 @@
         },
       };
     };
-    const gamePalette = (list) => Object.fromEntries([...characterPalette(), ...(list ?? [])].map(({ name, ...m }) => [name, m]));
+    const gamePalette = (list) => Object.fromEntries([...(list ?? [])].map(({ name, ...m }) => [name, m]));
     const loadGame = (name) =>
       withLoader(name, async () => {
         const doc = await readJson(await fetch(await modelUrl(`game:${name}`)));
@@ -10048,7 +9867,7 @@
         const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}) };
         const inst = instOut(o);
         if (inst) return { ...inst, ...extra };
-        return { name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...(o.character ? { character: o.character } : {}), ...extra };
+        return { name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...extra };
       });
       return {
         format: '3draft-scene',
