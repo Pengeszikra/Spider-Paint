@@ -2944,6 +2944,88 @@
     };
     stage.addEventListener('pointerup', fingerUp, true);
     stage.addEventListener('pointercancel', fingerUp, true);
+    // Fingers on a touch screen (not in the car, which has its own two-finger wheel above): the camera keys as gestures.
+    //   two fingers moved together:   up / down = W / S, right / left = D / A
+    //   three fingers moved together: up / down = R / F, right / left = ] / [ (roll, held while the fingers are off to that side)
+    //   a quick tap of two fingers: U (undo), of three: Space (speed zero), of four: Z (zen: only the model)
+    // W A S D R F step the speed as their keys do: every FINGER_STEP pixels of the fingers' common move is one press. In the edit
+    // mode (Q) they fly too, as Shift + the key does there. The finger that came first stops turning the view (its drag is
+    // cancelled for the view) the moment the second one lands.
+    const fingersOn = new Map(); // pointerId -> [x, y]
+    let gest = null; // { n: fingers, mid, acc: [x, y], t0, moved, roll0, ending, max }
+    const touchMid = () => {
+      const v = [...fingersOn.values()];
+      return [v.reduce((a, q) => a + q[0], 0) / v.length, v.reduce((a, q) => a + q[1], 0) / v.length];
+    };
+    const fingerStep = () => Math.max(28, Math.min(innerWidth, innerHeight) * 0.07);
+    const gestKey = (key) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) && document.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+    const gestRoll = (k) => {
+      if (rollKeys.size === (k ? 1 : 0) && (!k || rollKeys.has(k))) return;
+      rollKeys.clear();
+      if (k) rollKeys.add(k);
+      redraw();
+    };
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || drive()) return;
+      fingersOn.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingersOn.size === 1) return void (gest = { n: 1, t0: performance.now(), moved: 0, max: 1, ending: false });
+      if (!gest || gest.ending) return;
+      if (gest.n === 1) {
+        // the second finger: the first one's drag is over for the view (a cancel, so it is not a click either)
+        for (const id of fingersOn.keys())
+          if (id !== e.pointerId) stage.dispatchEvent(new PointerEvent('pointercancel', { pointerId: id, pointerType: 'touch', bubbles: true }));
+      }
+      gest.n = fingersOn.size;
+      gest.max = Math.max(gest.max, gest.n);
+      gest.mid = touchMid();
+      gest.acc = [0, 0];
+      gest.roll0 = gest.mid[0];
+      gestRoll(0);
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true);
+    stage.addEventListener('pointermove', (e) => {
+      if (!fingersOn.has(e.pointerId)) return;
+      fingersOn.set(e.pointerId, [e.clientX, e.clientY]);
+      if (!gest || gest.n < 2) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (gest.ending) return; // (a finger is already up: the rest of the lift moves nothing)
+      const m = touchMid();
+      const d = [m[0] - gest.mid[0], m[1] - gest.mid[1]];
+      gest.mid = m;
+      gest.moved += Math.hypot(...d);
+      if (gest.n > 3) return;
+      const step = fingerStep();
+      gest.acc[1] += d[1];
+      const up = gest.n === 2 ? 'f' : 'u'; // two fingers: forward / back, three: up / down
+      while (gest.acc[1] <= -step) ((gest.acc[1] += step), speed(up, 1)); // fingers up: W (R)
+      while (gest.acc[1] >= step) ((gest.acc[1] -= step), speed(up, -1)); // fingers down: S (F)
+      if (gest.n === 2) {
+        gest.acc[0] += d[0];
+        while (gest.acc[0] >= step) ((gest.acc[0] -= step), speed('r', 1)); // right: D
+        while (gest.acc[0] <= -step) ((gest.acc[0] += step), speed('r', -1)); // left: A
+      } else if (space()) {
+        const off = m[0] - gest.roll0; // three fingers off to a side: ] / [ held (the roll of the starship)
+        gestRoll(off > step * 0.6 ? 1 : off < -step * 0.6 ? -1 : 0);
+      }
+    }, true);
+    const touchUp = (e) => {
+      if (!fingersOn.delete(e.pointerId) || !gest) return;
+      if (gest.n >= 2) {
+        gest.ending = true;
+        gestRoll(0);
+        e.stopImmediatePropagation();
+      }
+      if (fingersOn.size) return;
+      // every finger is up: a quick tap with little travel is a command
+      const tap = e.type === 'pointerup' && gest.max >= 2 && gest.moved < 12 && performance.now() - gest.t0 < 350;
+      const n = gest.max;
+      gest = null;
+      if (tap) gestKey(n === 2 ? 'u' : n === 3 ? ' ' : 'z');
+    };
+    stage.addEventListener('pointerup', touchUp, true);
+    stage.addEventListener('pointercancel', (e) => e.isTrusted && touchUp(e), true); // (not the cancel sent above for the view)
     stage.addEventListener('pointerdown', (e) => {
       if (!screenCtl) return;
       e.stopImmediatePropagation();

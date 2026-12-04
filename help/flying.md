@@ -21,3 +21,19 @@
 With a **target**, W A S D R F move the camera round and towards the target instead.
 
 The Enter box takes commands too: see [Commands](commands.md).
+
+## Fingers (touch screens)
+
+One finger turns the view, as a drag does. More fingers moved together are the camera keys:
+
+| Gesture | Keys |
+|---|---|
+| two fingers up / down | W / S (faster forward / back, a step per short move) |
+| two fingers right / left | D / A |
+| three fingers up / down | R / F |
+| three fingers right / left | ] / [ (roll, while they are held off to that side; the starship) |
+| a quick tap of two fingers | U (undo) |
+| a quick tap of three fingers | Space (speed zero) |
+| a quick tap of four fingers | Z (zen: only the model; again: back) |
+
+In the edit mode (Q) the fingers fly as Shift + the keys do there. The car keeps its own two-finger wheel and throttle.
