@@ -262,12 +262,12 @@
       #storePane { width: 100%; height: var(--splitH, 38vh); border-right: 0; border-bottom: 2px solid #34382f; }
       body.split:not(.nope) #stage, body.split.pwa #stage { top: var(--splitH); left: 0; }
       body.split #hud { top: calc(var(--splitH) + 8px); left: 8px; }
-      body.split.pwa #exaBtn, body.split.pwa #vrBtn { top: calc(var(--splitH) + 8px); }
+      body.split.pwa #exaBtn, body.split.pwa #enterBtn { top: calc(var(--splitH) + 8px); }
     }
     body.dropping, body.dropping #stage { cursor: copy; }
     body.embed { padding: 0; gap: 0; }
     body.embed #stage { position: fixed; inset: 0; border: 0; border-radius: 0; }
-    body.embed header.bar, body.embed footer, body.embed #pad, body.embed #exaBtn, body.embed #vrBtn, body.embed .side, body.embed #keypanel, body.embed #scrim, body.embed #zenOff { display: none !important; }
+    body.embed header.bar, body.embed footer, body.embed #pad, body.embed #exaBtn, body.embed #enterBtn, body.embed .side, body.embed #keypanel, body.embed #scrim, body.embed #zenOff { display: none !important; }
     body.embed::after { content: 'STORE'; position: fixed; right: 12px; top: 10px; z-index: 6; color: #2fb8c0; font: 600 10px var(--font-mono); letter-spacing: 0.2em; pointer-events: none; }
     #palette[hidden] { display: none; }
     #boolq { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 6; max-width: min(92vw, 520px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
@@ -539,8 +539,8 @@
     body.zen #flight { display: none; }
     @media (max-width: 640px) { #flight { top: 96px; } } /* a phone has two buttons up there; a desktop has only the build stamp */
     body.pwa #flight { top: calc(max(8px, env(safe-area-inset-top, 0px)) + clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8 + 8px); right: max(10px, env(safe-area-inset-right, 0px)); font-size: 12px; }
-    #vrBtn { display: none; }
-    body.pwa #vrBtn { display: block; position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(8px, env(safe-area-inset-right, 0px)) + clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9 + 6px); width: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9); height: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8); padding: 0; border-radius: 12px; font-size: 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
+    #enterBtn { display: none; }
+    body.pwa #enterBtn { display: block; position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(8px, env(safe-area-inset-right, 0px)) + clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9 + 6px); width: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9); height: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8); padding: 0; border-radius: 12px; font-size: 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
     #vr { display: none; position: fixed; inset: 0; z-index: 30; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
     #vr.on { display: flex; }
     #vr .eye { position: relative; flex: 1 1 50%; height: 100%; overflow: hidden; }
@@ -9771,16 +9771,19 @@
         exaMenu.classList.toggle('open');
       });
       document.body.append(exaBtn);
-      const vrBtn = document.createElement('button');
-      vrBtn.id = 'vrBtn';
-      vrBtn.type = 'button';
-      vrBtn.className = 'teal';
-      vrBtn.textContent = 'VR';
-      vrBtn.addEventListener('pointerdown', (e) => {
+      // Enter (where VR was): the find box, in Q it makes the sketch / saws / turns the lathe, while moving it confirms
+      const enterBtn = document.createElement('button');
+      enterBtn.id = 'enterBtn';
+      enterBtn.type = 'button';
+      enterBtn.className = 'teal';
+      enterBtn.textContent = '⏎';
+      enterBtn.title = 'Enter';
+      enterBtn.style.fontSize = '18px';
+      enterBtn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        toggleVr(true);
+        press('Enter');
       });
-      document.body.append(vrBtn);
+      document.body.append(enterBtn);
       const loader = document.createElement('div');
       loader.id = 'loader';
       loader.innerHTML = '<i></i><span></span>';

@@ -129,7 +129,7 @@ export const PAGE_CSS = `header.bar, footer.bar, footer.console, #hud, #editbar,
 #stage { position: fixed !important; inset: 0 !important; border: 0 !important; border-radius: 0 !important; z-index: 1; }
 body { padding: 0 !important; gap: 0 !important; }
 #findBox, #textBox, #palette { opacity: 0 !important; pointer-events: none !important; }
-#pad, #exaBtn, #vrBtn, #gameBtn { display: none !important; }`;
+#pad, #exaBtn, #enterBtn, #gameBtn { display: none !important; }`;
 
 // ---- terminal keys -> DOM key events
 const VK = { Enter: 13, Escape: 27, Tab: 9, Backspace: 8, Delete: 46, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34 };
