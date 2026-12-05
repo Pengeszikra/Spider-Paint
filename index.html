@@ -779,7 +779,7 @@
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <input id="textBox" type="text" placeholder="text (Enter: make it, Esc: cancel)" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden>
-  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V: sketch lines (nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · Shift+W A S D R F fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
+  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · Shift+W A S D R F fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
 
   <aside id="boolq" hidden aria-label="Boolean operation">
     <span id="boolText"></span>
@@ -8938,6 +8938,24 @@
         lastCtrlPaint = t;
         return paintFace();
       }
+      if (editing && ui.edit.mode === 'draw' && e.button === 0 && !e.shiftKey && !shiftOn) {
+        // the sketch (5): a press on the object starts a line, it follows the pointer (finger) and ends where it is let go; the
+        // chain goes on from there (a press near its end continues it). A click (a tap) without a drag is a V: a point of the chain.
+        const q = sawHere()?.p;
+        if (q) {
+          e.preventDefault();
+          stage.setPointerCapture(e.pointerId);
+          const near = sketchFrom && gcam && (() => {
+            const a = project(gcam, sketchFrom);
+            const b = panelPointer ?? a;
+            return Math.hypot(a.x - b.x, a.y - b.y) < 24;
+          })();
+          sketchDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, before: sketchFrom };
+          if (!near) sketchFrom = q;
+          redraw();
+          return;
+        }
+      }
       if (editing && ['vertex', 'edge', 'face'].includes(ui.edit.mode)) {
         // selecting (1 points, 2 lines, 3 faces): a click picks one, Shift+click adds it or takes it away
         const add = e.shiftKey || shiftOn;
@@ -9000,7 +9018,20 @@
     stage.addEventListener('pointerup', (e) => carryEnd(e, true));
     stage.addEventListener('pointercancel', (e) => carryEnd(e, false));
     window.addEventListener('keydown', (e) => e.key === 'Escape' && carryEnd({ clientX: 0, clientY: 0 }, false));
+    let sketchDrag = null; // { id, x, y, before }: a line of the sketch being dragged (5)
     const release = (e) => {
+      if (sketchDrag && e?.pointerId === sketchDrag.id) {
+        const d = sketchDrag;
+        sketchDrag = null;
+        if (e.type === 'pointerup' && editing && ui.edit.mode === 'draw') {
+          pointer = { x: e.clientX, y: e.clientY };
+          if (e.pointerType !== 'mouse') draw(); // (a finger: what is under it now)
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) sketchFrom = d.before; // a click: as V
+          sketch(); // the line to here (or, after a click, the point)
+        } else sketchFrom = d.before;
+        stage.classList.remove('drag');
+        return;
+      }
       if (selecting?.pts.length) return endSelect({ add: selecting.add || e.shiftKey });
       if (clearOnUp && e?.type === 'pointerup' && Math.hypot(e.clientX - clearOnUp.x, e.clientY - clearOnUp.y) < 5 && editing) {
         sel = emptySel();
