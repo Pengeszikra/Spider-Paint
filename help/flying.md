@@ -28,7 +28,7 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 - top right: **enter** (the Enter box)
 - bottom left: a stick for **W A S D** (forward, back, sideways), bottom right: a stick for **R F [ ]** (up, down, the roll of the starship)
-- in the middle: **esc**, **tab**, **t**, **spc**, and **0** (the orbit) in a star scene
+- in the middle, round keys in a loose arc: **esc**, **tab**, **Q** (the edit mode: in, out), **t**, **spc**, and **0** (the orbit) in a star scene
 
 The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
 

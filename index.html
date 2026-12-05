@@ -443,11 +443,13 @@
     #textBox[hidden] { display: none; }
     #findBox { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 40; width: min(420px, calc(100vw - 32px)); }
     #findBox[hidden] { display: none; }
-    #findRow { display: flex; gap: 6px; align-items: stretch; }
-    #findSlash { display: none; flex: none; width: 46px; padding: 0; border-radius: 8px; font: 700 20px/1 var(--font-mono); touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 6px 30px #000c; }
-    body.pwa #findSlash { display: block; } /* the phone: a / is far on its keyboard, so the box has its own */
+    /* the / inside the input, at its left end: a click (a tap) starts a command; from the input ← at its start gives it the focus,
+       then Enter or Space puts the /, → goes back (a / is far on many keyboards: not an English layout, a phone) */
+    #findRow { position: relative; }
+    #findSlash { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; min-width: 0; padding: 0; border-radius: 6px; font: 700 16px/1 var(--font-mono); touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: none; z-index: 1; }
+    #findSlash:focus-visible, #findSlash:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
     #findList:focus { outline: 1px solid var(--cream); outline-offset: 1px; }
-    #findInput { min-width: 0; flex: 1; width: 100%; box-sizing: border-box; background: #14160f; color: var(--cream); border: 1px solid var(--cream); border-radius: 8px; padding: 11px 14px; font: 600 15px/1 var(--font-mono); outline: none; box-shadow: 0 6px 30px #000c; }
+    #findInput { min-width: 0; flex: 1; width: 100%; box-sizing: border-box; background: #14160f; color: var(--cream); border: 1px solid var(--cream); border-radius: 8px; padding: 11px 14px 11px 44px; font: 600 15px/1 var(--font-mono); outline: none; box-shadow: 0 6px 30px #000c; }
     #findList { margin-top: 4px; background: #14160fee; border-radius: 8px; overflow: hidden; font: 500 12px/1.2 var(--font-mono); }
     #findList:empty { display: none; }
     #findList div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 14px; color: #c9cbbf; cursor: pointer; }
@@ -553,7 +555,9 @@
     #gameHud button { pointer-events: auto; background: transparent; color: inherit; border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: inherit; text-transform: none; padding: 0 12px; min-width: 52px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .enter { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); }
-    #gameHud .mid { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; }
+    /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
+    #gameHud .mid { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 264px; height: 118px; }
+    #gameHud .mid button { position: absolute; left: var(--x); top: var(--y); width: var(--d, 48px); height: var(--d, 48px); min-width: 0; padding: 0; border-radius: 50%; }
     #gameHud .mid button[data-key='0'] { display: none; }
     #gameHud.space .mid button[data-key='0'] { display: block; }
     #gameHud .stick { position: absolute; bottom: max(14px, env(safe-area-inset-bottom, 0px)); width: clamp(110px, 30vmin, 170px); aspect-ratio: 1; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: auto; touch-action: none; }
@@ -574,10 +578,10 @@
     #gameHud button.on { background: color-mix(in srgb, currentColor 26%, transparent); }
     #gameHud button small { display: block; font-size: 8px; font-weight: 500; opacity: 0.75; margin-top: -2px; }
     body.hud.editing #hud, body.hud.editing #flight { visibility: hidden; } /* (the edit HUD takes the corners) */
-    body.hud #editbar { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 52px); left: calc(50% + 30px); max-width: calc(100vw - 140px); color: var(--hudInk); } /* the edit's note line: above the middle keys, clear of the tool column */
+    body.hud #editbar { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 128px); left: calc(50% + 30px); max-width: calc(100vw - 140px); color: var(--hudInk); } /* the edit's note line: above the middle keys, clear of the tool column */
     body.hud #editbar, body.hud #editbar b { color: var(--hudInk); }
     body.hud #editbar .modes { display: none; } /* (the HUD's 1 2 3 show the mode) */
-    @media (max-width: 520px) { body.hud #editbar { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + clamp(110px, 30vmin, 170px) + 74px); } }
+    @media (max-width: 520px) { body.hud #editbar { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + clamp(110px, 30vmin, 170px) + 150px); } }
     #vr { display: none; position: fixed; inset: 0; z-index: 30; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
     #vr.on { display: flex; }
     #vr .eye { position: relative; flex: 1 1 50%; height: 100%; overflow: hidden; }
@@ -2631,6 +2635,18 @@
       e.stopImmediatePropagation(); // nothing behind the box hears it
       if (e.ctrlKey || e.metaKey || e.altKey) return; // (copy, paste… in the input)
       const k = e.key;
+      if (t === findSlashEl) {
+        // the / button has the focus: Enter / Space put the /, → (or a letter, Backspace) back to the input, Esc closes
+        e.preventDefault();
+        if (k === 'Enter' || k === ' ') return findSlashPut();
+        if (k === 'Escape') return closeFind();
+        if (k === 'ArrowRight' || k === 'Tab') return void (findInput.focus(), findInput.setSelectionRange(0, 0));
+        if (k === 'Backspace') return findType((v) => v.slice(0, -1));
+        if (k.length === 1) return findType((v) => v + k);
+        return;
+      }
+      if (t === findInput && k === 'ArrowLeft' && !e.shiftKey && findInput.selectionStart === 0 && findInput.selectionEnd === 0)
+        return void (e.preventDefault(), findSlashEl.focus()); // ← at the start of the input: the / button
       if (k === 'Escape') return void (e.preventDefault(), closeFind());
       if (k === 'Enter') return void (e.preventDefault(), findTake());
       if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) return void (e.preventDefault(), findStep(1));
@@ -2670,11 +2686,11 @@
       }
       findTake(i);
     });
-    // the / button (the app): a command from the start, the input keeps the focus (the keyboard stays)
-    document.getElementById('findSlash').addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      findType((v) => (v.trimStart().startsWith('/') ? '/' : `/${v.trimStart()}`));
-    });
+    // the / button inside the input: a command from the start (again: the commands from the start); the input keeps (gets) the focus
+    const findSlashEl = document.getElementById('findSlash');
+    const findSlashPut = () => findType((v) => (v.trimStart().startsWith('/') ? '/' : `/${v.trimStart()}`));
+    findSlashEl.addEventListener('pointerdown', (e) => (e.preventDefault(), findSlashPut()));
+    findSlashEl.addEventListener('blur', findBlur);
 
     const travelTo = () => {
       const under = hitObj();
@@ -9689,7 +9705,7 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<button type="button" class="enter" data-key="Enter">enter</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape">esc</button><button type="button" data-key="Tab">tab</button><button type="button" data-key="t">t</button><button type="button" data-key=" ">spc</button><button type="button" data-key="0" title="the orbit (in a star scene)">0</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:58px">esc</button><button type="button" data-key="Tab" style="--x:46px;--y:12px">tab</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:106px;--y:0px;--d:52px">Q</button><button type="button" data-key="t" style="--x:168px;--y:14px">t</button><button type="button" data-key=" " style="--x:206px;--y:62px;--d:58px">spc</button><button type="button" data-key="0" title="the orbit (in a star scene)" style="--x:110px;--y:66px">0</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div>
       <div class="etools">
