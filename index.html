@@ -483,7 +483,7 @@
     #pad .grp { display: grid; grid-template-columns: repeat(var(--cols, 3), var(--k)); grid-auto-rows: var(--k); gap: 6px; }
     body.pwa #hud, body.pwa #pad { pointer-events: none; background: none; }
     #pad button { pointer-events: auto; width: auto; height: auto; padding: 0; border-radius: 12px; font-size: calc(var(--k) * 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
-    #pad button.wide2 { grid-column: span 2; } #pad button.wide3 { grid-column: span 3; } #pad button.wide4 { grid-column: span 4; }
+    #pad button.wide2 { grid-column: span 2; }
     #pad button.long { font-size: calc(var(--k) * 0.23); }
     #pad button.gap { visibility: hidden; pointer-events: none; }
     #pad .grp.qtools, body.editing #pad .grp.tools { display: none; } body.editing #pad .grp.qtools { display: grid; } /* Q: the tools give way to the Q tools, the camera stays */
@@ -705,11 +705,6 @@
       body.pal:not(.pwa) footer.console .read, body.pal #editbar { left: calc(50% - var(--palR) / 2); }
       body.split.pal:not(.pwa) footer.console .read, body.split.pal #editbar { left: calc(50% + (var(--splitW) - var(--palR)) / 2); }
     }
-    .page-ask { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); }
-    .page-ask form { display: grid; gap: 10px; max-width: min(440px, 90vw); padding: 16px; background: var(--panel, #1b1c17); color: var(--fg, #eee); border: 1px solid var(--line, #444); border-radius: 8px; font: inherit; }
-    .page-ask span { opacity: 0.8; font-size: 0.9em; line-height: 1.4; }
-    .page-ask div { display: flex; gap: 8px; justify-content: flex-end; }
-    .page-ask .danger { background: #8a2a14; color: #ffe2d6; }
     #cmdToast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 40; max-width: min(640px, 92vw); padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 0.9em; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
     #cmdToast.busy { background: #24303a; color: #cfe6f0; }
     #cmdToast.ok { background: #1d3a26; color: #c9f2d4; }
@@ -1060,7 +1055,7 @@
   </footer>
 
   <script type="module">
-    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, extrudeFace, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
+    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -2350,22 +2345,6 @@
       return true;
     };
 
-    // All faces connected to `face` through shared vertices: one object of the scene.
-    const objectAround = (mesh, face) => {
-      const at = new Map();
-      mesh.faces.forEach((f, i) => f.v.forEach((v) => (at.get(v) ?? at.set(v, []).get(v)).push(i)));
-      const seen = new Set([face]);
-      const todo = [face];
-      while (todo.length) {
-        for (const v of mesh.faces[todo.pop()].v) {
-          for (const j of at.get(v)) if (!seen.has(j)) (seen.add(j), todo.push(j));
-        }
-      }
-      const used = new Set();
-      for (const i of seen) mesh.faces[i].v.forEach((v) => used.add(v));
-      return { positions: [...used].map((v) => mesh.positions[v]), faces: [] };
-    };
-
     // The framing that shows the whole remote scene (or the empty-scene home).
     const overview = () => {
       if (!scene.positions.length) return { ...HOME, center: [...HOME.center] };
@@ -3036,89 +3015,6 @@
     };
     stage.addEventListener('pointerup', fingerUp, true);
     stage.addEventListener('pointercancel', fingerUp, true);
-    // Fingers on a touch screen (not in the car, which has its own two-finger wheel above): the camera keys as gestures.
-    //   two fingers moved together:   up / down = W / S, right / left = D / A
-    //   three fingers moved together: up / down = R / F, right / left = ] / [ (roll, held while the fingers are off to that side)
-    //   a quick tap of two fingers: U (undo), of three: Space (speed zero), of four: Z (zen: only the model)
-    // W A S D R F step the speed as their keys do: every FINGER_STEP pixels of the fingers' common move is one press. In the edit
-    // mode (Q) they fly too, as Shift + the key does there. The finger that came first stops turning the view (its drag is
-    // cancelled for the view) the moment the second one lands.
-    const fingersOn = new Map(); // pointerId -> [x, y]
-    let gest = null; // { n: fingers, mid, acc: [x, y], t0, moved, roll0, ending, max }
-    const touchMid = () => {
-      const v = [...fingersOn.values()];
-      return [v.reduce((a, q) => a + q[0], 0) / v.length, v.reduce((a, q) => a + q[1], 0) / v.length];
-    };
-    const fingerStep = () => Math.max(28, Math.min(innerWidth, innerHeight) * 0.07);
-    const gestKey = (key) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) && document.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
-    const gestRoll = (k) => {
-      if (rollKeys.size === (k ? 1 : 0) && (!k || rollKeys.has(k))) return;
-      rollKeys.clear();
-      if (k) rollKeys.add(k);
-      redraw();
-    };
-    const FINGER_GESTURES = false; // off for now (2026-12-05): the HUD's sticks do this (/hud)
-    stage.addEventListener('pointerdown', (e) => {
-      if (!FINGER_GESTURES || e.pointerType !== 'touch' || drive()) return;
-      fingersOn.set(e.pointerId, [e.clientX, e.clientY]);
-      if (fingersOn.size === 1) return void (gest = { n: 1, t0: performance.now(), moved: 0, max: 1, ending: false });
-      if (!gest || gest.ending) return;
-      if (gest.n === 1) {
-        // the second finger: the first one's drag is over for the view (a cancel, so it is not a click either)
-        for (const id of fingersOn.keys())
-          if (id !== e.pointerId) stage.dispatchEvent(new PointerEvent('pointercancel', { pointerId: id, pointerType: 'touch', bubbles: true }));
-      }
-      gest.n = fingersOn.size;
-      gest.max = Math.max(gest.max, gest.n);
-      gest.mid = touchMid();
-      gest.acc = [0, 0];
-      gest.roll0 = gest.mid[0];
-      gestRoll(0);
-      e.stopImmediatePropagation();
-      e.preventDefault();
-    }, true);
-    stage.addEventListener('pointermove', (e) => {
-      if (!fingersOn.has(e.pointerId)) return;
-      fingersOn.set(e.pointerId, [e.clientX, e.clientY]);
-      if (!gest || gest.n < 2) return;
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      if (gest.ending) return; // (a finger is already up: the rest of the lift moves nothing)
-      const m = touchMid();
-      const d = [m[0] - gest.mid[0], m[1] - gest.mid[1]];
-      gest.mid = m;
-      gest.moved += Math.hypot(...d);
-      if (gest.n > 3) return;
-      const step = fingerStep();
-      gest.acc[1] += d[1];
-      const up = gest.n === 2 ? 'f' : 'u'; // two fingers: forward / back, three: up / down
-      while (gest.acc[1] <= -step) ((gest.acc[1] += step), speed(up, 1)); // fingers up: W (R)
-      while (gest.acc[1] >= step) ((gest.acc[1] -= step), speed(up, -1)); // fingers down: S (F)
-      if (gest.n === 2) {
-        gest.acc[0] += d[0];
-        while (gest.acc[0] >= step) ((gest.acc[0] -= step), speed('r', 1)); // right: D
-        while (gest.acc[0] <= -step) ((gest.acc[0] += step), speed('r', -1)); // left: A
-      } else if (space()) {
-        const off = m[0] - gest.roll0; // three fingers off to a side: ] / [ held (the roll of the starship)
-        gestRoll(off > step * 0.6 ? 1 : off < -step * 0.6 ? -1 : 0);
-      }
-    }, true);
-    const touchUp = (e) => {
-      if (!fingersOn.delete(e.pointerId) || !gest) return;
-      if (gest.n >= 2) {
-        gest.ending = true;
-        gestRoll(0);
-        e.stopImmediatePropagation();
-      }
-      if (fingersOn.size) return;
-      // every finger is up: a quick tap with little travel is a command
-      const tap = e.type === 'pointerup' && gest.max >= 2 && gest.moved < 12 && performance.now() - gest.t0 < 350;
-      const n = gest.max;
-      gest = null;
-      if (tap) gestKey(n === 2 ? 'u' : n === 3 ? ' ' : 'z');
-    };
-    stage.addEventListener('pointerup', touchUp, true);
-    stage.addEventListener('pointercancel', (e) => e.isTrusted && touchUp(e), true); // (not the cancel sent above for the view)
     stage.addEventListener('pointerdown', (e) => {
       if (!screenCtl) return;
       e.stopImmediatePropagation();
@@ -5161,7 +5057,6 @@
     // Isolated mode (`/`): M fires a bullet (the same prism, lying along the cursor ray). When it hits the isolated object it
     // sinks in a fixed depth and carves that part out of the surface (object A minus the bullet B), made of the selected
     // material on the cut; when it misses, it flies on and vanishes.
-    const SHOT_MS = 380;
     const SHOT_DEPTH = 1.5 * LEG.base; // how deep it sinks: half of its length
     const carve = (p) => {
       const target = allObjects().find((o) => o.id === p.shot.id);
@@ -5288,10 +5183,6 @@
       const m = materials[ui.paint.current];
       const solid = box({ size: [base, length, base], at, axes: [ex, ey, ez], color: m.color });
       const mesh = { ...solid, faces: solid.faces.map((f) => ({ ...f, mat: m.name })) };
-      // the shared prototype is base x 3*base x base: scaled axes turn it into this bar
-      const sx = base / LEG.base;
-      const sy = length / (3 * LEG.base);
-      const scaled = [ex.map((c) => c * sx), ey.map((c) => c * sy), ez.map((c) => c * sx)];
       create('bar', mesh);
       redraw();
     };
@@ -6142,22 +6033,6 @@
       boolEl.hidden = true;
       boolNote.textContent = '';
     };
-    const pickBool = () => {
-      const o = hit && owner(hit.face);
-      if (boolPair) return closeBool(), redraw();
-      if (!o) {
-        boolFrom = null;
-        return redraw();
-      }
-      if (!boolFrom || !has(boolFrom) || boolFrom === o) {
-        boolFrom = o;
-        return redraw();
-      }
-      boolPair = { a: boolFrom, b: o };
-      boolText.textContent = `A = ${boolFrom.name} (orange), B = ${o.name} (green): which operation?`;
-      boolEl.hidden = false;
-      redraw();
-    };
     const runBool = (op, swap = false) => {
       if (!boolPair) return;
       const [a, b] = swap ? [boolPair.b, boolPair.a] : [boolPair.a, boolPair.b];
@@ -6806,7 +6681,6 @@
         return { axis, color: GCOLORS[axis], lines, from: g.c, to: tip, L: g.L, dir: a };
       });
     };
-    const grab0 = (e) => nearAxis(e); // a gizmo arrow wins over a vertex
     const toPanel = (e) => ({ x: e.clientX - drawing.left, y: e.clientY - drawing.top });
     const nearAxis = (e) => {
       const hs = gizmoHandles();
@@ -6869,7 +6743,6 @@
     let snapV = -1; // the vertex the pointer snaps to (drawing, moving points)
     let snapE = null; // the edge under the pointer (moving lines)
     let snapF = -1; // the face under the pointer (moving faces)
-    const MODES = { idle: 'edit', lathe: 'lathe (6)', draw: 'sketch (5)', vertex: 'points (1)', edge: 'lines (2)', face: 'faces (3)', saw: 'saw (4)' };
     // The selection, as in Blender: points, lines or faces (the mode keys 1 2 3); Shift+click adds or takes one away.
     // vertex: an index · edge: [a, b] with a < b · face: its vertex indices, sorted (so it survives a re-triangulation).
     let sel = { kind: null, items: [] };
@@ -8497,7 +8370,6 @@
       }
       if (added) syncPalette();
     };
-    const isRobot = (spec) => String(spec.body).startsWith('robot');
     const mcBuild = () => {
       const { lib } = mc;
       charControls.innerHTML = MC_GROUPS.map(([title, slots]) => `<div class="cgroup"><b>${title}</b>${slots.map(([key, label]) => `<span class="lab">${label}</span><select data-key="${key}">${lib.options[key].map((o) => `<option value="${o.id}">${o.label ?? o.id}</option>`).join('')}</select>`).join('')}</div>`).join('');
@@ -12842,7 +12714,6 @@
     // The dashboard: a little console in the air (a body you can take with a pinch or a fist and put where you like, whatever
     // the hand's function; the other tools do not touch it) with keys to poke (Space, Esc, Tab, 0, [ and ], [ ] held: roll) and
     // a slider for the star map's field of view (its zoom: the sky only, not the cockpit or the hands).
-    const XR_SHIP_YAW = 0.7; // rad/s at full tilt (the controllers' sticks)
     // the bare-hand stick, gentler (a fast-turning sky in the headset sickens, and a wrist trembles): a wider dead zone (7°), full at
     // 34°, a squared curve (fine near the middle), at most 0.3 rad/s (17°/s) round, 0.25 rad/s up / down, 0.25 rad/s round a
     // target, and eased in and out (about a third of a second) so a sudden tilt does not jerk the sky
@@ -12850,8 +12721,6 @@
     const XR_ROLL_SOFT = 0.4; // (the roll keys in the headset: 24°/s instead of 60°/s)
     const soft = (v) => Math.sign(v) * v * v;
     const XR_PUSH = [0.03, 0.12]; // m: the right fist's dead zone and full push
-    const XR_ZOOM_MAX = 8; // the sky's zoom on the slider: 1 .. 8 (log)
-    const XR_HEADSET_FOV = 100; // ° (about the Quest 3's), for the slider's label
     const DASH_KEYS = [
       { key: ' ', code: 'Space', label: 'space', sub: 'stop' },
       { key: 'Escape', code: 'Escape', label: 'esc', sub: 'free' },
@@ -12899,7 +12768,6 @@
       });
       return out;
     };
-    const zoomFov = (z) => Math.round((2 * Math.atan(Math.tan(((XR_HEADSET_FOV / 2) * Math.PI) / 180) / z) * 180) / Math.PI);
     // a hand on the body: a pinch (between thumb and index) or a fist (the palm) inside it, or within 2 cm
     const onDash = (P, q) => {
       const [a, b, c] = dashLocal(P, q);
