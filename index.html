@@ -1069,6 +1069,7 @@
     import { toHtml, codeCss } from './src/md/markdown.js';
     document.head.append(Object.assign(document.createElement('style'), { textContent: codeCss('#helpDoc pre') })); // (the code colours: one palette with the terminal)
     import { helpSections, helpBlocks } from './src/md/help.js';
+    import { vvFill, fitSphere as vvFitSphere, meshRaycast as vvRaycast } from './src/vv/vv.mjs';
     import { zignal, batch, plain } from './src/state.js'; // the UI state: zignal (from flogon-galaxy), seen in batches
 
     // ---- the UI state: one object for what the switches say. Every write to it is seen (zignal), and the page follows it once
@@ -1122,6 +1123,8 @@
     // list's arrows and Enter when the list has the focus, also the pad's buttons), a tap or a wheel outside it only closes it.
     // Registered before every other listener, so it is the first capture listener of the window (findHooks: set with the box).
     const findHooks = { open: () => false, key: null, outside: null };
+    // VV (the vector sketch, below): what the frame asks of it: a sample of the stroke being drawn, its marks
+    const vvHooks = { sample: null, marks: null, v: null };
     window.addEventListener('keydown', (e) => findHooks.open() && findHooks.key?.(e), true);
     for (const type of ['pointerdown', 'wheel', 'contextmenu'])
       window.addEventListener(type, (e) => findHooks.open() && findHooks.outside?.(e), { capture: true, passive: false });
@@ -3481,6 +3484,7 @@
         if (aim) hit = null;
         cam.at = { x, y };
         panelPointer = { x, y };
+        vvHooks.sample?.(cam);
         if (hitObj()) lastHitId = hitObj().id;
         if (scrubWant) ((scrubWant = false), setTimeout(scrub, 0)); // (outside the frame: painting rebuilds the scene)
       } else panelPointer = null;
@@ -3509,6 +3513,7 @@
         return Math.min(fit.radius * 0.07, away * 0.03, Math.max(own * 0.5, away * 0.004)) / zoomNow; // (as big on screen whatever the zoom)
       };
       const marks = [...skyMarks(), ...(fore.lines?.length ? [{ name: 'fore', color: '#9aa3ad', width: 1, opacity: 0.45, lines: fore.lines }] : []), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
+      vvHooks.marks?.(marks, gcam);
       // four short 45° ticks in the corners round a middle (R px on screen), drawn with the marks
       const ticksAt = (point, px, turn = 0) => {
         const depth = Math.max(vdot(vsub(point, gcam.eye), gcam.f), 1e-9);
@@ -5251,6 +5256,249 @@
     };
     // ---- Star lines: GPU lines (the marks: even width in screen pixels, under the other marks, no faces, no picking).
     // `skyFigures`: the constellation figures of the loaded scenes, [{ id, name, en, lines: names, pts: polylines of centres }];
+    // ---- VV: the vector sketch and surface fill (src/vv/vv.mjs). V V (two quick V) turns it on and off (or /vv).
+    // Draw: press and drag on an object (the stroke follows its surface) or beside it (on a virtual sphere round the target:
+    // not part of the model, its faint circles show where it is); a stroke stays on what it started on. Strokes need not meet:
+    // ends near each other (within the tolerance, by default 14 pixels where it is drawn) join, overshoots are trimmed.
+    // A tap inside a closed region fills it: a preview (green, nothing in the scene yet); Enter keeps it as an object of quads
+    // in the current material, Esc throws it away (a second Esc leaves VV). U undoes the last stroke. The view still turns with
+    // Shift + drag (or the right button), the keys and the HUD's sticks fly as always. The sketch is saved with the scene.
+    // /vv tol 0.05 · /vv cell 0.1 · /vv radius 2 · /vv sphere (round the target again) · /vv extrude 0.2 radial · /vv clear
+    const VV_TOL_PX = 14;
+    const vv = { on: false, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null };
+    const vvSphereNow = () => {
+      const o = lockedObject();
+      if (o) {
+        const b = ballOf(o);
+        return { center: [...b.center], radius: b.radius * 1.15 };
+      }
+      return { center: [...fit.center], radius: Math.max(fit.radius * 0.6, 1e-3) };
+    };
+    // the point under the pointer for VV: { point, normal, carrier } on an object (the hit) or on the virtual sphere
+    const vvUnder = (cam, want = null) => {
+      if (hit && (!want || want.kind === 'object')) {
+        const o = owner(hit.face);
+        if (o && !o.inst?.sky && (!want || want.id === o.id)) return { point: [...hit.point], normal: [...hit.normal], carrier: { kind: 'object', id: o.id } };
+      }
+      if (want && want.kind !== 'sphere') return null;
+      if (!vv.sphere || !cam || !panelPointer) return null;
+      const r = ray(cam, panelPointer.x, panelPointer.y);
+      const c = vv.sphere.center, R = vv.sphere.radius;
+      const oc = r.origin.map((v, i) => v - c[i]);
+      const b = oc[0] * r.dir[0] + oc[1] * r.dir[1] + oc[2] * r.dir[2];
+      const disc = b * b - (oc[0] ** 2 + oc[1] ** 2 + oc[2] ** 2 - R * R);
+      if (disc < 0) return null;
+      const t1 = -b - Math.sqrt(disc), t2 = -b + Math.sqrt(disc);
+      const t = t1 > 1e-9 ? t1 : t2 > 1e-9 ? t2 : null;
+      if (t === null) return null;
+      const p = r.origin.map((v, i) => v + r.dir[i] * t);
+      const n = p.map((v, i) => (v - c[i]) / R);
+      return { point: p, normal: n, carrier: { kind: 'sphere', center: [...c], radius: R } };
+    };
+    const vvPx = (p) => (gcam ? (gcam.ortho ? 1 : Math.max(1e-9, project(gcam, p).depth)) / gcam.k : 0.01); // one pixel there, in model units
+    const vvSame = (a, b) => a.kind === b.kind && (a.kind === 'object' ? a.id === b.id : a.radius === b.radius && a.center.every((x, i) => x === b.center[i]));
+    vvHooks.sample = (cam) => {
+      const d = vv.drawing;
+      if (!d) return;
+      const u = vvUnder(cam, d.carrier);
+      if (!u) return;
+      const last = d.pts[d.pts.length - 1];
+      if (!last || Math.hypot(...u.point.map((v, i) => v - last[i])) > vvPx(u.point) * 2) d.pts.push(u.point);
+    };
+    const vvCircle = (c, R, a, b) => Array.from({ length: 48 }, (_, k) => {
+      const t0 = (k / 48) * Math.PI * 2, t1 = ((k + 1) / 48) * Math.PI * 2;
+      const at = (t) => c.map((v, i) => v + R * (Math.cos(t) * a[i] + Math.sin(t) * b[i]));
+      return [at(t0), at(t1)];
+    });
+    vvHooks.marks = (marks) => {
+      if (!vv.on && !vv.strokes.length) return;
+      if (vv.on && vv.sphere) {
+        const { center: c, radius: R } = vv.sphere;
+        const lines = [...vvCircle(c, R, [1, 0, 0], [0, 0, 1]), ...vvCircle(c, R, [1, 0, 0], [0, 1, 0]), ...vvCircle(c, R, [0, 0, 1], [0, 1, 0])];
+        marks.push({ name: 'vv-sphere', color: '#74c0fc', width: 1, opacity: 0.25, lines });
+      }
+      const strokeLines = (pts) => pts.slice(1).map((q, k) => [pts[k], q]);
+      const all = vv.strokes.flatMap((st) => strokeLines(st.pts));
+      if (vv.drawing?.pts.length > 1) all.push(...strokeLines(vv.drawing.pts));
+      if (all.length) marks.push({ name: 'vv-strokes', color: '#ff922b', width: 2, opacity: vv.on ? 1 : 0.45, lines: all });
+      if (vv.preview) {
+        const { positions: P, faces } = vv.preview.mesh;
+        const seen = new Set();
+        const edges = [];
+        for (const f of faces)
+          f.v.forEach((a, k) => {
+            const b = f.v[(k + 1) % f.v.length];
+            const key = a < b ? `${a},${b}` : `${b},${a}`;
+            if (!seen.has(key)) (seen.add(key), edges.push([P[a], P[b]]));
+          });
+        marks.push({ name: 'vv-fill', color: '#40c057', width: 1.5, opacity: 0.9, lines: edges });
+      }
+    };
+    const vvNote = (text) => ((vv.said = text), noteObj(text));
+    const vvSet = (on) => {
+      vv.on = on;
+      vv.drawing = null;
+      if (on) {
+        if (!vv.sphere) vv.sphere = vvSphereNow();
+        vvNote('VV: draw on an object or round it (on a sphere); a tap inside a closed shape fills it, Enter keeps, Esc drops; V V or /vv: off');
+      } else {
+        vv.preview = null;
+        vvNote('VV: off (the sketch stays; /vv clear forgets it)');
+      }
+      document.body.classList.toggle('vv', on);
+      redraw();
+    };
+    vvHooks.v = () => {
+      const now = performance.now();
+      if (now - vv.lastV < 350) {
+        vv.lastV = 0;
+        spiderFrom = vv.spiderBefore; // (the first V of the two did not start a spider bar)
+        vvSet(!vv.on);
+        return true;
+      }
+      vv.lastV = now;
+      vv.spiderBefore = spiderFrom;
+      return vv.on; // in VV a single V does nothing else
+    };
+    // the carrier of a fill: an object (a sphere if it is one, else its mesh, cast along) or the virtual sphere
+    const vvSurface = (u) => {
+      if (u.carrier.kind === 'sphere') return { kind: 'sphere', center: u.carrier.center, radius: u.carrier.radius };
+      const o = allObjects().find((x) => x.id === u.carrier.id);
+      if (!o) return null;
+      const P = o.mesh.positions;
+      const f = P.length >= 8 ? vvFitSphere(P) : null;
+      if (f && f.rms < 2e-3) return { kind: 'sphere', center: f.center, radius: f.radius };
+      return { kind: 'mesh', raycast: vvRaycast(o.mesh), toward: u.normal };
+    };
+    const vvFillAt = (u) => {
+      const strokes = vv.strokes.filter((st) => vvSame(st.carrier, u.carrier)).map((st) => st.pts);
+      if (!strokes.length) return vvNote('VV: no strokes on this surface yet');
+      const surface = vvSurface(u);
+      if (!surface) return;
+      const all = strokes.flat();
+      const lo = [0, 1, 2].map((i) => Math.min(...all.map((p) => p[i]))), hi = [0, 1, 2].map((i) => Math.max(...all.map((p) => p[i])));
+      const extent = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+      const tolerance = vv.tol ?? vvPx(u.point) * VV_TOL_PX;
+      const cell = vv.cell ?? Math.max(tolerance * 1.2, extent / 14);
+      const m = materials[ui.paint.current];
+      const extrude = vv.extrude ? { ...vv.extrude, ...(vv.extrude.mode === 'radial' && surface.kind === 'sphere' ? { center: surface.center } : {}) } : null;
+      const t0 = performance.now();
+      const r = vvFill({ surface, strokes, at: u.point, tolerance, cell, extrude, style: { mat: m.name, color: m.color } });
+      if (r.error) return ((vv.preview = null), vvNote(`VV: ${r.error}`), redraw());
+      if (!r.check.ok) return ((vv.preview = null), vvNote(`VV: the quads failed the check (${r.check.problems[0]}); try /vv cell`), redraw());
+      vv.preview = { mesh: r.mesh, at: u };
+      vvNote(`VV: ${r.quads} quads${r.region.holes.length ? `, ${r.region.holes.length} hole(s)` : ''} (${Math.round(performance.now() - t0)} ms): Enter keeps it, Esc drops it`);
+      redraw();
+    };
+    const vvCommit = () => {
+      if (!vv.preview) return false;
+      const made = create(`vv-${shortId()}`, vv.preview.mesh);
+      vv.preview = null;
+      vvNote(`VV: kept as ${made?.name ?? 'an object'} (a plain mesh of quads: Q edits it)`);
+      redraw();
+      return true;
+    };
+    const vvClear = () => {
+      vv.strokes = [];
+      vv.drawing = null;
+      vv.preview = null;
+    };
+    const vvSaved = () => {
+      if (!vv.strokes.length) return null;
+      const nameOf = (id) => allObjects().find((o) => o.id === id)?.name;
+      const strokes = vv.strokes
+        .map((st) => ({ pts: st.pts, carrier: st.carrier.kind === 'object' ? { kind: 'object', name: nameOf(st.carrier.id) } : st.carrier }))
+        .filter((st) => st.carrier.kind !== 'object' || st.carrier.name);
+      return strokes.length ? { strokes } : null;
+    };
+    const vvLoad = (data, dx = 0) => {
+      for (const st of data?.strokes ?? []) {
+        if (!Array.isArray(st?.pts) || st.pts.length < 2) continue;
+        let carrier = st.carrier;
+        if (carrier?.kind === 'object') {
+          const o = allObjects().find((x) => x.name === carrier.name);
+          if (!o) continue;
+          carrier = { kind: 'object', id: o.id };
+        } else if (carrier?.kind === 'sphere') carrier = { kind: 'sphere', center: carrier.center.map((c, i) => (i === 0 ? c + dx : c)), radius: carrier.radius };
+        else continue;
+        vv.strokes.push({ pts: st.pts.map(([x, y, z]) => [x + dx, y, z]), carrier });
+      }
+    };
+    // drawing and the fill tap: the left button / a finger / a pen, without Shift
+    stage.addEventListener('pointerdown', (e) => {
+      if (!vv.on || editing || xf || e.button !== 0 || e.shiftKey || shiftOn || e.ctrlKey || e.metaKey || e.altKey) return;
+      pointer = { x: e.clientX, y: e.clientY };
+      draw(); // (what is under the pointer now: a finger, or a click before the next frame)
+      const u = vvUnder(gcam);
+      if (!u) return; // (nothing to draw on: the view turns)
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      stage.setPointerCapture(e.pointerId);
+      vv.drawing = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), carrier: u.carrier, start: u, pts: [u.point] };
+      redraw();
+    }, true);
+    stage.addEventListener('pointermove', (e) => {
+      if (!vv.drawing || e.pointerId !== vv.drawing.id) return;
+      pointer = { x: e.clientX, y: e.clientY };
+      e.stopImmediatePropagation();
+      redraw();
+    }, true);
+    const vvUp = (e) => {
+      const d = vv.drawing;
+      if (!d || e.pointerId !== d.id) return;
+      e.stopImmediatePropagation();
+      vv.drawing = null;
+      if (e.type !== 'pointerup') return redraw();
+      const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+      if (moved < 6 && performance.now() - d.t < 500) return vvFillAt(d.start); // a tap: fill there
+      pointer = { x: e.clientX, y: e.clientY };
+      draw();
+      vvHooks.sample?.(gcam); // (the last point, where it was let go)
+      if (d.pts.length < 2) return redraw();
+      const stroke = { pts: d.pts, carrier: d.carrier };
+      vv.strokes = [...vv.strokes, stroke];
+      history.push(() => (vv.strokes = vv.strokes.filter((x) => x !== stroke)));
+      if (vv.preview) vvFillAt(vv.preview.at); // (the preview follows the sketch)
+      redraw();
+    };
+    stage.addEventListener('pointerup', vvUp, true);
+    stage.addEventListener('pointercancel', vvUp, true);
+    // Enter keeps the preview, Esc drops it (then leaves VV)
+    window.addEventListener('keydown', (e) => {
+      if (!vv.on || findHooks.open() || editing || e.repeat) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Enter' && vv.preview) return void (e.preventDefault(), e.stopImmediatePropagation(), vvCommit());
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (vv.preview) return void ((vv.preview = null), vvNote('VV: the fill is dropped'), redraw());
+        vvSet(false);
+      }
+    }, true);
+    globalThis.__vv = () => ({ on: vv.on, strokes: vv.strokes.length, carriers: vv.strokes.map((st) => st.carrier.kind), preview: vv.preview ? vv.preview.mesh.faces.length : 0, said: vv.said, objects: allObjects().map((o) => o.name) }); // (the tests)
+    // /vv: on / off, and its settings
+    const vvCommand = (arg) => {
+      const w = String(arg ?? '').trim().split(/\s+/).filter(Boolean);
+      const num = (x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : null);
+      if (!w.length) return (vvSet(!vv.on), vv.on ? 'VV: on' : 'VV: off');
+      const [k, a, b] = w;
+      if (k === 'on' || k === 'off') return (vvSet(k === 'on'), `VV: ${k}`);
+      if (k === 'clear') return (vvClear(), redraw(), 'VV: the sketch is forgotten');
+      if (k === 'tol' || k === 'tolerance') return ((vv.tol = a === 'auto' ? null : num(a)), `VV: tolerance ${vv.tol ?? `auto (${VV_TOL_PX} px)`}`);
+      if (k === 'cell') return ((vv.cell = a === 'auto' ? null : num(a)), `VV: cell ${vv.cell ?? 'auto'}`);
+      if (k === 'radius') return (num(a) && (vv.sphere = { ...(vv.sphere ?? vvSphereNow()), radius: num(a) }), redraw(), `VV: sphere radius ${vv.sphere?.radius}`);
+      if (k === 'sphere') return ((vv.sphere = vvSphereNow()), redraw(), `VV: the sphere round the target (radius ${vv.sphere.radius.toFixed(3)})`);
+      if (k === 'extrude') {
+        if (a === 'off' || !a) return ((vv.extrude = null), 'VV: no extrusion');
+        const d = Number(a);
+        if (!Number.isFinite(d) || !d) return 'VV: /vv extrude <distance> [radial | normal | directional]';
+        vv.extrude = { distance: d, mode: ['radial', 'normal', 'directional'].includes(b) ? b : 'normal', ...(b === 'directional' ? { direction: [0, 1, 0] } : {}) };
+        if (vv.preview) vvFillAt(vv.preview.at);
+        return `VV: the fill is extruded ${d} (${vv.extrude.mode})`;
+      }
+      return 'VV: /vv [on | off | clear | tol <x> | cell <x> | radius <r> | sphere | extrude <d> [radial | normal | directional] | extrude off]';
+    };
+
     // `skyMine`: the lines drawn with V, [{ a, b: names, pts: [centre, centre] }]. In a star map V draws one: the first V takes
     // the object under the cross (or the target), the second V another one; V over empty space or Esc forgets the first.
     const SKY_LOOK = { iau: { color: '#fff3a0', width: 1.2, opacity: 0.3 }, mine: { color: '#ffe066', width: 1.6, opacity: 0.75 } };
@@ -5462,6 +5710,7 @@
       skyMine = [];
       skyPaths = [];
       skyFrom = null;
+      vvClear();
       setVehicle(null);
       redraw();
       const all = allObjects().slice();
@@ -5734,7 +5983,7 @@
           })
         : ((startScene = startScene === name ? name : null), withLoader(name.replace(/^saved:/, ''), async () => loadScene(await sceneOf(name), how === 'replace', how === 'merge' ? true : how === 'replace' ? false : ui.view.merge)));
     const centroid = (ps) => ps.reduce((s, p) => s.map((c, i) => c + p[i] / ps.length), [0, 0, 0]);
-    const addScene = async ({ objects: raw, palette: extra, prototypes, start, cloud: points, cloudProtos, vehicle: ride, figures, skyLines, paths, joints: rawJoints, backdrop }) => {
+    const addScene = async ({ objects: raw, palette: extra, prototypes, start, cloud: points, cloudProtos, vehicle: ride, figures, skyLines, paths, joints: rawJoints, backdrop, vvSketch }) => {
       if (backdrop !== undefined) sceneBackdrop = backdrop; // (a sky far behind a ground scene, in the headset)
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
       loaderStep(`building ${raw.length} objects`);
@@ -5806,6 +6055,7 @@
         const pa = skyCentre(a), pb = skyCentre(b);
         if (pa && pb) skyMine = [...skyMine, { a, b, pts: [pa, pb] }];
       }
+      if (vvSketch) vvLoad(vvSketch, dx); // the VV sketch it brings (its strokes, moved with the scene)
       // the vehicle: what the scene says; without it a guess (a star map is a starship) for a scene loaded on its own
       if (ride !== undefined) setVehicle(ride);
       else if (!have.length) setVehicle(points || raw.filter((o) => o.glow).length >= 50 ? 'starship' : null);
@@ -9659,6 +9909,8 @@
             // any other mode: V sketches a line (nothing is selected, nothing moves)
             if (ui.edit.mode !== 'draw') ((ui.edit.mode = 'draw'), (sel = emptySel()), showBar());
             sketch();
+          } else if (vvHooks.v?.()) {
+            // (VV: a quick second V turns the vector sketch on or off; in it V does nothing else)
           } else if (space() && !drive()) skyLine(); // a star map: V joins two objects' centres
           else spider();
         }
@@ -9743,7 +9995,7 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<button type="button" class="enter" data-key="Enter">enter</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:60px">esc</button><button type="button" data-key="Tab" style="--x:40px;--y:10px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:58px;--y:68px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:104px;--y:0px;--d:52px">Q</button><button type="button" data-key="0" title="the orbit (in a star scene)" style="--x:116px;--y:70px">0</button><button type="button" data-key="t" style="--x:170px;--y:12px">t</button><button type="button" data-key=" " style="--x:210px;--y:62px;--d:58px">spc</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:60px">esc</button><button type="button" data-key="Tab" style="--x:40px;--y:10px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch); V V: the vector sketch (VV)" style="--x:58px;--y:68px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:104px;--y:0px;--d:52px">Q</button><button type="button" data-key="0" title="the orbit (in a star scene)" style="--x:116px;--y:70px">0</button><button type="button" data-key="t" style="--x:170px;--y:12px">t</button><button type="button" data-key=" " style="--x:210px;--y:62px;--d:58px">spc</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div>
@@ -10110,7 +10362,7 @@
       z: { cap: 'Z', sub: 'zen', cat: 'slate', text: 'Zen: hide everything but the model. Z or Esc brings the panels back.' },
       x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },
       c: { cap: 'C', sub: 'glow', cat: 'teal', text: 'Glow: emitting materials light their surroundings as local lights (no shadows). With the light off, only they light the scene.' },
-      v: { cap: 'V', sub: 'bar', cat: 'red', text: 'Spider bar: joins two surface points with a thin bar; on the same surface the bars chain, each end starting the next (V, V, V…). In a star map (starship): a star line, a light yellow glowing bar from the centre of one object to the centre of another (V on the first, V on the second); the sky group\'s lines switch shows or hides them.', edit: 'In the lathe (6): puts a contour point on the face plane. Sketches a line from point to point on the surface (sketch mode, 5; Enter then makes faces and lines of the drawing). In saw mode (4): puts a saw point (two on one face: a cut square to it; three: a cut through the triangle).' },
+      v: { cap: 'V', sub: 'bar', cat: 'red', text: 'Spider bar: joins two surface points with a thin bar; on the same surface the bars chain, each end starting the next (V, V, V…). In a star map (starship): a star line, a light yellow glowing bar from the centre of one object to the centre of another (V on the first, V on the second); the sky group\'s lines switch shows or hides them. V V (twice quickly): VV, the vector sketch: drag strokes on an object or round it, a tap fills a closed shape with quads, Enter keeps it (help: VV).', edit: 'In the lathe (6): puts a contour point on the face plane. Sketches a line from point to point on the surface (sketch mode, 5; Enter then makes faces and lines of the drawing). In saw mode (4): puts a saw point (two on one face: a cut square to it; three: a cut through the triangle).' },
       7: { cap: '7', sub: 'store', cat: 'teal', text: 'Open or close the store: a second 3D view on the left (a third of the width) with the loose objects (timber stock). The keys go to the view the pointer is over. In the store: target one (T) and press M, and it becomes the model M puts down in the build view.' },
       n: { cap: 'N', sub: 'smooth', cat: 'teal', text: 'Smooth shading: faces that meet at a shallow angle share their normals.' },
       m: { cap: 'M', sub: 'place', cat: 'red', text: 'Puts a prism down at the cross (or shoots one into empty space).', solo: 'In isolated mode the prism is a bullet: where it lands it carves A−B out of the surface; if it misses it disappears.' },
@@ -10310,6 +10562,7 @@
         ...(jointsOut().length ? { joints: jointsOut() } : {}),
         ...(skyFigures.length ? { figures: skyFigures.map(({ id, name, en, lines }) => ({ id, name, en, lines })) } : {}),
         ...(skyMine.length ? { skyLines: skyMine.map((l) => [l.a, l.b]) } : {}),
+        ...(vvSaved() ? { vvSketch: vvSaved() } : {}),
         ...(skyPaths.length ? { paths: skyPaths } : {}),
         ...(sceneMeta ? { metadata: sceneMeta } : {}),
       };
@@ -11157,6 +11410,7 @@
           return `view: ${a}`;
         } },
         { names: ['zen'], hint: 'only the model (Z)', run: () => toggleZen() },
+        { names: ['vv'], hint: 'VV: the vector sketch and fill (V V); /vv off · clear · tol <x> · cell <x> · radius <r> · sphere · extrude <d> [radial | normal | directional]', free: true, run: (a) => vvCommand(a) },
         { names: ['hud'], hint: 'the HUD over the view: two sticks (W A S D · R F [ ]), Esc Tab T Space, Enter; /hud off: back', free: true, choices: () => [{ label: 'on', value: 'on', right: document.body.classList.contains('hud') ? 'now' : '' }, { label: 'off', value: 'off', right: document.body.classList.contains('hud') ? '' : 'now' }], run: (a) => {
           const off = /^\s*off\s*$/i.test(String(a ?? ''));
           setHud(!off);

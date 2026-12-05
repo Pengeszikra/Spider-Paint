@@ -11,9 +11,9 @@
 // by the angular order of the edges at each node, the face around the click point chosen), but everything is vector: no
 // raster, no flood fill, no texture. The 2D work happens in a chart of the carrier, so it never depends on the camera:
 //   plane  — the plane's own frame;
-//   sphere — gnomonic (central) projection on the tangent plane at the fill point: great circles are straight lines, the
-//            chart has no seam or pole of its own (a globe's longitude seam and its poles are invisible to it); the strokes
-//            are clipped at 80° from the fill point;
+//   sphere — azimuthal equidistant projection round the fill point: surface distances from it are kept (the stretch across
+//            is at most 1.57 at 90°), the chart has no seam or pole of its own (a globe's longitude seam and its poles are
+//            invisible to it); the strokes are clipped at 110° from the fill point;
 //   mesh   — the best-fit plane (PCA) of the strokes around the fill point; the generated points go back onto the carrier
 //            by casting along that plane's normal (a caller-given raycast). Good for patches that do not fold over more
 //            than about 70° (a terrain, a car body panel, a few faces of a box round one edge).
@@ -105,23 +105,34 @@ export const planeChart = ({ point, normal }) => {
 };
 
 /**
- * A sphere (a globe, the virtual drawing sphere): gnomonic chart on the tangent plane at `dir` (from the centre). 2D units are
- * the model's units at the touching point. Points more than `reach` (degrees) from it are outside (to2 gives null).
+ * A sphere (a globe, the virtual drawing sphere): azimuthal equidistant chart round `dir` (from the centre): the distance
+ * from the touching point along the surface is kept, across it a stretch of at most θ / sin θ (1.21 at 60°, 1.57 at 90°),
+ * so the tolerance means nearly the same everywhere a sketch reaches (a gnomonic chart stretched the rim 4x at 60°).
+ * 2D units are the model's units. Points more than `reach` (degrees) from it are outside (to2 gives null).
  */
-export const sphereChart = ({ center, radius, dir, reach = 80 }) => {
+export const sphereChart = ({ center, radius, dir, reach = 110 }) => {
   const c = [...center];
   const R = radius;
   const { u, v, n } = frameOf(dir);
-  const cosReach = Math.cos((reach * Math.PI) / 180);
+  const cosReach = Math.cos((Math.min(reach, 170) * Math.PI) / 180);
   return {
     kind: 'sphere',
     to2: (p) => {
       const d = norm(sub(p, c));
       const k = dot(d, n);
       if (k < cosReach) return null;
-      return [(dot(d, u) / k) * R, (dot(d, v) / k) * R];
+      const a = dot(d, u), b = dot(d, v);
+      const s = Math.hypot(a, b);
+      if (s < 1e-12) return [0, 0];
+      const t = Math.atan2(s, k) * R;
+      return [(a / s) * t, (b / s) * t];
     },
-    to3: (q) => add(c, mul(norm(add(n, add(mul(u, q[0] / R), mul(v, q[1] / R)))), R)),
+    to3: (q) => {
+      const r = Math.hypot(q[0], q[1]);
+      if (r < 1e-12) return add(c, mul(n, R));
+      const t = r / R;
+      return add(c, mul(add(mul(n, Math.cos(t)), add(mul(u, (Math.sin(t) * q[0]) / r), mul(v, (Math.sin(t) * q[1]) / r))), R));
+    },
     normal: (p) => norm(sub(p, c)),
     center: c,
     radius: R,
@@ -915,7 +926,7 @@ export const vvFill = ({ surface, strokes, at, tolerance, gap, cell, lift, extru
   const all3 = strokes.flat();
   let chart;
   if (surface.kind === 'plane') chart = planeChart(surface);
-  else if (surface.kind === 'sphere') chart = sphereChart({ center: surface.center, radius: surface.radius, dir: sub(at, surface.center), reach: surface.reach ?? 80 });
+  else if (surface.kind === 'sphere') chart = sphereChart({ center: surface.center, radius: surface.radius, dir: sub(at, surface.center), reach: surface.reach ?? 110 });
   else if (surface.kind === 'mesh') {
     const span = Math.max(tolerance, ...all3.map((p) => len(sub(p, at))));
     chart = meshChart({ points: [...all3, at], raycast: surface.raycast, toward: surface.toward ?? null, span });

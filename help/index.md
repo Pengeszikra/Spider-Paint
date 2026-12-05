@@ -14,6 +14,7 @@ A minimal 3D scene builder. Fly through a scene, build with solid prisms, and ed
 - [Commands (Enter, then /)](commands.md)
 - [Building](building.md)
 - [Edit mode](edit.md)
+- [VV: vector sketch and fill](vv.md)
 - [Saving and exporting](saving.md)
 - [Stories](stories.md)
 - [Deep sky](space.md)

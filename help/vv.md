@@ -1,0 +1,63 @@
+# VV: vector sketch and surface fill
+
+Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch of quads that lies on that surface. The lines do not have to meet: ends near each other join, overshoots are trimmed, as in Rustroke, but nothing is a pixel here: the strokes are 3D splines, the fill is a mesh, and it never depends on the screen's resolution.
+
+## Turning it on
+
+- **V V** (two quick V, not in edit mode) or `/vv`; again (or `/vv off`, or Esc) turns it off. On a phone: `/hud`, then the HUD's **V** button twice.
+- While it is on the view still flies: the keys, the HUD's sticks, and Shift + drag (or the right button) to turn the view.
+
+## Drawing
+
+- Press and drag **on an object**: the stroke follows its surface (the hit under the pointer).
+- Press and drag **beside the object** (or in an empty scene): the stroke lies on a **virtual sphere** round the target (T), its faint blue circles show where. It is not part of the model and is never saved as one. `/vv radius 2` sizes it, `/vv sphere` puts it round the current target again.
+- A stroke stays on what it started on. Strokes are orange; **Backspace** undoes the last one.
+
+## Filling
+
+- A **tap** (a click without a drag) inside a closed region makes a **preview** (green lines): nothing is in the scene yet. A new stroke updates the preview.
+- **Enter** keeps it: a new object `vv-xxxx` in the current material (M or the HUD's swatches), a plain mesh of quads, editable with Q like any other.
+- **Esc** drops the preview; a second Esc leaves VV.
+- A region with an island inside gets a hole; a tap on the island fills the island.
+- An open shape (a gap wider than the tolerance) is not closed by force: the note says so.
+
+## Settings (/vv)
+
+| command | what |
+| --- | --- |
+| `/vv`, `/vv on`, `/vv off` | on / off |
+| `/vv tol 0.05`, `/vv tol auto` | how near ends join (auto: 14 pixels where you drew) |
+| `/vv cell 0.1`, `/vv cell auto` | the quads' size (auto: a 14th of the sketch, at least the tolerance) |
+| `/vv radius 2`, `/vv sphere` | the virtual sphere |
+| `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` | the fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up |
+| `/vv clear` | forget the sketch |
+
+The sketch (its strokes and what they lie on) is saved with the scene and comes back with it.
+
+## The carriers
+
+- **Plane** (MCP `plane`): the plane's own frame.
+- **Sphere** (the virtual sphere, a globe, any object that is a sphere: fitted, rms < 0.2 %): an azimuthal equidistant chart round the fill point. Distances from it are kept (across them the stretch is at most 1.57 at 90°), it has no seam or pole of its own, so a sketch round a pole or across the 180° meridian fills as anywhere else. Strokes further than 110° from the fill point are left out.
+- **Any mesh**: the best-fit plane of the strokes round the fill point; the fill's points go back onto the mesh along that plane's normal. Good for patches that do not fold over more than about 70° (a terrain, a car panel, a box round one edge).
+
+## How the fill is made
+
+1. Each stroke is simplified (Ramer–Douglas–Peucker, by the tolerance) and drawn again as a centripetal Catmull–Rom spline, so 3 or 300 samples give the same shape.
+2. The lines become a graph: ends near each other merge, an end near a line snaps onto it, crossings and touches split the lines, loose ends within twice the tolerance are bridged, dangling chains and bridges are pruned.
+3. The faces are traced by the angle of the edges at each node; the smallest face round the tap point is the region, the faces inside it are its holes.
+4. The region is filled with quads only: its loops are resampled (corners over 35° are kept), a lattice inside, a constrained Delaunay triangulation, the triangles paired into quads, then one subdivision (a quad into 4, a triangle into 3: every face a quad) and a relaxation that never folds a face.
+5. Every fill is checked: quads only, four distinct corners, none degenerate, no doubled points or faces, one orientation, facing out of the carrier.
+
+## Tests
+
+`node tests/vv.mjs` runs the spec's tests A–L (J is `tests/vv-browser.mjs`, a desktop and a phone run in a headless browser): four lines almost a square (A), overshoots (B), crossings inside (C), an island (D), the virtual sphere (E), an irregular region on a globe (F), the north pole and the 180° meridian (G), a radially extruded globe fill (H), 3 or 300 samples (I), the phone workflow (J), the quad check on every fill (K), an open contour (L), plus a terrain, a cube's edge, the three extrusions and the MCP tool.
+
+## For an AI (MCP)
+
+`vv_fill` in `build_model`: `{ name, strokes: [[[x, y, z], …], …], at, on: "object" | sphere: { center, radius } | plane: { point, normal }, tolerance, gap, cell, lift, extrude: { mode, distance }, mat | color }`. The same code as the viewer (`src/vv/vv.mjs`).
+
+## Limits
+
+- One patch a tap; a region that folds over more than about 70° on a mesh may leave points on the plane (the note counts them).
+- The quads follow the region, not a flow you choose: no edge loops along the contour beyond the first ring.
+- The strokes are vectors only on screen: there is no pressure or width.
