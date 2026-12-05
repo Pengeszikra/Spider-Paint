@@ -27,6 +27,8 @@ Put the cross on an object and press **Q**. That object is the active one, and t
 In edit mode the pointer also finds the far side of a face, so from inside a hull (a spaceship, a room) its walls can be selected with 3 like any other face.
 
 ## Editing from inside
+**Q** also starts the orbit mode (0) round the edited object: the keys and a drag on empty space turn round it; it ends with the edit mode.
+
 Pressing **Q** with the eye inside the object (inside its bounding box, e.g. flying in a hull) does not move the camera: you stay where you are, and leaving edit mode does not move it either.
 
 ## Ctrl+B: bevel

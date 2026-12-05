@@ -556,15 +556,16 @@
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .enter { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
-    #gameHud .mid { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 268px; height: 120px; }
+    #gameHud .mid { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 290px; height: 128px; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
     #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
     #gameHud .swatches button.on { background: var(--c); outline: 2px solid currentColor; outline-offset: 3px; }
     #gameHud .swatches button.more { background: transparent; font-size: 12px; }
     #gameHud .mid button { position: absolute; left: var(--x); top: var(--y); width: var(--d, 48px); height: var(--d, 48px); min-width: 0; padding: 0; border-radius: 50%; }
-    #gameHud .mid button[data-key='0'] { display: none; }
-    #gameHud.space .mid button[data-key='0'] { display: block; }
+    #gameHud .toprow { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); display: flex; gap: 6px; align-items: center; }
+    #gameHud .modes { display: flex; gap: 4px; }
+    #gameHud .modes i { font-style: normal; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 6px; background: var(--m); color: #111; font-size: 12px; font-weight: 700; box-sizing: border-box; }
     #gameHud .stick { position: absolute; bottom: max(14px, env(safe-area-inset-bottom, 0px)); width: clamp(110px, 30vmin, 170px); aspect-ratio: 1; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: auto; touch-action: none; }
     #gameHud .stick.l { left: max(14px, env(safe-area-inset-left, 0px)); }
     #gameHud .stick.r { right: max(14px, env(safe-area-inset-right, 0px)); }
@@ -577,7 +578,7 @@
        does it: the press starts it where the finger is, the lift confirms it), the select modes and axis locks along the top */
     #gameHud .etools, #gameHud .etop { display: none; position: absolute; gap: 6px; }
     #gameHud.editing .etools { display: grid; left: max(10px, env(safe-area-inset-left, 0px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 40px); grid-auto-columns: 44px; height: calc(100dvh - 52px - clamp(110px, 30vmin, 170px) - 60px); }
-    #gameHud.editing .etop { display: flex; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
+    #gameHud.editing .etop { display: flex; position: static; }
     #gameHud .etools button, #gameHud .etop button { min-width: 0; width: 42px; height: 40px; padding: 0; font-size: 12px; }
     #gameHud .etop i { width: 6px; }
     #gameHud button.on { background: color-mix(in srgb, currentColor 26%, transparent); }
@@ -1909,7 +1910,8 @@
     };
     // 0 / ö
     const toggleOrbit = () => {
-      if (!space() || ui.view.frozen) return;
+      if (ui.view.frozen) return;
+      if (!space()) return void (clearPin() || setPin(frontBall(), 'key')); // outside the stars: the orbit mode (0)
       const o = lockedObject();
       if (orbit) {
         // leaving: a swing round the target is kept as cruise, and gravity mode takes it on
@@ -2161,7 +2163,7 @@
     const speed = (axis, d) => {
       if (ui.view.frozen || drive()) return; // (the car: the two-finger wheel and throttle)
       throttle = 1; // a new speed: the braking program (still on while there is a target) brakes again from here
-      if (!locked || (space() && !orbitOn())) enterFly();
+      if (!orbiting()) enterFly();
       level[axis] += d;
       redraw();
     };
@@ -2178,7 +2180,7 @@
         roll = wrapPitch(roll + d * ROLL_RATE * (xrState.session ? XR_ROLL_SOFT : 1) * dt); // (in the headset gentler: a turning horizon sickens)
         redraw();
       }
-      if (locked && (!space() || orbitOn())) return stepTarget(dt);
+      if (orbiting()) return stepTarget(dt);
       if (locked) steerTo(dt);
       stepOrbit(dt, now);
       if (!fly) return;
@@ -2208,6 +2210,42 @@
     let fadeTimer = 0;
     let targetSince = 0; // when it was seen first (performance.now())
     const lockedObject = () => (locked ? allObjects().find((o) => o.id === locked) ?? null : null);
+    // The orbit mode (0, outside a star map): the target mode without a target. The camera turns round the middle of the objects in
+    // front of it (their common bounding ball, taken when it starts) and keeps turning round it even when T or Tab takes a target
+    // (the target is marked, the orbit stays). Q (edit) starts it round the edited object, an empty VV round what is in front.
+    // Esc ends it (with the target). pin: { center, radius, by: 'key' | 'edit' | 'vv' } or null.
+    let pin = null;
+    const orbiting = () => Boolean((pin && !space()) || (locked && (!space() || orbitOn())));
+    const frontBall = () => {
+      const cam = gcam;
+      const list = allObjects().filter((o) => {
+        if (!o.mesh.positions.length || o.inst?.sky || !owners.some((w) => w.obj.id === o.id)) return false;
+        if (!cam) return true;
+        const q = project(cam, ballOf(o).center);
+        return q.depth > 0 && Math.abs(q.x - cam.size / 2) <= cam.size / 2 && Math.abs(q.y - cam.size / 2) <= cam.size / 2;
+      });
+      if (!list.length) return { center: [...fit.center], radius: Math.max(fit.radius * 0.6, 1e-3) };
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const o of list) {
+        const b = ballOf(o);
+        for (let i = 0; i < 3; i++) ((lo[i] = Math.min(lo[i], b.center[i] - b.radius)), (hi[i] = Math.max(hi[i], b.center[i] + b.radius)));
+      }
+      return { center: lo.map((v, i) => (v + hi[i]) / 2), radius: Math.max(Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2, 1e-3) };
+    };
+    // (the camera: the eye stays, it turns onto the centre, then it goes round it; with `turn` false the caller has framed it)
+    const setPin = (ball, by = 'key', turnTo = true) => {
+      if (space() || !ball) return false;
+      pin = { center: [...ball.center], radius: ball.radius, by };
+      if (turnTo) lookAtBall(pin);
+      redraw();
+      return true;
+    };
+    const clearPin = () => {
+      if (!pin) return false;
+      pin = null;
+      redraw();
+      return true;
+    };
     const ballCache = new WeakMap();
     const ballOf = (o) => {
       if (o.inst && !o.mesh.faces.length) return { center: [...o.inst.at], radius: instSize(o.inst, 'core') || 1 }; // left out (too small to see)
@@ -2291,8 +2329,8 @@
     const ZOOM = 0.09; // relative distance change per second per speed unit
     const stepTarget = (dt) => {
       const o = lockedObject();
-      if (!o || travel) return;
-      const { center, radius } = ballOf(o);
+      if ((!o && !pin) || travel) return;
+      const { center, radius } = pin && !space() ? pin : ballOf(o); // (the orbit mode, 0, before the target)
       fit.center = [...center]; // the sphere follows the object when it moves
       if (!level.f && !level.r && !level.u) return;
       const near = radius * STOP;
@@ -2350,8 +2388,11 @@
         focused = true;
         return redraw();
       }
+      // (the orbit mode, 0: the target is marked, the camera keeps going round the orbit's centre)
+      return lookAtBall(pin && !space() ? pin : ballOf(o), pin && !space() ? Infinity : near);
+    };
+    const lookAtBall = ({ center, radius }, near = Infinity) => {
       // the camera stays where it is and turns to the object: from here on it moves on a sphere round it
-      const { center, radius } = ballOf(o);
       const eye = gcam?.eye ? [...gcam.eye] : eyeNow(); // the eye as drawn now, so the first target does not jump either
       const d = center.map((c, i) => c - eye[i]);
       const len = Math.hypot(...d) || 1;
@@ -5267,6 +5308,7 @@
     const VV_TOL_PX = 14;
     const vv = { on: false, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null };
     const vvSphereNow = () => {
+      if (pin) return { center: [...pin.center], radius: pin.radius * 1.05 }; // (the orbit mode's centre: the view turns round it too)
       const o = lockedObject();
       if (o) {
         const b = ballOf(o);
@@ -5281,7 +5323,11 @@
         if (o && !o.inst?.sky && (!want || want.id === o.id)) return { point: [...hit.point], normal: [...hit.normal], carrier: { kind: 'object', id: o.id } };
       }
       if (want && want.kind !== 'sphere') return null;
-      if (!vv.sphere || !cam || !panelPointer) return null;
+      if (!cam || !panelPointer) return null;
+      if (!vv.sphere) {
+        if (want) return null;
+        vv.sphere = vvSphereNow(); // the virtual sphere is made only by a stroke that starts beside the objects
+      }
       const r = ray(cam, panelPointer.x, panelPointer.y);
       const c = vv.sphere.center, R = vv.sphere.radius;
       const oc = r.origin.map((v, i) => v - c[i]);
@@ -5339,7 +5385,7 @@
       vv.on = on;
       vv.drawing = null;
       if (on) {
-        if (!vv.sphere) vv.sphere = vvSphereNow();
+        if (!vv.strokes.length && !pin && !space()) setPin(frontBall(), 'vv'); // an empty VV: the orbit mode round what is in front
         vvNote('VV: draw on an object or round it (on a sphere); a tap inside a closed shape fills it, Enter keeps, Esc drops; V V or /vv: off');
       } else {
         vv.preview = null;
@@ -5399,6 +5445,7 @@
       return true;
     };
     const vvClear = () => {
+      vv.sphere = null;
       vv.strokes = [];
       vv.drawing = null;
       vv.preview = null;
@@ -5419,7 +5466,10 @@
           const o = allObjects().find((x) => x.name === carrier.name);
           if (!o) continue;
           carrier = { kind: 'object', id: o.id };
-        } else if (carrier?.kind === 'sphere') carrier = { kind: 'sphere', center: carrier.center.map((c, i) => (i === 0 ? c + dx : c)), radius: carrier.radius };
+        } else if (carrier?.kind === 'sphere') {
+          carrier = { kind: 'sphere', center: carrier.center.map((c, i) => (i === 0 ? c + dx : c)), radius: carrier.radius };
+          vv.sphere ??= { center: [...carrier.center], radius: carrier.radius }; // (new strokes go on the same sphere)
+        }
         else continue;
         vv.strokes.push({ pts: st.pts.map(([x, y, z]) => [x + dx, y, z]), carrier });
       }
@@ -7039,7 +7089,11 @@
       xf = null;
       ui.edit.mode = 'idle';
       barNote = '';
-      if (!bench.stay) goTo({ center: benchLook(), radius: benchRadius(), yaw, pitch });
+      bench.pinBefore = pin;
+      if (!bench.stay) {
+        goTo({ center: benchLook(), radius: benchRadius(), yaw, pitch });
+        setPin({ center: benchLook(), radius: benchRadius() / 1.4 }, 'edit', false); // the orbit mode round it (the goTo frames it)
+      }
       showBar();
       redraw();
     };
@@ -7052,6 +7106,7 @@
       xf = null;
       ui.edit.mode = 'idle';
       bench = null;
+      if (pin?.by === 'edit') pin = b?.pinBefore ?? null; // (the edit's orbit ends with it; one from before comes back)
       if (b?.fresh) focused = false;
       if (b && !b.stay) goTo(b.fresh ? { ...overview(), yaw: b.cam.yaw, pitch: b.cam.pitch } : { ...b.cam });
       rebuild();
@@ -9762,6 +9817,12 @@
         return;
       }
       if (e.key === 'Escape' && skyFrom) return void (e.preventDefault(), (skyFrom = null), redraw()); // forget a pending star line first
+      if (e.key === 'Escape' && pin && !editing && !picking) {
+        e.preventDefault(); // the orbit mode ends (and the target with it: the camera stays where it is)
+        clearPin();
+        if (locked) letGo();
+        return void stop();
+      }
       if (e.key === 'Escape' && locked && !editing && !picking) {
         e.preventDefault();
         if (!space()) stop(); // (a starship keeps its speed)
@@ -9992,10 +10053,10 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<button type="button" class="enter" data-key="Enter">enter</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:60px">esc</button><button type="button" data-key="Tab" style="--x:40px;--y:10px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch); V V: the vector sketch (VV)" style="--x:58px;--y:68px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:104px;--y:0px;--d:52px">Q</button><button type="button" data-key="0" title="the orbit (in a star scene)" style="--x:116px;--y:70px">0</button><button type="button" data-key="t" style="--x:170px;--y:12px">t</button><button type="button" data-key=" " style="--x:210px;--y:62px;--d:58px">spc</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch); V V: the vector sketch (VV)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
-      <div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div>
+      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
         <button type="button" data-tool="g" title="move: drag">G<small>move</small></button>
@@ -10046,7 +10107,34 @@
       else hudPress(tool);
       if (xf && hudAxis) hudPress(hudAxis);
     };
+    // the modes that are on, as letters on colours at the start of the top row (like vim's -- INSERT --): what a key does now
+    const hudModesEl = gameHudEl.querySelector('.modes');
+    let hudModesKey = '';
+    const hudModes = () => {
+      const on = [];
+      const m = (label, color, title) => on.push([label, color, title]);
+      if (editing) m('Q', '#ff6b35', 'edit');
+      if (pin && !space()) m('0', '#69db7c', 'orbit');
+      else if (orbit && space()) m('0', '#69db7c', 'orbit');
+      if (locked) m('T', '#3bc9db', 'target');
+      if (vv.on) m('VV', '#ff922b', 'vector sketch');
+      if (editing) {
+        const em = { vertex: ['1', '#74c0fc', 'points'], edge: ['2', '#74c0fc', 'lines'], face: ['3', '#74c0fc', 'faces'], saw: ['4', '#ffa94d', 'saw'], draw: ['5', '#ffd43b', 'sketch'], lathe: ['6', '#e599f7', 'lathe'] }[ui.edit.mode];
+        if (em) m(...em);
+      }
+      if (xf) m({ grab: 'G', rotate: 'R', scale: 'S', extrude: 'E', bevel: '⌃B', loop: '⌃R', mirror: 'M' }[xf.kind] ?? String(xf.kind)[0].toUpperCase(), '#ff8787', String(xf.kind));
+      if (solo) m('/', '#ced4da', 'isolated');
+      if (picking) m('I', '#fcc2d7', 'pick');
+      if (posing) m('J', '#b197fc', 'pose');
+      if (placing || brush) m('M', '#e9c46a', 'place');
+      if (ui.view.frozen) m(';', '#dee2e6', 'frozen');
+      const key = on.map((x) => x[0]).join(' ');
+      if (key === hudModesKey) return;
+      hudModesKey = key;
+      hudModesEl.innerHTML = on.map(([l, c, t]) => `<i style="--m:${c}" title="${t}">${l}</i>`).join('');
+    };
     const hudEditShow = () => {
+      hudModes();
       gameHudEl.classList.toggle('editing', Boolean(editing));
       for (const b of gameHudEl.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === hudTool);
       for (const b of gameHudEl.querySelectorAll('[data-mode]')) b.classList.toggle('on', Boolean(editing) && ui.edit.mode === b.dataset.mode);
@@ -10161,7 +10249,7 @@
       if (ui.view.frozen || drive()) return;
       if (v && level[axis] === 0) {
         throttle = 1;
-        if (!locked || (space() && !orbitOn())) enterFly();
+        if (!orbiting()) enterFly();
       }
       level[axis] = v;
       redraw();
@@ -10219,7 +10307,7 @@
         on ? localStorage.setItem('3draft.hud', '1') : localStorage.removeItem('3draft.hud');
       } catch {}
       clearInterval(hudTimer);
-      if (on) hudTimer = setInterval(() => (gameHudEl.classList.toggle('space', space()), hudEditShow(), hudSwatches()), 400); // (0, the orbit: only among the stars; Q; the palette)
+      if (on) hudTimer = setInterval(() => (gameHudEl.classList.toggle('space', space()), hudEditShow(), hudSwatches()), 250); // (0, the orbit: only among the stars; Q; the palette)
       if (on) hudSwatches();
       gameHudEl.classList.toggle('space', on && space());
       redraw();
@@ -11598,6 +11686,7 @@
         },
         // put the eye at a point of the scene (fly view), looking along yaw / pitch (degrees)
         eye: (x, y, z, yawDeg, pitchDeg) => lookFrom([x, y, z], yawDeg, pitchDeg),
+        orbitMode: () => ({ pin: pin && { center: pin.center.map((v) => +v.toFixed(3)), radius: +pin.radius.toFixed(3), by: pin.by }, center: fit.center.map((v) => +v.toFixed(3)), fly, locked: lockedObject()?.name ?? null, modes: hudModesKey, sphere: vv.sphere && vv.sphere.center.map((v) => +v.toFixed(3)) }),
         joints: () => liveJoints().map((j) => ({ name: j.name, type: j.type, now: jointNow(j, allObjects().find((o) => o.id === j.a).mesh, allObjects().find((o) => o.id === j.b).mesh) })),
         groups: () => Object.fromEntries([...new Set(allObjects().map((o) => o.group).filter(Boolean))].map((g) => [g, allObjects().filter((o) => o.group === g).map((o) => o.name)])),
         centre: (name) => { const o = allObjects().find((x) => x.name === name); if (!o || !gcam) return null; const a = project(gcam, bounds(o.mesh).center); return { x: a.x + drawing.left, y: a.y + drawing.top }; }, // (client pixels)
@@ -12531,7 +12620,7 @@
           if (nod) turn(0, nod * XR_NOD_RATE * dt); // (turn: the ship's nod in the banked picture; positive: the nose down)
           if (twist && space()) roll = wrapPitch(roll + twist * ROLL_RATE * dt);
           if (side || lift) {
-            if (!fly && !(locked && (!space() || orbitOn()))) enterFly();
+            if (!fly && !orbiting()) enterFly();
             const { right: Rt, up: Up } = shipBasis();
             const v = unitNow() * Math.max(1, pace(Math.abs(level.f))); // (the slide keeps up with the speed)
             fit.center = fit.center.map((c, i) => c + (Rt[i] * side + Up[i] * lift) * v * dt);

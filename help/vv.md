@@ -5,12 +5,13 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 ## Turning it on
 
 - **V V** (two quick V, not in edit mode) or `/vv`; again (or `/vv off`, or Esc) turns it off. On a phone: `/hud`, then the HUD's **V** button twice.
+- An empty VV (no strokes yet) starts the **orbit mode** (0): the camera turns onto the middle of what is in front and goes round it; Esc (after VV is off) ends it.
 - While it is on the view still flies: the keys, the HUD's sticks, and Shift + drag (or the right button) to turn the view.
 
 ## Drawing
 
 - Press and drag **on an object**: the stroke follows its surface (the hit under the pointer).
-- Press and drag **beside the object** (or in an empty scene): the stroke lies on a **virtual sphere** round the target (T), its faint blue circles show where. It is not part of the model and is never saved as one. `/vv radius 2` sizes it, `/vv sphere` puts it round the current target again.
+- Press and drag **beside the objects** (or in an empty scene): the stroke lies on a **virtual sphere**, made only now (a stroke that starts on an object never makes one), round the orbit mode's centre (else the target, else the view's middle); its faint blue circles show where. It is not part of the model and is never saved as one. `/vv radius 2` sizes it, `/vv sphere` puts it round the current target again.
 - A stroke stays on what it started on. Strokes are orange; **Backspace** undoes the last one.
 
 ## Filling
