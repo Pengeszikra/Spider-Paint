@@ -1079,7 +1079,7 @@
     const ui = zignal(batch((root, changes) => uiRender(root, changes)))({
       view: { frozen: false, smooth: true, studio: true, glow: false, light: true, edges: false, merge: true },
       render: { mode: 'svg', kind: 'webgpu', note: '', why: '' },
-      edit: { mode: 'draw', gizmoLocal: false },
+      edit: { mode: 'idle', gizmoLocal: false },
       paint: { current: 0 },
     });
     window.__booted = true; // (the engine and the module loaded: the check at the end of the page waits for the scene, not for this)
@@ -6814,12 +6814,12 @@
         let sawPts = []; // saw mode: up to 3 points { p, n } (n: the face normal where it was put, when known)
     // What the mouse does in edit mode, as in Blender: V draws lines (nothing can be moved while drawing); 1 moves points,
     // 2 moves lines (edges), 3 moves faces.
-    // ui.edit.mode: 'draw' (the default: sketch lines, they do nothing yet) | 'vertex' | 'edge' | 'face' | 'saw' (4) | 'lathe'
+    // ui.edit.mode: 'idle' (the default: nothing chosen yet, V and a drag do not draw) | 'draw' (5: sketch lines) | 'vertex' | 'edge' | 'face' | 'saw' (4) | 'lathe'
     let sketchFrom = null; // draw mode: the point the next V continues from
     let snapV = -1; // the vertex the pointer snaps to (drawing, moving points)
     let snapE = null; // the edge under the pointer (moving lines)
     let snapF = -1; // the face under the pointer (moving faces)
-    const MODES = { lathe: 'lathe (6)', draw: 'sketch (5)', vertex: 'points (1)', edge: 'lines (2)', face: 'faces (3)', saw: 'saw (4)' };
+    const MODES = { idle: 'edit', lathe: 'lathe (6)', draw: 'sketch (5)', vertex: 'points (1)', edge: 'lines (2)', face: 'faces (3)', saw: 'saw (4)' };
     // The selection, as in Blender: points, lines or faces (the mode keys 1 2 3); Shift+click adds or takes one away.
     // vertex: an index · edge: [a, b] with a < b · face: its vertex indices, sorted (so it survives a re-triangulation).
     let sel = { kind: null, items: [] };
@@ -7037,7 +7037,7 @@
       sawPts = [];
       sketchFrom = null;
       xf = null;
-      ui.edit.mode = 'draw';
+      ui.edit.mode = 'idle';
       barNote = '';
       if (!bench.stay) goTo({ center: benchLook(), radius: benchRadius(), yaw, pitch });
       showBar();
@@ -7050,7 +7050,7 @@
       sketchFrom = null;
       sel = emptySel();
       xf = null;
-      ui.edit.mode = 'draw';
+      ui.edit.mode = 'idle';
       bench = null;
       if (b?.fresh) focused = false;
       if (b && !b.stay) goTo(b.fresh ? { ...overview(), yaw: b.cam.yaw, pitch: b.cam.pitch } : { ...b.cam });
@@ -7133,7 +7133,7 @@
       }
       const made = create(`lathe-${shortId()}`, mesh);
       lathePlan = null;
-      ui.edit.mode = 'draw';
+      ui.edit.mode = 'idle';
       showBar();
       noteEdit(`lathe: ${n} segments, ${mesh.faces.length} faces`);
       redraw();
@@ -9892,9 +9892,9 @@
         if (sawPts.length) ((sawPts = []), noteEdit(''), redraw());
         else if (ui.edit.mode === 'lathe') {
           if (lathePlan?.pts.length) ((lathePlan.pts = lathePlan.pts.slice(0, -1)), redraw());
-          else ((lathePlan = null), (ui.edit.mode = 'draw'), showBar(), redraw());
+          else ((lathePlan = null), (ui.edit.mode = 'idle'), showBar(), redraw());
         } else if (sketchFrom) ((sketchFrom = null), redraw());
-        else if (ui.edit.mode !== 'draw') ((ui.edit.mode = 'draw'), (sel = emptySel()), showBar(), redraw());
+        else if (ui.edit.mode !== 'idle') ((ui.edit.mode = 'idle'), (sel = emptySel()), showBar(), redraw());
         else leaveEdit();
       } else if (e.key === 'x') {
         e.preventDefault(); // x alone does nothing: delete is Shift+X
@@ -9905,11 +9905,8 @@
         if (!e.repeat) {
           if (editing && ui.edit.mode === 'lathe') addLathePoint();
           else if (editing && ui.edit.mode === 'saw') addSawPoint(); // only in the saw mode (4) does V saw
-          else if (editing) {
-            // any other mode: V sketches a line (nothing is selected, nothing moves)
-            if (ui.edit.mode !== 'draw') ((ui.edit.mode = 'draw'), (sel = emptySel()), showBar());
-            sketch();
-          } else if (vvHooks.v?.()) {
+          else if (editing && ui.edit.mode === 'draw') sketch(); // V sketches only once the sketch mode (5) is on
+          else if (editing) noteEdit('V draws in the sketch mode: press 5 first'); else if (vvHooks.v?.()) {
             // (VV: a quick second V turns the vector sketch on or off; in it V does nothing else)
           } else if (space() && !drive()) skyLine(); // a star map: V joins two objects' centres
           else spider();
