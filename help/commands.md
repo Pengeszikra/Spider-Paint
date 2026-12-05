@@ -19,6 +19,8 @@ While the box is open the scene feels nothing: keys go to the box, a tap outside
 | `/gpu webgpu · webgl · svg` | the renderer |
 | `/view front · back · left · right · top · bottom · iso` | look at the scene from there |
 | `/zen`, `/fit` | only the model; frame the scene again |
+| `/hud`, `/hud off` | the HUD over the view: two sticks (W A S D · R F [ ]), esc tab t spc (0 among the stars), enter; off: back to the pad and the console |
+| `/store` | the store beside the build (7); again: closed |
 | `/mat name` | choose the material (a list with the colours) |
 | `/add prism · box · cylinder · cone · pyramid · sphere` | a shape of the chosen material floats at the cross: a click sticks it, Enter keeps it (M then puts down more) |
 | `/char [random · panel]` | put a character down (a random one, or the one the Characters panel shows) |

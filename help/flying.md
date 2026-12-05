@@ -22,7 +22,20 @@ With a **target**, W A S D R F move the camera round and towards the target inst
 
 The Enter box takes commands too: see [Commands](commands.md).
 
-## Fingers (touch screens)
+## The HUD (/hud)
+
+`/hud` puts a HUD over the view (`/hud off` takes it away; the browser keeps the choice). It is its own layer: the touch pad and the console are hidden while it is on. Its buttons are see-through, only their rim and label show, in an ink that reads on the background colour.
+
+- top right: **enter** (the Enter box)
+- bottom left: a stick for **W A S D** (forward, back, sideways), bottom right: a stick for **R F [ ]** (up, down, the roll of the starship)
+- in the middle: **esc**, **tab**, **t**, **spc**, and **0** (the orbit) in a star scene
+
+The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
+
+## Fingers (touch screens): off for now
+
+The finger gestures below are switched off (the HUD's sticks do this); they are kept for later.
+
 
 One finger turns the view, as a drag does. More fingers moved together are the camera keys:
 

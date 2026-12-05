@@ -262,12 +262,12 @@
       #storePane { width: 100%; height: var(--splitH, 38vh); border-right: 0; border-bottom: 2px solid #34382f; }
       body.split:not(.nope) #stage, body.split.pwa #stage { top: var(--splitH); left: 0; }
       body.split #hud { top: calc(var(--splitH) + 8px); left: 8px; }
-      body.split.pwa #exaBtn, body.split.pwa #enterBtn { top: calc(var(--splitH) + 8px); }
+      body.split.pwa #enterBtn { top: calc(var(--splitH) + 8px); }
     }
     body.dropping, body.dropping #stage { cursor: copy; }
     body.embed { padding: 0; gap: 0; }
     body.embed #stage { position: fixed; inset: 0; border: 0; border-radius: 0; }
-    body.embed header.bar, body.embed footer, body.embed #pad, body.embed #exaBtn, body.embed #enterBtn, body.embed .side, body.embed #keypanel, body.embed #scrim, body.embed #zenOff { display: none !important; }
+    body.embed header.bar, body.embed footer, body.embed #pad, body.embed #enterBtn, body.embed #gameHud, body.embed .side, body.embed #keypanel, body.embed #scrim, body.embed #zenOff { display: none !important; }
     body.embed::after { content: 'STORE'; position: fixed; right: 12px; top: 10px; z-index: 6; color: #2fb8c0; font: 600 10px var(--font-mono); letter-spacing: 0.2em; pointer-events: none; }
     #palette[hidden] { display: none; }
     #boolq { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 6; max-width: min(92vw, 520px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
@@ -544,15 +544,32 @@
     @media (max-width: 640px) { #flight { top: 96px; } } /* a phone has two buttons up there; a desktop has only the build stamp */
     body.pwa #flight { top: calc(max(8px, env(safe-area-inset-top, 0px)) + clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8 + 8px); right: max(10px, env(safe-area-inset-right, 0px)); font-size: 12px; }
     #enterBtn { display: none; }
-    body.pwa #enterBtn { display: block; position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(8px, env(safe-area-inset-right, 0px)) + clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9 + 6px); width: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9); height: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8); padding: 0; border-radius: 12px; font-size: 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
+    body.pwa #enterBtn { display: block; position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); width: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9); height: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8); padding: 0; border-radius: 12px; font-size: 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
+    /* The HUD (/hud, /hud off): its own layer over the 3D view, apart from the touch pad (which it hides with the console
+       while it is on). See-through buttons: only their rim and label, in --hudInk, the ink that reads on the sky (showBackdrop). */
+    #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
+    body.hud #gameHud { display: block; }
+    body.hud header.bar, body.hud footer, body.hud #pad, body.hud #enterBtn, body.hud #editbar, body.hud #zenOff { display: none !important; }
+    #gameHud button { pointer-events: auto; background: transparent; color: inherit; border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: inherit; text-transform: none; padding: 0 12px; min-width: 52px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
+    #gameHud .enter { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); }
+    #gameHud .mid { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; }
+    #gameHud .mid button[data-key='0'] { display: none; }
+    #gameHud.space .mid button[data-key='0'] { display: block; }
+    #gameHud .stick { position: absolute; bottom: max(14px, env(safe-area-inset-bottom, 0px)); width: clamp(110px, 30vmin, 170px); aspect-ratio: 1; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: auto; touch-action: none; }
+    #gameHud .stick.l { left: max(14px, env(safe-area-inset-left, 0px)); }
+    #gameHud .stick.r { right: max(14px, env(safe-area-inset-right, 0px)); }
+    #gameHud .stick i { position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; margin: -19% 0 0 -19%; border: 1.5px solid currentColor; border-radius: 50%; }
+    #gameHud .stick.held i { background: color-mix(in srgb, currentColor 18%, transparent); }
+    #gameHud .stick b { position: absolute; inset: -1.6em 0 auto; text-align: center; font-size: 10px; font-weight: 600; opacity: 0.8; }
+    body.hud #flight { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); } /* (under the HUD's Enter) */
+    @media (max-width: 520px) { #gameHud .mid { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + clamp(110px, 30vmin, 170px) + 22px); } } /* a phone: the middle row goes over the sticks */
     #vr { display: none; position: fixed; inset: 0; z-index: 30; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
     #vr.on { display: flex; }
     #vr .eye { position: relative; flex: 1 1 50%; height: 100%; overflow: hidden; }
     #vr canvas { display: block; width: 100%; height: 100%; }
     #vr .eye::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #4aa3ff; box-shadow: 0 0 0 1px #000a; }
     #vr .eye b { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; font: 600 13px var(--font-mono); color: #cfe3ff; }
-    #exaBtn { display: none; }
-    body.pwa #exaBtn { display: block; position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); width: calc(var(--k, 44px) * 0.9); height: calc(var(--k, 44px) * 0.8); padding: 0; border-radius: 12px; font-size: 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
     #stage.frozen::after { content: ''; position: absolute; inset: 5px; border: 3px dashed #4aa3ff; border-radius: 0; pointer-events: none; z-index: 4; }
     #editSw.on,
     #freeze.on { background: var(--red); color: #1b0803; box-shadow: 0 3px 0 #8a2a0f, 0 6px 10px #0009; }
@@ -561,11 +578,6 @@
     #loader.on { display: flex; }
     #loader i { width: 38px; height: 38px; border-radius: 50%; border: 4px solid #fff3; border-top-color: var(--teal); animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    #exaMenu { display: none; position: fixed; inset: 0; z-index: 7; align-items: center; justify-content: center; pointer-events: none; }
-    #exaMenu.open { display: flex; }
-    #exaMenu .box { pointer-events: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 200px; background: #151515; border-radius: 16px; box-shadow: 0 10px 40px #000a; }
-    #exaMenu .box b { color: var(--cream); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
-    #exaMenu button { width: auto; height: auto; padding: 14px 18px; font-size: 18px; }
     #pad button small { display: block; font-size: 0.62em; opacity: 0.7; font-weight: 500; margin-top: 2px; }
 
     #vec { display: none; }
@@ -1151,6 +1163,7 @@
     let pitch = START.pitch;
     let roll = 0; // the starship's bank round the view axis (radians; positive: right); 0 outside the starship
     const rollKeys = new Set(); // -1 ([ / ő), +1 (] / ú) while held
+    let rollStick = 0; // -1 .. 1: the HUD's right stick (or a game controller) sideways
     const ROLL_RATE = Math.PI / 3; // rad/s while a roll key is held
     let pointer = null; // last pointer position, client pixels
     let hit = null; // the surface under the pointer in the last drawn frame
@@ -2133,8 +2146,8 @@
       if (!findBox.hidden) return; // searching (Enter): everything holds still until a target is taken or the box closes
       if (drive()) return stepCar(dt, now);
       if (!space()) roll = 0;
-      else if (rollKeys.size) {
-        let d = 0;
+      else if (rollKeys.size || rollStick) {
+        let d = rollStick; // (the HUD's right stick sideways: as much roll as it is pushed)
         for (const k of rollKeys) d += k;
         roll = wrapPitch(roll + d * ROLL_RATE * (xrState.session ? XR_ROLL_SOFT : 1) * dt); // (in the headset gentler: a turning horizon sickens)
         redraw();
@@ -2618,7 +2631,7 @@
     // a tap (or wheel) outside the box: the scene does not get it, the box closes; the pad's buttons still work (they send keys)
     findHooks.outside = (e) => {
       const t = e.target;
-      if (t instanceof Node && (findBox.contains(t) || t.closest?.('#pad, #enterBtn'))) return;
+      if (t instanceof Node && (findBox.contains(t) || t.closest?.('#pad, #enterBtn, #gameHud'))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.type === 'pointerdown') closeFind();
@@ -2965,8 +2978,9 @@
       if (k) rollKeys.add(k);
       redraw();
     };
+    const FINGER_GESTURES = false; // off for now (2026-12-05): the HUD's sticks do this (/hud)
     stage.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch' || drive()) return;
+      if (!FINGER_GESTURES || e.pointerType !== 'touch' || drive()) return;
       fingersOn.set(e.pointerId, [e.clientX, e.clientY]);
       if (fingersOn.size === 1) return void (gest = { n: 1, t0: performance.now(), moved: 0, max: 1, ending: false });
       if (!gest || gest.ending) return;
@@ -3929,6 +3943,8 @@
       // a strong colour (red, magenta, a deep blue): white and pale yellow, the theme's muted tones would sink into it
       document.body.classList.toggle('vivid-sky', lum <= 0.3 && Math.max(...rgbNow) - Math.min(...rgbNow) > 0.35);
       stage.style.background = bgColor || !ui.view.light ? backdropHex() : '';
+      // the HUD's ink: dark over a pale sky, white over a strong colour, the cream of the theme over a dark one
+      document.documentElement.style.setProperty('--hudInk', lum > 0.3 ? '#1b1c17' : Math.max(...rgbNow) - Math.min(...rgbNow) > 0.35 ? '#ffffff' : '#f2ead3');
       redraw();
     };
     // named skies for /bgcolor and the MCP view_air tool
@@ -6050,7 +6066,6 @@
     };
     // one side panel at a time (and not under the phone's scene menu)
     const openSide = (el, on = el.hidden) => {
-      document.getElementById('exaMenu')?.classList.remove('open');
       for (const p of sidePanels) p.hidden = p !== el || !on;
     };
     document.getElementById('palClose').addEventListener('click', closeSide);
@@ -9648,6 +9663,98 @@
     document.getElementById('delete').addEventListener('click', remove);
     document.getElementById('travel').addEventListener('click', travelTo);
 
+    // ---- The HUD (/hud, /hud off; kept in the browser): its own layer over the 3D view, apart from the touch pad and the console
+    // (they are hidden while it is on). Top right: Enter. Bottom: two sticks and a row of keys.
+    //   left stick:  forward / back and sideways (what W S and A D do), right stick: up / down and the roll (R F and [ ])
+    // The sticks are not keys: they set the speed levels as far as they are pushed (a little: slow, to the rim: fast) and let
+    // them go to zero when released, as a game controller's stick does; hudStick() is where a controller can feed them too.
+    // The keys in the middle (Esc, Tab, T, Space, and 0 in a star scene: the orbit) are pressed as keys.
+    const STICK_LEVEL = 6; // the speed level at the rim (pace(6) is about 34 times UNIT)
+    const STICK_DEAD = 0.12; // the middle that does nothing (a resting thumb)
+    const gameHudEl = document.createElement('div');
+    gameHudEl.id = 'gameHud';
+    gameHudEl.innerHTML = `<button type="button" class="enter" data-key="Enter">enter</button>
+      <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
+      <div class="mid"><button type="button" data-key="Escape">esc</button><button type="button" data-key="Tab">tab</button><button type="button" data-key="t">t</button><button type="button" data-key=" ">spc</button><button type="button" data-key="0" title="the orbit (in a star scene)">0</button></div>
+      <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>`;
+    document.body.append(gameHudEl);
+    const hudPress = (key) => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+    };
+    for (const b of gameHudEl.querySelectorAll('button[data-key]'))
+      b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudPress(b.dataset.key)));
+    // a stick's push (x right, y up, each -1 .. 1) -> the camera: 'move' f and r, 'lift' u and the roll
+    const hudLevel = (axis, v) => {
+      if (ui.view.frozen || drive()) return;
+      if (v && level[axis] === 0) {
+        throttle = 1;
+        if (!locked || (space() && !orbitOn())) enterFly();
+      }
+      level[axis] = v;
+      redraw();
+    };
+    const hudStick = (which, x, y) => {
+      const shape = (v) => (Math.abs(v) < STICK_DEAD ? 0 : (Math.sign(v) * (Math.abs(v) - STICK_DEAD)) / (1 - STICK_DEAD));
+      x = shape(x);
+      y = shape(y);
+      if (which === 'move') (hudLevel('f', y * STICK_LEVEL), hudLevel('r', x * STICK_LEVEL));
+      else {
+        hudLevel('u', y * STICK_LEVEL);
+        rollStick = space() ? x : 0; // (the roll is the starship's, as [ ] are)
+        redraw();
+      }
+    };
+    for (const [cls, which] of [['l', 'move'], ['r', 'lift']]) {
+      const el = gameHudEl.querySelector(`.stick.${cls}`);
+      const knob = el.querySelector('i');
+      let id = null;
+      const at = (e) => {
+        const r = el.getBoundingClientRect();
+        const R = r.width / 2;
+        let x = (e.clientX - (r.left + R)) / R;
+        let y = (e.clientY - (r.top + R)) / R;
+        const len = Math.hypot(x, y);
+        if (len > 1) ((x /= len), (y /= len));
+        knob.style.transform = `translate(${x * R * 0.62}px, ${y * R * 0.62}px)`;
+        hudStick(which, x, -y);
+      };
+      el.addEventListener('pointerdown', (e) => {
+        if (id !== null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        id = e.pointerId;
+        el.setPointerCapture?.(e.pointerId);
+        el.classList.add('held');
+        at(e);
+      });
+      el.addEventListener('pointermove', (e) => e.pointerId === id && at(e));
+      const off = (e) => {
+        if (e.pointerId !== id) return;
+        id = null;
+        el.classList.remove('held');
+        knob.style.transform = '';
+        hudStick(which, 0, 0);
+      };
+      el.addEventListener('pointerup', off);
+      el.addEventListener('pointercancel', off);
+      el.addEventListener('lostpointercapture', off);
+    }
+    let hudTimer = 0;
+    const setHud = (on) => {
+      document.body.classList.toggle('hud', on);
+      try {
+        on ? localStorage.setItem('3draft.hud', '1') : localStorage.removeItem('3draft.hud');
+      } catch {}
+      clearInterval(hudTimer);
+      if (on) hudTimer = setInterval(() => gameHudEl.classList.toggle('space', space()), 400); // (0, the orbit: only among the stars)
+      gameHudEl.classList.toggle('space', on && space());
+      redraw();
+    };
+    try {
+      if (localStorage.getItem('3draft.hud') === '1') setHud(true);
+    } catch {}
+
     // The touch pad of the installed app: every button does what its key does.
     // It is built once, the first time the app look is wanted: in the installed app (or ?pwa), and in any window that is as narrow
     // as a phone (also a desktop window dragged narrow), where it follows the width live.
@@ -9686,58 +9793,7 @@
         }
         return g;
       };
-      // Exa: a menu in the middle with the starting scenes; a choice clears the scene and puts the chosen one in
-      const exaMenu = document.createElement('div');
-      exaMenu.id = 'exaMenu';
-      const box = document.createElement('div');
-      box.className = 'box';
-      box.innerHTML = '<b>Scene</b>';
-      const swap = document.createElement('button');
-      swap.type = 'button';
-      swap.className = 'teal';
-      swap.textContent = document.body.classList.contains('split') ? 'close store' : 'store';
-      swap.addEventListener('click', () => {
-        exaMenu.classList.remove('open');
-        toggleStore(); // on the phone the console is hidden: the build / store switch lives here
-        swap.textContent = document.body.classList.contains('split') ? 'close store' : 'store';
-      });
-      box.append(swap);
-      MODELS_INDEX.then((idx) => { for (const name of idx.menu ?? ['empty']) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'cream';
-        b.textContent = name;
-        b.addEventListener('click', async () => {
-          exaMenu.classList.remove('open');
-          if (name === 'empty') return clearScene();
-          loader.querySelector('span').textContent = `loading ${name}`;
-          loader.classList.add('on');
-          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // let the spinner paint first
-          try {
-            clearScene();
-            await addExample(name);
-          } finally {
-            loader.classList.remove('on');
-          }
-        });
-        box.append(b);
-      } });
-      exaMenu.append(box);
-      document.body.append(exaMenu);
-      const exaBtn = document.createElement('button');
-      exaBtn.id = 'exaBtn';
-      exaBtn.type = 'button';
-      exaBtn.className = 'red';
-      exaBtn.textContent = 'Exa';
-      exaBtn.style.setProperty('--k', getComputedStyle(padEl).getPropertyValue('--k'));
-      exaBtn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        swap.textContent = document.body.classList.contains('split') ? 'close store' : 'store';
-        closeSide();
-        exaMenu.classList.toggle('open');
-      });
-      document.body.append(exaBtn);
-      // Enter (where VR was): the find box, in Q it makes the sketch / saws / turns the lathe, while moving it confirms
+      // Enter (top right): the find box, in Q it makes the sketch / saws / turns the lathe, while moving it confirms
       const enterBtn = document.createElement('button');
       enterBtn.id = 'enterBtn';
       enterBtn.type = 'button';
@@ -10877,6 +10933,12 @@
           return `view: ${a}`;
         } },
         { names: ['zen'], hint: 'only the model (Z)', run: () => toggleZen() },
+        { names: ['hud'], hint: 'the HUD over the view: two sticks (W A S D · R F [ ]), Esc Tab T Space, Enter; /hud off: back', free: true, choices: () => [{ label: 'on', value: 'on', right: document.body.classList.contains('hud') ? 'now' : '' }, { label: 'off', value: 'off', right: document.body.classList.contains('hud') ? '' : 'now' }], run: (a) => {
+          const off = /^\s*off\s*$/i.test(String(a ?? ''));
+          setHud(!off);
+          return off ? 'HUD: off' : 'HUD: on (/hud off: back)';
+        } },
+        { names: ['store'], hint: 'the store beside the build (7); again: back', run: () => (toggleStore(), document.body.classList.contains('split') ? 'store: open' : 'store: closed') },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
         { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it)', choices: () => materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })), run: (a) => {
           ui.paint.current = Number(a);

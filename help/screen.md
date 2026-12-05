@@ -6,7 +6,7 @@
 - **Middle:** the 3D view, full screen. The **cross** follows the surface under the pointer; most keys act on what is under it.
 - **Bottom (desktop):** the console. Its panels are `make`, `view`, `scene`, `sys`; in edit mode `make` and `scene` are replaced by `edit`.
 - **Side panel:** the material palette (**P**) and this help (**?**) open on the right, one at a time. **Esc** closes it.
-- **Phone:** no console; the fly pad has the keys, **Exa** opens the scene menu (also the store switch; on the phone the store takes the top part of the screen).
+- **Phone:** no console; the fly pad has the keys, **⏎** (top right) opens the Enter box: `/load` a scene, `/store` the store (on the phone it takes the top part of the screen), `/hud` the HUD.
 
 ## Console
 
