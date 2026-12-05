@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT=dirname(fileURLToPath(import.meta.url));
 // Shared modules outside mcp/ that the model may use (pure code, no I/O): the modular characters' composer.
-const SHARED=new Set([resolve(ROOT,'../src/modular-characters/compose.mjs')]);
+const SHARED=new Set([resolve(ROOT,'../src/modular-characters/compose.mjs'),resolve(ROOT,'../src/vv/vv.mjs')]);
 const ENGINE={
   skyScene:'sky.js',SKY_TYPES:'sky.js',instantiate:'instances.js',
   box:'mesh.js',extrude:'mesh.js',faceNormal:'mesh.js',faceCenter:'mesh.js',

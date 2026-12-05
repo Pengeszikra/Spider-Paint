@@ -8,6 +8,7 @@ import { BUILTIN_MATERIALS, MATERIAL_KEYS } from './materials.js';
 import { resolve, relative, isAbsolute, extname } from 'node:path';
 import { skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
+import { vvFill, fitSphere, meshRaycast } from '../src/vv/vv.mjs';
 
 export class ToolError extends Error {}
 const fail = (message) => {
@@ -72,6 +73,8 @@ const extent = (mesh) => {
 };
 
 // ---- vectors, rotations and a ray cast, for place_on (the G G of the viewer) and the rotations of transform
+const vadd = (a, b) => a.map((v, i) => v + b[i]);
+const vlen = (a) => Math.hypot(a[0], a[1], a[2]);
 const vsub = (a, b) => a.map((v, i) => v - b[i]);
 const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -690,6 +693,84 @@ export const createScene = () => {
         const whole = merge(...members.map((n) => objects.get(n)));
         const ext = extent(whole);
         return { name: a.name, group: a.name, members, pose, spec: sel, height: r6(ext.max[1] - ext.min[1]), reference_height: r6(height * scale), ...ext, ...(surface ? { surface: { object: surface.object, point: rv(surface.point) } } : {}) };
+      },
+    },
+    {
+      name: 'vv_fill',
+      description: 'VV, vector sketch and surface fill: give only the boundary lines, the engine makes the topology. `strokes` are lines of 3D points (any density, they need not meet exactly: ends within `tolerance` are joined, a loose end near a line lands on it, crossings are split, overshoots trimmed, gaps up to `gap` bridged; wider gaps stay open) drawn on a carrier surface: `on` an object (a sphere such as the globe is found and filled on the true sphere; any other mesh is followed by casting onto it), a virtual `sphere` { center, radius } (not part of the model) or a `plane` { point, normal }. The region round the fill point `at` (the smallest closed one; parts inside it become holes) is filled with QUADS ONLY (cells of about `cell`), following the carrier (also curved: the points stand on the sphere / the mesh), floating `lift` over it. `extrude` makes it a solid (walls only along the contour): mode directional (along `direction`), normal (the patch normals) or radial (away from `center`, default the sphere centre). The result is a new object `name`: a plain editable mesh (grab, extrude, bevel, select…). Returns the quad count and the topology check.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: nameSchema,
+          strokes: { type: 'array', items: { type: 'array', items: vec3Schema, minItems: 2 }, minItems: 1, description: 'the boundary lines: each [[x,y,z], ...] on (or near) the carrier' },
+          at: { ...vec3Schema, description: 'the fill point: a point on the carrier inside the region to fill' },
+          on: { description: 'the carrier object (or objects): the lines lie on its surface', oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
+          sphere: { type: 'object', properties: { center: vec3Schema, radius: { type: 'number' } }, required: ['center', 'radius'], description: 'a virtual drawing sphere (not in the model), e.g. round the target' },
+          plane: { type: 'object', properties: { point: vec3Schema, normal: vec3Schema }, required: ['point', 'normal'], description: 'a drawing plane' },
+          tolerance: { type: 'number', description: 'how far apart line ends (and an end from a line) may be and still meet, model units; default 1.5 % of the sketch size' },
+          gap: { type: 'number', description: 'the widest gap bridged between two loose ends; default 2 × tolerance' },
+          cell: { type: 'number', description: 'the quads\' size; default 1/12 of the sketch size' },
+          lift: { type: 'number', description: 'how far the fill floats over the carrier (no z-fighting); default cell / 50; 0: exactly on it' },
+          extrude: { type: 'object', properties: { mode: { type: 'string', enum: ['directional', 'normal', 'radial'] }, distance: { type: 'number' }, direction: vec3Schema, center: vec3Schema }, required: ['distance'], description: 'make it a solid of quads' },
+          mat: matSchema,
+          color: colorSchema,
+          replace: replaceSchema,
+        },
+        required: ['name', 'strokes', 'at'],
+      },
+      run: (a) => {
+        name(a.name);
+        if (objects.has(a.name) && !a.replace) fail(`"${a.name}" already exists; pass replace: true to overwrite it, or pick another name.`);
+        if (!Array.isArray(a.strokes) || !a.strokes.length) fail('strokes: at least one line of points');
+        const strokes = a.strokes.map((s, i) => {
+          if (!Array.isArray(s) || s.length < 2) fail(`strokes[${i}]: at least two points`);
+          return s.map((p, k) => vec3(p, `strokes[${i}][${k}]`));
+        });
+        const at = vec3(a.at, 'at');
+        const kinds = [a.on !== undefined, a.sphere !== undefined, a.plane !== undefined].filter(Boolean).length;
+        if (kinds !== 1) fail('give exactly one carrier: on (an object), sphere or plane');
+        let surface;
+        let carrier = null;
+        if (a.sphere) surface = { kind: 'sphere', center: vec3(a.sphere.center, 'sphere.center'), radius: number(a.sphere.radius, 'sphere.radius', { min: 1e-9 }) };
+        else if (a.plane) surface = { kind: 'plane', point: vec3(a.plane.point, 'plane.point'), normal: vnorm(vec3(a.plane.normal, 'plane.normal')) };
+        else {
+          const names = [a.on].flat();
+          carrier = merge(...names.map((n) => need(n)));
+          const fit = carrier.positions.length >= 8 ? fitSphere(carrier.positions) : null;
+          if (fit && fit.rms < 2e-3) surface = { kind: 'sphere', center: fit.center, radius: fit.radius };
+          else {
+            // the side to face: the normal of the carrier's face nearest the fill point
+            let best = null;
+            carrier.faces.forEach((f) => {
+              const pts = f.v.map((k) => carrier.positions[k]);
+              const c = pts.reduce((s2, p) => vadd(s2, p), [0, 0, 0]).map((x) => x / pts.length);
+              const d = vlen(vsub(c, at));
+              if (!best || d < best.d) best = { d, n: vnorm(faceNormal(pts)) };
+            });
+            surface = { kind: 'mesh', raycast: meshRaycast(carrier), toward: best?.n ?? [0, 1, 0] };
+          }
+        }
+        const all = strokes.flat();
+        const lo = [0, 1, 2].map((i) => Math.min(...all.map((p) => p[i]))), hi = [0, 1, 2].map((i) => Math.max(...all.map((p) => p[i])));
+        const size = Math.max(1e-9, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
+        const tolerance = number(a.tolerance, 'tolerance', { min: 1e-12, fallback: size * 0.015 });
+        const cell = number(a.cell, 'cell', { min: 1e-12, fallback: size / 12 });
+        const lift = a.lift === undefined ? undefined : number(a.lift, 'lift');
+        const gap = a.gap === undefined ? undefined : number(a.gap, 'gap', { min: 0 });
+        let extrudeOpt = null;
+        if (a.extrude) {
+          const ex = a.extrude;
+          if (ex.mode !== undefined && !['directional', 'normal', 'radial'].includes(ex.mode)) fail('extrude.mode: directional, normal or radial');
+          extrudeOpt = { mode: ex.mode ?? (surface.kind === 'sphere' ? 'radial' : 'normal'), distance: number(ex.distance, 'extrude.distance'), ...(ex.direction ? { direction: vec3(ex.direction, 'extrude.direction') } : {}), ...(ex.center ? { center: vec3(ex.center, 'extrude.center') } : {}) };
+        }
+        const style = a.mat !== undefined ? ((m) => ({ mat: m.name, color: m.color }))(matNamed(a.mat)) : { color: color(a.color ?? '#d9cfb8') };
+        const r = vvFill({ surface, strokes, at, tolerance, gap, cell, lift, extrude: extrudeOpt, style });
+        if (r.error) fail(`vv_fill: ${r.error}`);
+        if (!r.check.ok) fail(`vv_fill: the quads did not pass the check (${r.check.problems.join('; ')}); try another cell size`);
+        const mesh = { positions: r.mesh.positions.map((p) => p.map(r6)), faces: r.mesh.faces };
+        objects.set(a.name, mesh);
+        dropLinks(a.name);
+        return { ...summary(a.name, mesh), quads: r.quads, carrier: surface.kind, holes: r.region.holes.length, contour_loops: r.check.loops, tolerance: r6(tolerance), cell: r6(cell), ...(r.misses ? { off_carrier_points: r.misses } : {}) };
       },
     },
     {
