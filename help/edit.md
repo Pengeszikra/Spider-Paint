@@ -56,3 +56,5 @@ Put the cross on a figure (or target it with T) and press **J**. The figure must
 | J, Esc | Leave: the figure goes back as it was |
 
 Flying, targeting and the view switches work as usual; freeze (;) holds the walk. Keys that would change the figure (Q, G, M, O, U, Shift+X) wait until you leave. A kept pose is a new shape: posing it again reads a new skeleton off it, which works while the arms still hang and the feet are still the lowest points. If the object is not a figure, a note says what is missing. The **Betterman** example is made for this.
+
+On a touch screen: with `/hud` on, the edit mode has a tool column and the 1 2 3 / X Y Z row; an armed tool (G R S E, bevel, loop cut) is done by a drag on the view. See [Flying: the HUD](flying.md).

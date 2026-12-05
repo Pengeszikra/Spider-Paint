@@ -32,6 +32,8 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
 
+**In the edit mode (Q)** the HUD is laid out as Blender's touch layout. Along the top: **1 2 3** (points, lines, faces) and **X Y Z** (an axis lock that stays on for the next drags; tap again: off). On the left a tool column: **sel** (a tap picks, a drag turns the view), **G** move, **R** turn, **S** size, **E** extrude, **⌃B** bevel, **⌃R** loop cut: an armed tool is done by a drag on the view (the press starts it where the finger is, the lift confirms it). Then the one-tap keys: **4** saw, **5** draw, **6** lathe, **F** fill, **M** mirror, **N** flip, **⇧X** delete, **A** all, **U** undo, **Q** leave. The edit's note line sits above the middle keys.
+
 ## Fingers (touch screens): off for now
 
 The finger gestures below are switched off (the HUD's sticks do this); they are kept for later.

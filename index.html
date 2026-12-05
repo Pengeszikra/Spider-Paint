@@ -549,7 +549,7 @@
        while it is on). See-through buttons: only their rim and label, in --hudInk, the ink that reads on the sky (showBackdrop). */
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
-    body.hud header.bar, body.hud footer, body.hud #pad, body.hud #enterBtn, body.hud #editbar, body.hud #zenOff { display: none !important; }
+    body.hud header.bar, body.hud footer, body.hud #pad, body.hud #enterBtn, body.hud #zenOff { display: none !important; }
     #gameHud button { pointer-events: auto; background: transparent; color: inherit; border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: inherit; text-transform: none; padding: 0 12px; min-width: 52px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .enter { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); }
@@ -564,6 +564,20 @@
     #gameHud .stick b { position: absolute; inset: -1.6em 0 auto; text-align: center; font-size: 10px; font-weight: 600; opacity: 0.8; }
     body.hud #flight { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); } /* (under the HUD's Enter) */
     @media (max-width: 520px) { #gameHud .mid { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + clamp(110px, 30vmin, 170px) + 22px); } } /* a phone: the middle row goes over the sticks */
+    /* the HUD in the edit mode (Q), as Blender's touch layout: a tool column on the left (a tool is armed, then a drag on the view
+       does it: the press starts it where the finger is, the lift confirms it), the select modes and axis locks along the top */
+    #gameHud .etools, #gameHud .etop { display: none; position: absolute; gap: 6px; }
+    #gameHud.editing .etools { display: grid; left: max(10px, env(safe-area-inset-left, 0px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 40px); grid-auto-columns: 44px; height: calc(100dvh - 52px - clamp(110px, 30vmin, 170px) - 60px); }
+    #gameHud.editing .etop { display: flex; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
+    #gameHud .etools button, #gameHud .etop button { min-width: 0; width: 42px; height: 40px; padding: 0; font-size: 12px; }
+    #gameHud .etop i { width: 6px; }
+    #gameHud button.on { background: color-mix(in srgb, currentColor 26%, transparent); }
+    #gameHud button small { display: block; font-size: 8px; font-weight: 500; opacity: 0.75; margin-top: -2px; }
+    body.hud.editing #hud, body.hud.editing #flight { visibility: hidden; } /* (the edit HUD takes the corners) */
+    body.hud #editbar { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 52px); left: calc(50% + 30px); max-width: calc(100vw - 140px); color: var(--hudInk); } /* the edit's note line: above the middle keys, clear of the tool column */
+    body.hud #editbar, body.hud #editbar b { color: var(--hudInk); }
+    body.hud #editbar .modes { display: none; } /* (the HUD's 1 2 3 show the mode) */
+    @media (max-width: 520px) { body.hud #editbar { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + clamp(110px, 30vmin, 170px) + 74px); } }
     #vr { display: none; position: fixed; inset: 0; z-index: 30; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
     #vr.on { display: flex; }
     #vr .eye { position: relative; flex: 1 1 50%; height: 100%; overflow: hidden; }
@@ -9676,14 +9690,100 @@
     gameHudEl.innerHTML = `<button type="button" class="enter" data-key="Enter">enter</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="mid"><button type="button" data-key="Escape">esc</button><button type="button" data-key="Tab">tab</button><button type="button" data-key="t">t</button><button type="button" data-key=" ">spc</button><button type="button" data-key="0" title="the orbit (in a star scene)">0</button></div>
-      <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>`;
+      <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
+      <div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div>
+      <div class="etools">
+        <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
+        <button type="button" data-tool="g" title="move: drag">G<small>move</small></button>
+        <button type="button" data-tool="r" title="rotate: drag round it">R<small>turn</small></button>
+        <button type="button" data-tool="s" title="scale: drag away / in">S<small>size</small></button>
+        <button type="button" data-tool="e" title="extrude: drag">E<small>extr</small></button>
+        <button type="button" data-tool="bevel" title="bevel: drag">⌃B<small>bevel</small></button>
+        <button type="button" data-tool="loop" title="loop cut: drag on a line">⌃R<small>loop</small></button>
+        <button type="button" data-key="4" title="saw: 2 or 3 points, then enter">4<small>saw</small></button>
+        <button type="button" data-key="5" title="sketch: lines on the surface, then enter">5<small>draw</small></button>
+        <button type="button" data-key="6" title="lathe">6<small>lathe</small></button>
+        <button type="button" data-key="f" title="fill the hole of the picked points">F<small>fill</small></button>
+        <button type="button" data-key="m" title="mirror">M<small>mirr</small></button>
+        <button type="button" data-act="flip" title="flip the faces (Alt+N)">N<small>flip</small></button>
+        <button type="button" data-key="X" data-shift="1" title="delete the picked">⇧X<small>del</small></button>
+        <button type="button" data-key="a" title="all (again: none)">A<small>all</small></button>
+        <button type="button" data-key="u" title="undo">U<small>undo</small></button>
+        <button type="button" data-key="q" title="leave the edit mode">Q<small>exit</small></button>
+      </div>`;
     document.body.append(gameHudEl);
     const hudPress = (key) => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
       document.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
     };
     for (const b of gameHudEl.querySelectorAll('button[data-key]'))
-      b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudPress(b.dataset.key)));
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (b.dataset.shift) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.key, shiftKey: true, bubbles: true, cancelable: true }));
+          document.dispatchEvent(new KeyboardEvent('keyup', { key: b.dataset.key, shiftKey: true, bubbles: true, cancelable: true }));
+        } else hudPress(b.dataset.key);
+        hudEditShow();
+      });
+    // The edit HUD (Q with the HUD on): a tool is armed (sel: none), and then a drag on the view does it: the press starts it
+    // where the finger is (after a frame, so what is under the finger is known), the drag moves it, the lift confirms it.
+    // An axis lock (X Y Z) stays on for the next drags until it is tapped again.
+    let hudTool = 'select';
+    let hudAxis = null;
+    let hudDrag = null; // { id } while a finger does the armed tool
+    const hudToolStart = (tool) => {
+      const ctrl = (key) => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }));
+        document.dispatchEvent(new KeyboardEvent('keyup', { key, ctrlKey: true, bubbles: true, cancelable: true }));
+      };
+      if (tool === 'bevel') ctrl('b');
+      else if (tool === 'loop') ctrl('r');
+      else hudPress(tool);
+      if (xf && hudAxis) hudPress(hudAxis);
+    };
+    const hudEditShow = () => {
+      gameHudEl.classList.toggle('editing', Boolean(editing));
+      for (const b of gameHudEl.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === hudTool);
+      for (const b of gameHudEl.querySelectorAll('[data-mode]')) b.classList.toggle('on', Boolean(editing) && ui.edit.mode === b.dataset.mode);
+      for (const b of gameHudEl.querySelectorAll('[data-axis]')) b.classList.toggle('on', b.dataset.axis === hudAxis);
+    };
+    for (const b of gameHudEl.querySelectorAll('[data-tool]'))
+      b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), (hudTool = b.dataset.tool), hudEditShow()));
+    for (const b of gameHudEl.querySelectorAll('[data-mode]'))
+      b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudPress(String(['vertex', 'edge', 'face'].indexOf(b.dataset.mode) + 1)), hudEditShow()));
+    for (const b of gameHudEl.querySelectorAll('[data-axis]'))
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        hudAxis = hudAxis === b.dataset.axis ? null : b.dataset.axis;
+        if (xf) hudPress(b.dataset.axis); // (a lock tapped during a drag goes to it now)
+        hudEditShow();
+      });
+    gameHudEl.querySelector('[data-act="flip"]').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), editing && flipNormals()));
+    stage.addEventListener('pointerdown', (e) => {
+      if (!document.body.classList.contains('hud') || !editing || hudTool === 'select' || xf || hudDrag || e.button) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      pointer = { x: e.clientX, y: e.clientY };
+      stage.setPointerCapture?.(e.pointerId);
+      hudDrag = { id: e.pointerId };
+      redraw();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!hudDrag || hudDrag.id !== e.pointerId) return;
+        hudToolStart(hudTool);
+        if (!xf) hudDrag = null; // (nothing picked: the note says what to do)
+      }));
+    }, true);
+    const hudDragEnd = (e) => {
+      if (!hudDrag || e.pointerId !== hudDrag.id) return;
+      hudDrag = null;
+      e.stopImmediatePropagation();
+      if (xf) (e.type === 'pointerup' ? xfConfirm() : xfCancel());
+      redraw();
+    };
+    stage.addEventListener('pointerup', hudDragEnd, true);
+    stage.addEventListener('pointercancel', hudDragEnd, true);
     // a stick's push (x right, y up, each -1 .. 1) -> the camera: 'move' f and r, 'lift' u and the roll
     const hudLevel = (axis, v) => {
       if (ui.view.frozen || drive()) return;
@@ -9747,7 +9847,7 @@
         on ? localStorage.setItem('3draft.hud', '1') : localStorage.removeItem('3draft.hud');
       } catch {}
       clearInterval(hudTimer);
-      if (on) hudTimer = setInterval(() => gameHudEl.classList.toggle('space', space()), 400); // (0, the orbit: only among the stars)
+      if (on) hudTimer = setInterval(() => (gameHudEl.classList.toggle('space', space()), hudEditShow()), 400); // (0, the orbit: only among the stars; Q)
       gameHudEl.classList.toggle('space', on && space());
       redraw();
     };
