@@ -556,7 +556,12 @@
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .enter { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
-    #gameHud .mid { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 264px; height: 118px; }
+    #gameHud .mid { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 268px; height: 120px; }
+    /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
+    #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+    #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
+    #gameHud .swatches button.on { background: var(--c); outline: 2px solid currentColor; outline-offset: 3px; }
+    #gameHud .swatches button.more { background: transparent; font-size: 12px; }
     #gameHud .mid button { position: absolute; left: var(--x); top: var(--y); width: var(--d, 48px); height: var(--d, 48px); min-width: 0; padding: 0; border-radius: 50%; }
     #gameHud .mid button[data-key='0'] { display: none; }
     #gameHud.space .mid button[data-key='0'] { display: block; }
@@ -8895,6 +8900,8 @@
     stage.addEventListener('pointerdown', (e) => {
       clearOnUp = null;
       pointer = { x: e.clientX, y: e.clientY };
+      // a finger (a pen) has no hover: what is under it (the hit, the point / line / face to pick) is found now, with a frame
+      if (e.pointerType !== 'mouse' && editing && !xf && !xrState.session) draw();
       if (selecting) {
         e.preventDefault();
         selecting.pts = [{ x: e.clientX, y: e.clientY }];
@@ -9705,8 +9712,9 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<button type="button" class="enter" data-key="Enter">enter</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:58px">esc</button><button type="button" data-key="Tab" style="--x:46px;--y:12px">tab</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:106px;--y:0px;--d:52px">Q</button><button type="button" data-key="t" style="--x:168px;--y:14px">t</button><button type="button" data-key=" " style="--x:206px;--y:62px;--d:58px">spc</button><button type="button" data-key="0" title="the orbit (in a star scene)" style="--x:110px;--y:66px">0</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:60px">esc</button><button type="button" data-key="Tab" style="--x:40px;--y:10px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:58px;--y:68px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:104px;--y:0px;--d:52px">Q</button><button type="button" data-key="0" title="the orbit (in a star scene)" style="--x:116px;--y:70px">0</button><button type="button" data-key="t" style="--x:170px;--y:12px">t</button><button type="button" data-key=" " style="--x:210px;--y:62px;--d:58px">spc</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
+      <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
@@ -9777,6 +9785,74 @@
         hudEditShow();
       });
     gameHudEl.querySelector('[data-act="flip"]').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), editing && flipNormals()));
+    // The swatches (right side): a few palette materials, the current one ringed, and … for the whole palette (P). A tap makes it
+    // the current material and paints: the picked faces in the edit mode, else the face under the cross; a second tap soon after
+    // paints the whole model (the edited one, or the one under the cross).
+    const swatchEl = gameHudEl.querySelector('.swatches');
+    let swatchSig = '';
+    let swatchTap = { i: -1, t: 0 };
+    const hudPaint = (whole) => {
+      const obj = editing ?? (hit ? owner(hit.face) : null);
+      if (!obj) return noteObj('aim the cross at a face to paint it');
+      if (whole) return paintFaces(obj, null);
+      const base = owners.find((o) => o.obj === obj)?.start;
+      if (base === undefined) return;
+      let faces = null;
+      if (editing && sel.kind === 'face' && sel.items.length) {
+        const keys = new Set(sel.items.map((k) => k.join(',')));
+        faces = new Set();
+        editing.mesh.faces.forEach((f, i) => keys.has(faceKey(f).join(',')) && faces.add(i + base));
+      } else if (hit && owner(hit.face) === obj) faces = new Set([hit.face]);
+      if (!faces?.size) return (editing ? noteEdit : noteObj)(editing ? 'pick faces (3) or aim the cross at one' : 'aim the cross at a face to paint it');
+      paintFaces(obj, faces);
+    };
+    const hudSwatches = () => {
+      const shown = materials.slice(0, 7).map((m, i) => i);
+      if (ui.paint.current >= 7 && materials[ui.paint.current]) shown.push(ui.paint.current);
+      const sig = shown.map((i) => `${i}:${materials[i].name}:${materials[i].color}`).join('|') + `#${ui.paint.current}`;
+      if (sig === swatchSig) return;
+      swatchSig = sig;
+      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" data-key="p" title="the whole palette (P)">…</button>';
+      swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudPress('p')));
+    };
+    swatchEl.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-mat]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const i = Number(b.dataset.mat);
+      const now = performance.now();
+      const twice = swatchTap.i === i && now - swatchTap.t < 380;
+      swatchTap = twice ? { i: -1, t: 0 } : { i, t: now };
+      ui.paint.current = i;
+      if (!paletteEl.hidden) showPalette();
+      hudPaint(twice);
+      hudSwatches();
+    });
+    // A long press (select tool, 1 2 3): adds what is under the finger to the picked ones (as Shift + click): the press picks it alone
+    // as always, after HOLD_MS without moving the pick before it comes back with this one added (or taken away, if it was in).
+    const HOLD_MS = 450;
+    let hudHold = null;
+    stage.addEventListener('pointerdown', (e) => {
+      hudHold && clearTimeout(hudHold.timer);
+      hudHold = null;
+      if (!document.body.classList.contains('hud') || !editing || hudTool !== 'select' || xf || e.button || !['vertex', 'edge', 'face'].includes(ui.edit.mode)) return;
+      const hold = { id: e.pointerId, x: e.clientX, y: e.clientY, before: sel, after: null };
+      setTimeout(() => (hold.after = sel), 0); // (what the press itself picked, after the view's handler)
+      hold.timer = setTimeout(() => {
+        if (hudHold !== hold || !hold.after || sel !== hold.after || hold.after === hold.before || hold.after.items.length !== 1) return;
+        const item = hold.after.items[0];
+        sel = hold.before;
+        toggleSel(hold.after.kind, item, true);
+        clearOnUp = null;
+        navigator.vibrate?.(15);
+        hudHold = null;
+        redraw();
+      }, HOLD_MS);
+      hudHold = hold;
+    }, true);
+    stage.addEventListener('pointermove', (e) => hudHold && e.pointerId === hudHold.id && Math.hypot(e.clientX - hudHold.x, e.clientY - hudHold.y) > 10 && (clearTimeout(hudHold.timer), (hudHold = null)), true);
+    for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, (e) => hudHold && e.pointerId === hudHold.id && (clearTimeout(hudHold.timer), (hudHold = null)), true);
     stage.addEventListener('pointerdown', (e) => {
       if (!document.body.classList.contains('hud') || !editing || hudTool === 'select' || xf || hudDrag || e.button) return;
       e.stopImmediatePropagation();
@@ -9863,7 +9939,8 @@
         on ? localStorage.setItem('3draft.hud', '1') : localStorage.removeItem('3draft.hud');
       } catch {}
       clearInterval(hudTimer);
-      if (on) hudTimer = setInterval(() => (gameHudEl.classList.toggle('space', space()), hudEditShow()), 400); // (0, the orbit: only among the stars; Q)
+      if (on) hudTimer = setInterval(() => (gameHudEl.classList.toggle('space', space()), hudEditShow(), hudSwatches()), 400); // (0, the orbit: only among the stars; Q; the palette)
+      if (on) hudSwatches();
       gameHudEl.classList.toggle('space', on && space());
       redraw();
     };

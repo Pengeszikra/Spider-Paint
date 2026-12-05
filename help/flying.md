@@ -28,11 +28,12 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 - top right: **enter** (the Enter box)
 - bottom left: a stick for **W A S D** (forward, back, sideways), bottom right: a stick for **R F [ ]** (up, down, the roll of the starship)
-- in the middle, round keys in a loose arc: **esc**, **tab**, **Q** (the edit mode: in, out), **t**, **spc**, and **0** (the orbit) in a star scene
+- in the middle, round keys in a loose arc: **esc**, **tab**, **V** (a spider bar; in the edit mode the sketch lines), **Q** (the edit mode: in, out), **t**, **spc**, and **0** (the orbit) in a star scene
+- on the right, a few palette swatches (the current one ringed) and **…** for the whole palette: a tap paints the picked faces in the edit mode (else the face under the cross), a double tap paints the whole model
 
 The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
 
-**In the edit mode (Q)** the HUD is laid out as Blender's touch layout. Along the top: **1 2 3** (points, lines, faces) and **X Y Z** (an axis lock that stays on for the next drags; tap again: off). On the left a tool column: **sel** (a tap picks, a drag turns the view), **G** move, **R** turn, **S** size, **E** extrude, **⌃B** bevel, **⌃R** loop cut: an armed tool is done by a drag on the view (the press starts it where the finger is, the lift confirms it). Then the one-tap keys: **4** saw, **5** draw, **6** lathe, **F** fill, **M** mirror, **N** flip, **⇧X** delete, **A** all, **U** undo, **Q** leave. The edit's note line sits above the middle keys.
+**In the edit mode (Q)** the HUD is laid out as Blender's touch layout. Along the top: **1 2 3** (points, lines, faces) and **X Y Z** (an axis lock that stays on for the next drags; tap again: off). On the left a tool column: **sel** (a tap picks, a long press adds to the picked ones or takes one away, a drag turns the view), **G** move, **R** turn, **S** size, **E** extrude, **⌃B** bevel, **⌃R** loop cut: an armed tool is done by a drag on the view (the press starts it where the finger is, the lift confirms it). Then the one-tap keys: **4** saw, **5** draw, **6** lathe, **F** fill, **M** mirror, **N** flip, **⇧X** delete, **A** all, **U** undo, **Q** leave. The edit's note line sits above the middle keys.
 
 ## Fingers (touch screens): off for now
 
