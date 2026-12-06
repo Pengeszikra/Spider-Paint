@@ -551,7 +551,10 @@
        while it is on). See-through buttons: only their rim and label, in --hudInk, the ink that reads on the sky (showBackdrop). */
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
-    body.hud header.bar, body.hud footer, body.hud #pad, body.hud #enterBtn, body.hud #zenOff { display: none !important; }
+    body.hud header.bar, body.hud footer, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
+    /* zen hides the HUD too; its own small button (or Z, Esc) brings back what it hid */
+    body.hud.zen #gameHud { display: none !important; }
+    body.hud.zen #zenOff { display: block; opacity: 0.5; }
     #gameHud button { pointer-events: auto; background: transparent; color: inherit; border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: inherit; text-transform: none; padding: 0 12px; min-width: 52px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
