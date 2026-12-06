@@ -11503,6 +11503,12 @@
           return `view: ${a}`;
         } },
         { names: ['zen'], hint: 'only the model (Z)', run: () => toggleZen() },
+        { names: ['vr', 'xr'], hint: 'VR: in or out (a headset, WebXR); the same as the VR button', run: () => {
+          if (!navigator.xr) return 'VR: this browser has no WebXR (a headset\'s browser has it)';
+          const was = Boolean(xrState.session);
+          toggleXr(false);
+          return was ? 'VR: out' : 'VR: starting';
+        } },
         { names: ['sketch'], hint: 'the VV sketch: on (shown) · off (hidden)', free: true, run: (a) => {
           const w = String(a ?? '').trim();
           vv.shown = w === 'on' ? true : w === 'off' ? false : !vv.shown;

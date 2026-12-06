@@ -22,6 +22,7 @@ While the box is open the scene feels nothing: keys go to the box, a tap outside
 | `/hud`, `/hud off` | the HUD over the view: two sticks (W A S D · R F [ ]), esc tab t spc (0 among the stars), enter; off: back to the pad and the console |
 | `/vv`, `/vv off`, `/vv clear`, `/vv tol <x>`, `/vv cell <x>`, `/vv radius <r>`, `/vv sphere`, `/vv extrude <d> [normal \| radial \| directional]` | VV, the vector sketch (also V V): drag on an object or round it, a tap fills a closed shape with quads, Enter keeps it. See [VV](vv.md) |
 | `/sketch on`, `/sketch off` | Show or hide the VV sketch (hidden, it stays and is saved with the scene). |
+| `/vr` (`/xr`) | VR in or out, as the VR button (a headset's browser, WebXR). |
 | `/store` | the store beside the build (7); again: closed |
 | `/mat name` | choose the material (a list with the colours) |
 | `/add prism · box · cylinder · cone · pyramid · sphere` | a shape of the chosen material floats at the cross: a click sticks it, Enter keeps it (M then puts down more) |
