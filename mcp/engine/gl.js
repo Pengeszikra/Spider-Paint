@@ -6,6 +6,7 @@ import { makeCamera } from './camera.js';
 import { boundsOf, visibleRanges, fogOf } from './cull.js';
 import { buildVertices, buildMarks, skinCache, SKIN_FLOATS, MAX_BONES, buildScreenQuads, SCREEN_FLOATS, MARK_FLOATS, sceneEdges, edgeCrease, sceneLights, LIGHT_FLOATS, MAX_LIGHTS, viewProjection, nearPlane, defaultLight, defaultMaterial, mul4 } from './gpu.js';
 import { planetInstances, PLANET_GLSL_VS, PLANET_GLSL_FS, PLANET_FLOATS, inv4 } from './planet.js';
+import { createVolumeAtlas } from './volume.js';
 const GL_FLOATS = 24; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1) procedural(4) edges(3 + 3)
 const GL_INSTANCE_FLOATS = 15; // at(3) ex(3) ey(3) ez(3) color(3)
 const GL_COMMON = /* glsl */ `#version 300 es
@@ -408,20 +409,12 @@ vec4 lightUp(vec3 n) {
   return vec4(clamp(lc, vec3(0.0), vec3(1.0)), sM.z);
 }
 
-// ---- volume procedurals (7 cloud, 8 foliage): a voxel walk, a port of main.wgsl's volume() (see there)
-vec3 cellCentre(ivec3 cell, vec3 c, vec3 r, float scale) { return ((vec3(cell) + 0.5) * scale - c) / r; }
-float leafCell(ivec3 cell, vec3 c, vec3 r, float scale, uint seed, float amount) {
-  float rr = length(cellCentre(cell, c, r, scale));
-  if (rr > 1.0) return -1.0;
-  float v = vnoise(vec3(cell) * 0.35, seed) * 0.65 + hash3(cell, seed + 1u) * 0.35;
-  return v > 0.2 + 0.5 * smoothstep(0.55, 1.0, rr) - (amount - 0.5) * 0.3 ? rr : -1.0;
-}
-float cloudCell(ivec3 cell, vec3 c, vec3 r, float scale, uint seed, float amount) {
-  vec3 p = cellCentre(cell, c, r, scale);
-  p.y = p.y < 0.0 ? p.y * 1.7 : p.y * 0.85;
-  float lump = vnoise(vec3(cell) * 0.22, seed + 11u);
-  float shape = 1.0 - length(p) * (1.0 + lump * 0.9);
-  return clamp((shape * 1.6 + (hash3(cell, seed + 2u) - 0.5) * 0.3 + (amount - 0.5) * 0.4 - 0.05) * 3.0, 0.0, 1.0);
+// ---- volume procedurals (7 cloud, 8 foliage), baked into uVol (volume.ts): a port of main.wgsl's volume() (see there)
+uniform highp sampler3D uVol;
+vec4 vox(ivec3 cell, ivec3 org, ivec3 dims, int zoff) {
+  ivec3 g = cell - org;
+  if (any(lessThan(g, ivec3(0))) || any(greaterThanEqual(g, dims))) return vec4(0.0);
+  return texelFetch(uVol, ivec3(g.x, g.y, g.z + zoff), 0);
 }
 vec4 fogAt(vec4 c, vec3 w) {
   if (uFog.w > 0.0) {
@@ -431,19 +424,20 @@ vec4 fogAt(vec4 c, vec3 w) {
   return c;
 }
 vec4 volume() {
-  vec3 c = vEd;
-  vec3 r = vEs;
+  ivec3 org = ivec3(round(vEd));
+  ivec3 dims = ivec3(round(vEs));
+  int zoff = int(round(vP.y));
   uint kind = uint(vP.x + 0.5);
-  uint seed = uint(vP.y + 0.5) * 1013u + 17u;
   float scale = max(vP.z, 1e-4);
-  float amount = vP.w;
+  vec3 lo = vec3(org) * scale;
+  vec3 hi = vec3(org + dims) * scale;
   vec3 eye = uEye.xyz;
-  bool inside = all(lessThan(abs(eye - c), r));
+  bool inside = all(greaterThan(eye, lo)) && all(lessThan(eye, hi));
   if (gl_FrontFacing == inside) discard;
   vec3 d = normalize(vW - eye);
   vec3 ds = mix(d, vec3(1e-6), vec3(lessThan(abs(d), vec3(1e-6))));
-  vec3 ta = (c - r - scale - eye) / ds;
-  vec3 tb = (c + r + scale - eye) / ds;
+  vec3 ta = (lo - eye) / ds;
+  vec3 tb = (hi - eye) / ds;
   float t0 = max(max(max(min(ta.x, tb.x), min(ta.y, tb.y)), min(ta.z, tb.z)), 0.0);
   float t1 = min(min(max(ta.x, tb.x), max(ta.y, tb.y)), max(ta.z, tb.z));
   if (t1 <= t0) discard;
@@ -458,37 +452,32 @@ vec4 volume() {
   float t = t0;
   vec3 l = normalize(uLight.xyz);
   ivec3 lc = ivec3(round(l * 1.4));
-  float rmin = min(r.x, min(r.y, r.z));
+  float span = float(min(dims.x, min(dims.y, dims.z))) * scale * 0.5;
   float tr = 1.0;
   vec3 col = vec3(0.0);
-  for (int k = 0; k < 160; k++) {
-    if (t >= t1) break;
+  int n = dims.x + dims.y + dims.z + 2;
+  for (int k = 0; k < 400; k++) {
+    if (k >= n || t >= t1) break;
     float tn = min(min(tMax.x, tMax.y), min(tMax.z, t1));
+    vec4 v = vox(cell, org, dims, zoff);
     if (kind == 8u) {
-      float rr = leafCell(cell, c, r, scale, seed, amount);
-      if (rr >= 0.0) {
+      if (v.x > 0.5) {
         vec3 x = eye + d * t;
-        vec3 n = -vec3(axis == 0 ? float(st.x) : 0.0, axis == 1 ? float(st.y) : 0.0, axis == 2 ? float(st.z) : 0.0);
-        float hv = hash3(cell, seed + 29u);
-        vec3 tint = mix(vC, vC * vec3(1.35, 1.2, 0.55), hv * 0.45) * (0.8 + 0.4 * fract(hv * 7.31));
-        sC = tint * (0.35 + 0.65 * smoothstep(0.35, 0.95, rr));
+        vec3 nn = -vec3(axis == 0 ? float(st.x) : 0.0, axis == 1 ? float(st.y) : 0.0, axis == 2 ? float(st.z) : 0.0);
+        sC = mix(vC, vC * vec3(1.35, 1.2, 0.55), v.z * 0.45) * (0.8 + 0.4 * fract(v.z * 7.31)) * v.y;
         sM = vM;
         sW = x;
         sS = max(vS, 0.35);
-        return fogAt(lightUp(n), x);
+        return fogAt(lightUp(nn), x);
       }
-    } else {
-      float den = cloudCell(cell, c, r, scale, seed, amount);
-      if (den > 0.0) {
-        float sh = exp(-(cloudCell(cell + lc, c, r, scale, seed, amount) + cloudCell(cell + lc * 2, c, r, scale, seed, amount)) * 1.1);
-        float up = clamp(cellCentre(cell, c, r, scale).y * 0.5 + 0.5, 0.0, 1.0);
-        vec3 amb = mix(mix(uGround.rgb, uSky.rgb, 0.5) * 0.55, uSky.rgb * 0.9 + vec3(0.1), up);
-        vec3 li = vC * (amb * 0.6 + vec3(1.0, 0.97, 0.92) * sh * 0.75);
-        float al = 1.0 - exp(-den * (tn - t) / rmin * 6.0);
-        col += tr * al * li;
-        tr *= 1.0 - al;
-        if (tr < 0.02) break;
-      }
+    } else if (v.x > 0.0) {
+      float sh = exp(-(vox(cell + lc, org, dims, zoff).x + vox(cell + lc * 2, org, dims, zoff).x) * 1.1);
+      vec3 amb = mix(mix(uGround.rgb, uSky.rgb, 0.5) * 0.55, uSky.rgb * 0.9 + vec3(0.1), v.y);
+      vec3 li = vC * (amb * 0.6 + vec3(1.0, 0.97, 0.92) * sh * 0.75);
+      float al = 1.0 - exp(-v.x * (tn - t) / span * 6.0);
+      col += tr * al * li;
+      tr *= 1.0 - al;
+      if (tr < 0.02) break;
     }
     t = tn;
     if (tMax.x <= tMax.y && tMax.x <= tMax.z) { cell.x += st.x; tMax.x += tDelta.x; axis = 0; }
@@ -543,6 +532,32 @@ export const createGl = async (canvas, { onError } = {}) => {
     const skinBones = gl.getUniformLocation(skinProg, 'uBones');
     const skinEmission = gl.getUniformLocation(skinProg, 'uEmission');
     const emission = new Float32Array(MAX_BONES);
+    // the volume procedurals' cells (volume.ts) on texture unit 1, one 3D texture for the scene
+    const volAtlas = createVolumeAtlas(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE));
+    const volTex = gl.createTexture();
+    let volKey = null;
+    const volumeUpload = (t) => {
+        const key = t?.key ?? '';
+        if (key === volKey)
+            return;
+        volKey = key;
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_3D, volTex);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        if (t)
+            gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, t.w, t.h, t.d, 0, gl.RGBA, gl.UNSIGNED_BYTE, t.data);
+        else
+            gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        gl.activeTexture(gl.TEXTURE0);
+    };
+    volumeUpload(null);
+    for (const p of [meshProg, instProg, skinProg]) {
+        gl.useProgram(p);
+        gl.uniform1i(gl.getUniformLocation(p, 'uVol'), 1);
+    }
     const uni = (p) => {
         const g = (n) => gl.getUniformLocation(p, n);
         return { vp: g('uVp'), light: g('uLight'), sky: g('uSky'), ground: g('uGround'), eye: g('uEye'), mat: g('uMat'), fx: g('uFx'), fill: g('uFill'), rim: g('uRim'), fog: g('uFog'), lp: g('uLP'), lc: g('uLC'), ln: g('uLN'), ld: g('uLd') };
@@ -728,8 +743,10 @@ export const createGl = async (canvas, { onError } = {}) => {
             let at = 0;
             glassTris = [];
             partRanges = [];
+            volAtlas.begin();
             built.forEach((v, pi) => {
                 all.set(v, at);
+                volAtlas.place(all, at, v.length, GL_FLOATS);
                 const from = solidLen;
                 for (let o = at; o < at + v.length; o += tri) {
                     if (all[o + 11] < 1) {
@@ -748,6 +765,7 @@ export const createGl = async (canvas, { onError } = {}) => {
                 }
             });
             glassSource = all;
+            volumeUpload(volAtlas.texture());
             glassEye = '';
             upload(solidBuf, solid.subarray(0, solidLen));
             vertexCount = solidLen / GL_FLOATS;
@@ -822,6 +840,9 @@ export const createGl = async (canvas, { onError } = {}) => {
         }
         const fogV = fogOf(fog, background);
         const setU = (u) => {
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_3D, volTex);
+            gl.activeTexture(gl.TEXTURE0);
             gl.uniformMatrix4fv(u.vp, false, vp);
             gl.uniform1f(u.ld, ld);
             gl.uniform4f(u.light, key[0], key[1], key[2], unlit ? 1 : 0);
