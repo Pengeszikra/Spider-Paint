@@ -1102,7 +1102,7 @@
   </footer>
 
   <script type="module">
-    import { PROCEDURALS, EDGE_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
+    import { PROCEDURALS, EDGE_PROCEDURALS, VOLUME_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -5239,6 +5239,9 @@
     // no texture): rust, marble, wood, granite, patina, each with its seed, scale (the features' size in model units) and amount.
     // The material's own colour, metal and rough are the base (rust: the iron under it). The SVG view shows the base.
     // /proc rust seed 7 scale 0.3 amount 0.5 · /proc off · /proc demo (five samples next to the scene)
+    // cloud and foliage: a voxel is `scale` wide; above 0.4 it is too coarse to look like anything (and the slider stops there)
+    const VOL_SCALE_MAX = 0.4;
+    const volScale = (p) => (VOLUME_PROCEDURALS.includes(p.kind) && (p.scale ?? PROCEDURAL_DEFAULTS.scale) > VOL_SCALE_MAX ? { ...p, scale: VOL_SCALE_MAX } : p);
     const procCommand = (arg) => {
       const w = String(arg ?? '').trim().split(/\s+/).filter(Boolean);
       const m = materials[ui.paint.current];
@@ -5254,7 +5257,7 @@
           const v = Number(w[k + 1]);
           if (['seed', 'scale', 'amount', 'edge'].includes(w[k]) && Number.isFinite(v)) p[w[k]] = v;
         }
-        m.procedural = p;
+        m.procedural = volScale(p);
       }
       saveMaterial(m);
       syncPalette();
@@ -5283,6 +5286,11 @@
         return { positions, faces };
       };
       const cube = (c, s) => box({ size: [s, s, s], at: c });
+      // a mesh stretched about its middle (a sphere into a cloud's or a crown's ellipsoid)
+      const squash = (m, k) => {
+        const mid = [0, 1, 2].map((a) => m.positions.reduce((t, p) => t + p[a], 0) / m.positions.length);
+        return { ...m, positions: m.positions.map((p) => p.map((v, a) => mid[a] + (v - mid[a]) * k[a])) };
+      };
       // a stair of n steps in one closed mesh (its side outline extruded across): creases where a riser meets a tread
       const stair = (c, w, n) => {
         const h = 0.4, d = 0.45;
@@ -5316,12 +5324,15 @@
         // the shape: worn paint chips off the outer edges, dirt gathers in the creases (the steps of the stair)
         { name: 'worn stair', mesh: paint(stair([11, 0, 0], 1.6, 3), 'worn-paint') },
         { name: 'worn crate', mesh: paint(cube([13.4, 0.8, 0], 1.6), 'worn-paint') },
-        { name: 'cloud', mesh: paint(box({ size: [3.4, 1.7, 2.2], at: [17, 3.2, 0] }), 'cloud') },
+        { name: 'cloud', mesh: paint(squash(sphere([17, 3.2, 0], 1, 16), [1.7, 0.8, 1.1]), 'cloud') },
         { name: 'tree trunk', mesh: paint(cylinder([21, 0, 0], 0.18, 1.6, 12), 'oak') },
-        { name: 'tree crown', mesh: paint(box({ size: [2.4, 2.2, 2.4], at: [21, 2.4, 0] }), 'leaves') },
+        { name: 'tree crown', mesh: paint(squash(sphere([21, 2.4, 0], 1, 16), [1.2, 1.1, 1.2]), 'leaves') },
+        // the voxels stay inside the mass: a pyramid becomes a pine
+        { name: 'pine trunk', mesh: paint(cylinder([24, 0, 0], 0.15, 1, 12), 'oak') },
+        { name: 'pine crown', mesh: paint({ positions: [[23, 0.8, -1], [25, 0.8, -1], [25, 0.8, 1], [23, 0.8, 1], [24, 4.2, 0]], faces: [{ v: [0, 1, 2, 3] }, { v: [0, 4, 1] }, { v: [1, 4, 2] }, { v: [2, 4, 3] }, { v: [3, 4, 0] }] }, 'leaves') },
       ];
       addScene({ objects, palette });
-      return 'procedural samples: rust, marble, wood, granite, patina, and worn paint on a stair and a crate (it follows the shape: chipped edges, dirt in the creases), and in the volume a cloud and a tree crown (foliage)';
+      return 'procedural samples: rust, marble, wood, granite, patina, and worn paint on a stair and a crate (it follows the shape: chipped edges, dirt in the creases), and in the volume a cloud, a tree crown and a pine (foliage)';
     };
 
     // ---- VV: the vector sketch and surface fill (src/vv/vv.mjs). V V (two quick V) turns it on and off (or /vv).
@@ -6286,7 +6297,7 @@
       const m = materials[ui.paint.current];
       const k = e.target.value;
       if (k === '--') delete m.procedural;
-      else m.procedural = { ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: k };
+      else m.procedural = volScale({ ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: k });
       saveMaterial(m);
       syncPalette();
       swatchSig = '';
@@ -10232,7 +10243,7 @@
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
           <label class="mproc">shader <select data-procsel>${['--', ...PROCEDURALS].map((k) => `<option value="${k}"${(m.procedural?.kind ?? '--') === k ? ' selected' : ''}>${k}</option>`).join('')}</select><span></span></label>
-          ${m.procedural ? [['seed', 0, 99, 1], ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(2)}</span></label>`; }).join('') : ''}`;
+          ${m.procedural ? [['seed', 0, 99, 1], VOLUME_PROCEDURALS.includes(m.procedural.kind) ? ['scale', 0.02, VOL_SCALE_MAX, 0.005] : ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(k === 'scale' ? 3 : 2)}</span></label>`; }).join('') : ''}`;
       }
     };
     const matEdit = (on) => {
@@ -10271,7 +10282,7 @@
       const m = materials[ui.paint.current];
       if (!m || !(el instanceof HTMLInputElement)) return;
       const v = Number(el.value);
-      el.nextElementSibling.textContent = el.dataset.hsv === 'h' || el.dataset.pp === 'seed' ? String(v) : v.toFixed(2);
+      el.nextElementSibling.textContent = el.dataset.hsv === 'h' || el.dataset.pp === 'seed' ? String(v) : v.toFixed(el.dataset.pp === 'scale' ? 3 : 2);
       if (el.dataset.prop) m[el.dataset.prop] = v;
       else if (el.dataset.pp && m.procedural) m.procedural = { ...m.procedural, [el.dataset.pp]: v };
       else if (el.dataset.hsv) {
@@ -10291,7 +10302,7 @@
       if (e.target instanceof HTMLSelectElement && e.target.dataset.procsel !== undefined) {
         const k = e.target.value;
         if (k === '--') delete m.procedural;
-        else m.procedural = { ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: k };
+        else m.procedural = volScale({ ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: k });
         matEditSig = '';
         matEditAfter(m);
         matEditShow();
