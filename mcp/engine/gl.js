@@ -408,38 +408,20 @@ vec4 lightUp(vec3 n) {
   return vec4(clamp(lc, vec3(0.0), vec3(1.0)), sM.z);
 }
 
-// ---- volume procedurals (7 cloud, 8 foliage): a port of main.wgsl's volume() (see there)
-float fbm3(vec3 p, uint seed) {
-  return (vnoise(p, seed) * 0.5 + vnoise(p * 2.03, seed + 101u) * 0.25 + vnoise(p * 4.1, seed + 202u) * 0.125) / 0.875;
-}
-float cloudDensity(vec3 x, vec3 c, vec3 r, vec3 q, uint seed, float amount) {
-  vec3 p = (x - c) / r;
-  p.y = p.y < 0.0 ? p.y * 1.7 : p.y * 0.85;
-  float lump = fbm3(q * 0.7, seed + 11u);
-  float shape = 1.0 - length(p) * (0.85 + lump * 1.3);
-  float n = fbm3(q, seed) * 0.7 + vnoise(q * 3.7, seed + 9u) * 0.3;
-  return clamp((shape * 1.6 + (n - 0.5) * 0.9 + (amount - 0.5) * 0.4) * 3.0, 0.0, 1.0);
-}
-vec4 nearCell(vec3 p, uint seed) {
-  ivec3 i = ivec3(floor(p));
-  float best = 9.0;
-  vec4 at = vec4(0.0);
-  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    ivec3 c = i + ivec3(x, y, z);
-    vec3 o = vec3(c) + vec3(hash3(c, seed), hash3(c, seed + 7u), hash3(c, seed + 13u));
-    float d = length(o - p);
-    if (d < best) { best = d; at = vec4(o, hash3(c, seed + 29u)); }
-  }
-  return at;
-}
-float leafIn(vec3 x, vec3 c, vec3 r, float scale, uint seed, float amount) {
-  vec3 p = (x - c) / r;
-  float rr = length(p);
+// ---- volume procedurals (7 cloud, 8 foliage): a voxel walk, a port of main.wgsl's volume() (see there)
+vec3 cellCentre(ivec3 cell, vec3 c, vec3 r, float scale) { return ((vec3(cell) + 0.5) * scale - c) / r; }
+float leafCell(ivec3 cell, vec3 c, vec3 r, float scale, uint seed, float amount) {
+  float rr = length(cellCentre(cell, c, r, scale));
   if (rr > 1.0) return -1.0;
-  vec3 q = x / scale;
-  vec4 k = nearCell(q, seed);
-  float size = (0.3 + 0.25 * amount) * smoothstep(0.15, 0.75, rr) + 0.12 * amount;
-  return size - length(q - k.xyz) - (vnoise(q * 5.0, seed + 3u) - 0.5) * 0.18 - (rr - 0.85) * (rr > 0.85 ? 2.0 : 0.0);
+  float v = vnoise(vec3(cell) * 0.35, seed) * 0.65 + hash3(cell, seed + 1u) * 0.35;
+  return v > 0.2 + 0.5 * smoothstep(0.55, 1.0, rr) - (amount - 0.5) * 0.3 ? rr : -1.0;
+}
+float cloudCell(ivec3 cell, vec3 c, vec3 r, float scale, uint seed, float amount) {
+  vec3 p = cellCentre(cell, c, r, scale);
+  p.y = p.y < 0.0 ? p.y * 1.7 : p.y * 0.85;
+  float lump = vnoise(vec3(cell) * 0.22, seed + 11u);
+  float shape = 1.0 - length(p) * (1.0 + lump * 0.9);
+  return clamp((shape * 1.6 + (hash3(cell, seed + 2u) - 0.5) * 0.3 + (amount - 0.5) * 0.4 - 0.05) * 3.0, 0.0, 1.0);
 }
 vec4 fogAt(vec4 c, vec3 w) {
   if (uFog.w > 0.0) {
@@ -459,72 +441,63 @@ vec4 volume() {
   bool inside = all(lessThan(abs(eye - c), r));
   if (gl_FrontFacing == inside) discard;
   vec3 d = normalize(vW - eye);
-  vec3 o = (eye - c) / r;
-  vec3 dd = d / r;
-  float a = dot(dd, dd);
-  float b = dot(o, dd);
-  float h = b * b - a * (dot(o, o) - 1.0);
-  if (h <= 0.0) discard;
-  float t0 = max((-b - sqrt(h)) / a, 0.0);
-  float t1 = (-b + sqrt(h)) / a;
+  vec3 ds = mix(d, vec3(1e-6), vec3(lessThan(abs(d), vec3(1e-6))));
+  vec3 ta = (c - r - scale - eye) / ds;
+  vec3 tb = (c + r + scale - eye) / ds;
+  float t0 = max(max(max(min(ta.x, tb.x), min(ta.y, tb.y)), min(ta.z, tb.z)), 0.0);
+  float t1 = min(min(max(ta.x, tb.x), max(ta.y, tb.y)), max(ta.z, tb.z));
   if (t1 <= t0) discard;
-  float jit = hash3(ivec3(ivec2(gl_FragCoord.xy), 0), 5u);
+  vec3 q0 = (eye + d * t0) / scale;
+  ivec3 cell = ivec3(floor(q0));
+  ivec3 st = ivec3(sign(d));
+  vec3 inv = 1.0 / max(abs(d), vec3(1e-6));
+  vec3 tDelta = inv * scale;
+  vec3 tMax = t0 + mix(q0 - floor(q0), floor(q0) + 1.0 - q0, vec3(greaterThan(d, vec3(0.0)))) * inv * scale;
+  vec3 ax = abs(d);
+  int axis = (ax.x >= ax.y && ax.x >= ax.z) ? 0 : (ax.y >= ax.z ? 1 : 2);
+  float t = t0;
   vec3 l = normalize(uLight.xyz);
+  ivec3 lc = ivec3(round(l * 1.4));
   float rmin = min(r.x, min(r.y, r.z));
-  if (kind == 7u) {
-    const int steps = 40;
-    float dt = (t1 - t0) / float(steps);
-    float tr = 1.0;
-    vec3 col = vec3(0.0);
-    for (int k = 0; k < steps; k++) {
-      vec3 x = eye + d * (t0 + (float(k) + jit) * dt);
-      float den = cloudDensity(x, c, r, x / scale, seed, amount);
-      if (den > 0.002) {
-        vec3 x1 = x + l * rmin * 0.22;
-        vec3 x2 = x + l * rmin * 0.5;
-        float sh = exp(-(cloudDensity(x1, c, r, x1 / scale, seed, amount) + cloudDensity(x2, c, r, x2 / scale, seed, amount)) * 1.6);
-        float up = clamp(((x - c) / r).y * 0.5 + 0.5, 0.0, 1.0);
+  float tr = 1.0;
+  vec3 col = vec3(0.0);
+  for (int k = 0; k < 160; k++) {
+    if (t >= t1) break;
+    float tn = min(min(tMax.x, tMax.y), min(tMax.z, t1));
+    if (kind == 8u) {
+      float rr = leafCell(cell, c, r, scale, seed, amount);
+      if (rr >= 0.0) {
+        vec3 x = eye + d * t;
+        vec3 n = -vec3(axis == 0 ? float(st.x) : 0.0, axis == 1 ? float(st.y) : 0.0, axis == 2 ? float(st.z) : 0.0);
+        float hv = hash3(cell, seed + 29u);
+        vec3 tint = mix(vC, vC * vec3(1.35, 1.2, 0.55), hv * 0.45) * (0.8 + 0.4 * fract(hv * 7.31));
+        sC = tint * (0.35 + 0.65 * smoothstep(0.35, 0.95, rr));
+        sM = vM;
+        sW = x;
+        sS = max(vS, 0.35);
+        return fogAt(lightUp(n), x);
+      }
+    } else {
+      float den = cloudCell(cell, c, r, scale, seed, amount);
+      if (den > 0.0) {
+        float sh = exp(-(cloudCell(cell + lc, c, r, scale, seed, amount) + cloudCell(cell + lc * 2, c, r, scale, seed, amount)) * 1.1);
+        float up = clamp(cellCentre(cell, c, r, scale).y * 0.5 + 0.5, 0.0, 1.0);
         vec3 amb = mix(mix(uGround.rgb, uSky.rgb, 0.5) * 0.55, uSky.rgb * 0.9 + vec3(0.1), up);
         vec3 li = vC * (amb * 0.6 + vec3(1.0, 0.97, 0.92) * sh * 0.75);
-        float al = 1.0 - exp(-den * dt / rmin * 6.0);
+        float al = 1.0 - exp(-den * (tn - t) / rmin * 6.0);
         col += tr * al * li;
         tr *= 1.0 - al;
         if (tr < 0.02) break;
       }
     }
-    if (tr > 0.995) discard;
-    float al = 1.0 - tr;
-    return fogAt(vec4(clamp(col / al, vec3(0.0), vec3(1.0)), al * vM.z / 0.99), eye + d * t0);
+    t = tn;
+    if (tMax.x <= tMax.y && tMax.x <= tMax.z) { cell.x += st.x; tMax.x += tDelta.x; axis = 0; }
+    else if (tMax.y <= tMax.z) { cell.y += st.y; tMax.y += tDelta.y; axis = 1; }
+    else { cell.z += st.z; tMax.z += tDelta.z; axis = 2; }
   }
-  const int steps = 72;
-  float dt = (t1 - t0) / float(steps);
-  float tp = t0;
-  float hit = -1.0;
-  for (int k = 0; k <= steps; k++) {
-    float t = t0 + (float(k) + jit * 0.5) * dt;
-    if (leafIn(eye + d * t, c, r, scale, seed, amount) > 0.0) { hit = t; break; }
-    tp = t;
-  }
-  if (hit < 0.0) discard;
-  float lo = tp;
-  float hi = hit;
-  for (int k = 0; k < 5; k++) {
-    float m = (lo + hi) * 0.5;
-    if (leafIn(eye + d * m, c, r, scale, seed, amount) > 0.0) hi = m; else lo = m;
-  }
-  vec3 x = eye + d * hi;
-  vec3 q = x / scale;
-  vec4 cell = nearCell(q, seed);
-  vec3 p = (x - c) / r;
-  float rr = length(p);
-  vec3 jag = vec3(vnoise(q * 9.0, seed + 4u), vnoise(q * 9.0, seed + 5u), vnoise(q * 9.0, seed + 6u)) - 0.5;
-  vec3 n = normalize(normalize(q - cell.xyz) + normalize(p / r) * 0.8 + jag * 0.9);
-  vec3 tint = mix(vC, vC * vec3(1.35, 1.2, 0.55), cell.w * 0.45) * (0.8 + 0.4 * fract(cell.w * 7.31));
-  sC = tint * (0.35 + 0.65 * smoothstep(0.35, 0.95, rr));
-  sM = vM;
-  sW = x;
-  sS = max(vS, 0.35);
-  return fogAt(lightUp(n), x);
+  if (kind == 8u || tr > 0.995) discard;
+  float al = 1.0 - tr;
+  return fogAt(vec4(clamp(col / al, vec3(0.0), vec3(1.0)), al * vM.z / 0.99), eye + d * t0);
 }
 
 // distance fog (GpuRenderOptions.fog): the farther a point, the more of the fog's colour
