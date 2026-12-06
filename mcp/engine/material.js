@@ -2,8 +2,10 @@
 // (`face.mat`) and keeps its own `color` as a fallback, so a mesh still looks right without the palette.
 // One shader draws all of them; the numbers below are the only knobs.
 /** The procedurals the shaders know (their number in the shaders is the index + 1; 0: none). */
-export const PROCEDURALS = ['rust', 'marble', 'wood', 'granite', 'patina'];
-export const PROCEDURAL_DEFAULTS = { seed: 1, scale: 0.25, amount: 0.5 };
+export const PROCEDURALS = ['rust', 'marble', 'wood', 'granite', 'patina', 'worn'];
+export const PROCEDURAL_DEFAULTS = { seed: 1, scale: 0.25, amount: 0.5, edge: 0.05 };
+/** The procedurals that read the model's shape (the edge attributes of buildVertices). */
+export const EDGE_PROCEDURALS = ['rust', 'worn'];
 /** A procedural as four numbers for the shaders (an unknown kind: none). */
 export const procOf = (p) => {
     const kind = p ? PROCEDURALS.indexOf(p.kind) + 1 : 0;
@@ -27,5 +29,6 @@ export const surfaceOf = (face, palette) => {
         emit: clamp(m?.emit, DEFAULTS.emit, EMIT_MAX),
         soft: clamp(m?.soft, DEFAULTS.soft),
         proc: procOf(m?.procedural),
+        edge: m?.procedural && EDGE_PROCEDURALS.includes(m.procedural.kind) ? Math.max(1e-6, typeof m.procedural.edge === 'number' && m.procedural.edge > 0 ? m.procedural.edge : PROCEDURAL_DEFAULTS.edge) : 0,
     };
 };

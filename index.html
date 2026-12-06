@@ -1102,7 +1102,7 @@
   </footer>
 
   <script type="module">
-    import { PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
+    import { PROCEDURALS, EDGE_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -5242,17 +5242,17 @@
     const procCommand = (arg) => {
       const w = String(arg ?? '').trim().split(/\s+/).filter(Boolean);
       const m = materials[ui.paint.current];
-      if (!w.length) return m.procedural ? `${m.name}: ${m.procedural.kind} seed ${m.procedural.seed ?? PROCEDURAL_DEFAULTS.seed} scale ${m.procedural.scale ?? PROCEDURAL_DEFAULTS.scale} amount ${m.procedural.amount ?? PROCEDURAL_DEFAULTS.amount}` : `${m.name}: no procedural (/proc ${PROCEDURALS.join(' | ')})`;
+      if (!w.length) return m.procedural ? `${m.name}: ${m.procedural.kind} seed ${m.procedural.seed ?? PROCEDURAL_DEFAULTS.seed} scale ${m.procedural.scale ?? PROCEDURAL_DEFAULTS.scale} amount ${m.procedural.amount ?? PROCEDURAL_DEFAULTS.amount}${EDGE_PROCEDURALS.includes(m.procedural.kind) ? ` edge ${m.procedural.edge ?? PROCEDURAL_DEFAULTS.edge}` : ''}` : `${m.name}: no procedural (/proc ${PROCEDURALS.join(' | ')})`;
       if (w[0] === 'demo') return procDemo();
       if (w[0] === 'off' || w[0] === 'none') {
         delete m.procedural;
       } else {
         const kind = PROCEDURALS.includes(w[0]) ? w[0] : m.procedural?.kind;
-        if (!kind) return `/proc ${PROCEDURALS.join(' | ')} [seed n] [scale x] [amount 0..1]`;
+        if (!kind) return `/proc ${PROCEDURALS.join(' | ')} [seed n] [scale x] [amount 0..1] [edge width]`;
         const p = { ...(m.procedural ?? {}), kind };
         for (let k = PROCEDURALS.includes(w[0]) ? 1 : 0; k < w.length - 1; k += 2) {
           const v = Number(w[k + 1]);
-          if (['seed', 'scale', 'amount'].includes(w[k]) && Number.isFinite(v)) p[w[k]] = v;
+          if (['seed', 'scale', 'amount', 'edge'].includes(w[k]) && Number.isFinite(v)) p[w[k]] = v;
         }
         m.procedural = p;
       }
@@ -5283,12 +5283,25 @@
         return { positions, faces };
       };
       const cube = (c, s) => box({ size: [s, s, s], at: c });
+      // a stair of n steps in one closed mesh (its side outline extruded across): creases where a riser meets a tread
+      const stair = (c, w, n) => {
+        const h = 0.4, d = 0.45;
+        const side = [[0, 0]];
+        for (let i = 0; i < n; i++) side.push([i * d, (i + 1) * h], [(i + 1) * d, (i + 1) * h]);
+        side.push([n * d, 0]);
+        const k = side.length;
+        const positions = [...side.map(([z, y]) => [c[0] - w / 2, c[1] + y, c[2] + z - (n * d) / 2]), ...side.map(([z, y]) => [c[0] + w / 2, c[1] + y, c[2] + z - (n * d) / 2])];
+        const faces = side.map((_, i) => ({ v: [i, (i + 1) % k, k + ((i + 1) % k), k + i] }));
+        faces.push({ v: side.map((_, i) => i).reverse() }, { v: side.map((_, i) => k + i) });
+        return { positions, faces };
+      };
       const palette = [
         { name: 'rusty-iron', color: '#5a5d60', metal: 0.85, rough: 0.35, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'rust', seed: 7, scale: 0.35, amount: 0.5 } },
         { name: 'marble', color: '#e9e6df', metal: 0, rough: 0.3, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'marble', seed: 3, scale: 0.6, amount: 0.5 } },
         { name: 'oak', color: '#b07a45', metal: 0, rough: 0.7, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'wood', seed: 2, scale: 0.12, amount: 0.5 } },
         { name: 'granite', color: '#a89a92', metal: 0, rough: 0.5, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'granite', seed: 5, scale: 0.25, amount: 0.5 } },
         { name: 'old-copper', color: '#b8733d', metal: 0.9, rough: 0.3, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'patina', seed: 9, scale: 0.3, amount: 0.55 } },
+        { name: 'worn-paint', color: '#2f6b8f', metal: 0.2, rough: 0.55, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'worn', seed: 4, scale: 0.3, amount: 0.5, edge: 0.08 } },
       ];
       const paint = (mesh, mat) => ({ ...mesh, faces: mesh.faces.map((f) => ({ ...f, mat })) });
       const objects = [
@@ -5297,9 +5310,12 @@
         { name: 'oak log', mesh: paint(cylinder([4.4, 0, 0], 0.8, 2.1), 'oak') },
         { name: 'granite block', mesh: paint(cube([6.6, 0.9, 0], 1.8), 'granite') },
         { name: 'copper dome', mesh: paint(sphere([8.8, 1, 0], 1), 'old-copper') },
+        // the shape: worn paint chips off the outer edges, dirt gathers in the creases (the steps of the stair)
+        { name: 'worn stair', mesh: paint(stair([11, 0, 0], 1.6, 3), 'worn-paint') },
+        { name: 'worn crate', mesh: paint(cube([13.4, 0.8, 0], 1.6), 'worn-paint') },
       ];
       addScene({ objects, palette });
-      return 'five procedural samples: rust, marble, wood, granite, patina (/proc on the current material changes it)';
+      return 'procedural samples: rust, marble, wood, granite, patina, and worn paint on a stair and a crate (it follows the shape: chipped edges, dirt in the creases)';
     };
 
     // ---- VV: the vector sketch and surface fill (src/vv/vv.mjs). V V (two quick V) turns it on and off (or /vv).
@@ -11618,7 +11634,7 @@
           redraw();
           return `sketch: ${vv.shown ? 'shown' : 'hidden'}${vv.strokes.length ? ` (${vv.strokes.length} strokes)` : ''}`;
         } },
-        { names: ['proc', 'procedural'], hint: `a procedural surface on the current material: ${PROCEDURALS.join(' · ')} [seed n] [scale x] [amount 0..1] · off · demo`, free: true, run: (a) => procCommand(a) },
+        { names: ['proc', 'procedural'], hint: `a procedural surface on the current material: ${PROCEDURALS.join(' · ')} [seed n] [scale x] [amount 0..1] [edge width: rust · worn] · off · demo`, free: true, run: (a) => procCommand(a) },
         { names: ['vv'], hint: 'VV', free: true, run: (a) => vvCommand(a) },
         { names: ['hud'], hint: 'the HUD over the view: two sticks (W A S D · R F [ ]), Esc Tab T Space, Enter; /hud off: back', free: true, choices: () => [{ label: 'on', value: 'on', right: document.body.classList.contains('hud') ? 'now' : '' }, { label: 'off', value: 'off', right: document.body.classList.contains('hud') ? '' : 'now' }], run: (a) => {
           const off = /^\s*off\s*$/i.test(String(a ?? ''));

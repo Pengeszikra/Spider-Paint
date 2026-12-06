@@ -4,7 +4,7 @@
 // a target cross that lies on the surface under the cursor. No textures, no
 // shading yet.
 export const name = '3draft';
-export const version = '26.12.6001';
+export const version = '26.12.6002';
 export { box, extrude, merge, rotate, bounds, faceNormal, faceCenter } from './mesh.js';
 export { validate } from './check.js';
 export { findCoplanar, fixCoplanar } from './coplanar.js';
@@ -25,7 +25,7 @@ export { paintOrder } from './order.js';
 export { createGpu, viewProjection, reversedViewProjection, reverseZ, DEPTH_FORMAT, buildVertices, cornerNormals, buildInstances, buildSkinVertices, MAX_BONES, SKIN_FLOATS, buildScreenQuads, SCREEN_FLOATS, defaultLight, defaultMaterial, mul4 } from './gpu.js';
 export { createGl } from './gl.js';
 export { renderView, renderViews, renderSheet } from './svg.js';
-export { surfaceOf, procOf, PROCEDURALS, PROCEDURAL_DEFAULTS, DEFAULTS as MATERIAL_DEFAULTS } from './material.js';
+export { surfaceOf, procOf, PROCEDURALS, EDGE_PROCEDURALS, PROCEDURAL_DEFAULTS, DEFAULTS as MATERIAL_DEFAULTS } from './material.js';
 export { displayVersion } from './version.js';
 /** Short, machine-readable description of the current state of the package. */
 export const info = () => ({

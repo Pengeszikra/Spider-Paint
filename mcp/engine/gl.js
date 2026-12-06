@@ -6,22 +6,23 @@ import { makeCamera } from './camera.js';
 import { boundsOf, visibleRanges, fogOf } from './cull.js';
 import { buildVertices, buildMarks, skinCache, SKIN_FLOATS, MAX_BONES, buildScreenQuads, SCREEN_FLOATS, MARK_FLOATS, sceneEdges, edgeCrease, sceneLights, LIGHT_FLOATS, MAX_LIGHTS, viewProjection, nearPlane, defaultLight, defaultMaterial, mul4 } from './gpu.js';
 import { planetInstances, PLANET_GLSL_VS, PLANET_GLSL_FS, PLANET_FLOATS, inv4 } from './planet.js';
-const GL_FLOATS = 18; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1) procedural(4)
+const GL_FLOATS = 24; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1) procedural(4) edges(3 + 3)
 const GL_INSTANCE_FLOATS = 15; // at(3) ex(3) ey(3) ez(3) color(3)
 const GL_COMMON = /* glsl */ `#version 300 es
 precision highp float;
 uniform mat4 uVp;
 uniform float uLd;
 vec4 ld(vec4 p) { if (uLd > 0.0) p.z = log2(max(1e-6, uLd * p.w + 1.0)) / log2(uLd * 1e12 + 1.0) * p.w; return p; } // logarithmic depth (gpu.ts)
-out vec3 vN; out vec3 vC; out vec3 vW; out vec4 vM; out float vS; out vec4 vP;
+out vec3 vN; out vec3 vC; out vec3 vW; out vec4 vM; out float vS; out vec4 vP; out vec3 vEd; out vec3 vEs;
 `;
 const GL_VERT = `${GL_COMMON}
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec3 aCol;
 layout(location = 3) in vec4 aMat; layout(location = 4) in float aSoft; layout(location = 10) in vec4 aProc;
+layout(location = 11) in vec3 aEd; layout(location = 12) in vec3 aEs;
 void main() {
   vec4 p = ld(uVp * vec4(aPos, 1.0));
   gl_Position = vec4(p.xy, p.z * 2.0 - p.w, p.w); // WebGPU depth is 0..1, GL wants -1..1
-  vN = aNrm; vC = aCol; vW = aPos; vM = aMat; vS = aSoft; vP = aProc;
+  vN = aNrm; vC = aCol; vW = aPos; vM = aMat; vS = aSoft; vP = aProc; vEd = aEd; vEs = aEs;
 }`;
 // a skinned figure: every vertex is moved by up to four joints (three rows of [cols | shift] per joint), mixed by its weights
 const GL_VERT_SKIN = `${GL_COMMON}
@@ -30,6 +31,7 @@ uniform vec4 uEmission[16];
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec3 aCol;
 layout(location = 3) in vec4 aMat; layout(location = 4) in float aSoft;
 layout(location = 5) in vec4 aJ; layout(location = 6) in vec4 aW; layout(location = 10) in vec4 aProc;
+layout(location = 11) in vec3 aEd; layout(location = 12) in vec3 aEs;
 vec3 bone(int k, vec4 p) { return vec3(dot(uBones[k * 3], p), dot(uBones[k * 3 + 1], p), dot(uBones[k * 3 + 2], p)); }
 void main() {
   vec3 q = vec3(0.0);
@@ -46,7 +48,7 @@ void main() {
   }
   vec4 p = ld(uVp * vec4(q, 1.0));
   gl_Position = vec4(p.xy, p.z * 2.0 - p.w, p.w);
-  vN = n; vC = aCol; vW = q; vM = aMat; vS = aSoft; vP = aProc;
+  vN = n; vC = aCol; vW = q; vM = aMat; vS = aSoft; vP = aProc; vEd = aEd; vEs = aEs;
   vM.w *= emission;
 }`;
 // a screen: a picture on a quad, as it is (a display does not take the scene's light)
@@ -83,7 +85,7 @@ void main() {
   vec4 p = ld(uVp * vec4(w, 1.0));
   gl_Position = vec4(p.xy, p.z * 2.0 - p.w, p.w);
   vN = normalize(aEx) * aNrm.x + normalize(aEy) * aNrm.y + normalize(aEz) * aNrm.z;
-  vC = aCol; vW = w; vM = vec4(0.0, 0.7, 1.0, 0.0); vS = 0.0; vP = vec4(0.0);
+  vC = aCol; vW = w; vM = vec4(0.0, 0.7, 1.0, 0.0); vS = 0.0; vP = vec4(0.0); vEd = vec3(9.0); vEs = vec3(0.0);
 }`;
 // the edge lines: 1 pixel, nudged a hair towards the eye so they win against the faces they lie on
 const GL_VERT_LINE = `#version 300 es
@@ -184,7 +186,7 @@ precision highp float;
 uniform vec4 uLight; uniform vec4 uSky; uniform vec4 uGround; uniform vec4 uEye; uniform vec4 uMat;
 uniform vec4 uFx; uniform vec4 uFill; uniform vec4 uRim; uniform vec4 uFog;
 uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform float uLN;
-in vec3 vN; in vec3 vC; in vec3 vW; in vec4 vM; in float vS; in vec4 vP;
+in vec3 vN; in vec3 vC; in vec3 vW; in vec4 vM; in float vS; in vec4 vP; in vec3 vEd; in vec3 vEs;
 out vec4 outColor;
 vec3 sC; vec4 sM; // the surface: the varyings, then the procedural's colour, metal and rough
 
@@ -230,8 +232,17 @@ float cells(vec3 p, uint seed) {
 }
 vec3 hexc(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
 
-// pr: kind (1 rust, 2 marble, 3 wood, 4 granite, 5 patina), seed, scale, amount; c, metal, rough in and out
-void procedural(vec4 pr, vec3 w, vec3 n, inout vec3 col, inout float metal, inout float rough) {
+vec2 edgeMask(vec3 ed, vec3 es) {
+  vec2 e = vec2(0.0);
+  for (int k = 0; k < 3; k++) {
+    float near = 1.0 - smoothstep(0.0, 1.0, ed[k]);
+    e = max(e, vec2(max(es[k], 0.0), max(-es[k], 0.0)) * near);
+  }
+  return e;
+}
+
+// pr: kind (1 rust, 2 marble, 3 wood, 4 granite, 5 patina, 6 worn), seed, scale, amount; e the shape; c, metal, rough in and out
+void procedural(vec4 pr, vec3 w, vec3 n, vec2 e, inout vec3 col, inout float metal, inout float rough) {
   uint kind = uint(pr.x + 0.5);
   uint seed = uint(pr.y + 0.5) * 1013u + 17u;
   vec3 q = w / max(pr.z, 1e-4);
@@ -239,7 +250,7 @@ void procedural(vec4 pr, vec3 w, vec3 n, inout vec3 col, inout float metal, inou
   vec3 bc = col; float bm = metal; float br = rough;
   if (kind == 1u) {
     float streak = fbm(vec3(q.x * 3.0, q.y * 0.35, q.z * 3.0), seed + 5u);
-    float r = fbm(q, seed) * 0.7 + fbm(q * 4.0, seed + 1u) * 0.3 + max(n.y, 0.0) * 0.12 + (streak - 0.5) * 0.35;
+    float r = fbm(q, seed) * 0.7 + fbm(q * 4.0, seed + 1u) * 0.3 + max(n.y, 0.0) * 0.12 + (streak - 0.5) * 0.35 + e.x * 0.35 + e.y * 0.45;
     float spots = 1.0 - smoothstep(0.08, 0.32, cells(q * 2.5, seed + 2u));
     float m = clamp(smoothstep(1.0 - amount - 0.1, 1.0 - amount + 0.1, r) + spots * amount * 0.8, 0.0, 1.0);
     float t = fbm(q * 2.0, seed + 3u);
@@ -282,6 +293,15 @@ void procedural(vec4 pr, vec3 w, vec3 n, inout vec3 col, inout float metal, inou
     col = mix(bc, pc, m);
     metal = bm * (1.0 - m);
     rough = mix(br, 0.85, m);
+  } else if (kind == 6u) {
+    float nz = fbm(q * 3.0, seed);
+    float chip = e.x * (0.2 + 1.6 * nz) + (vnoise(q * 12.0, seed + 1u) - 0.5) * 0.35;
+    float wear = smoothstep(0.62 - amount * 0.4, 0.7 - amount * 0.4, chip);
+    float grime = smoothstep(0.2, 0.9, e.y * (0.6 + 0.8 * fbm(q * 2.0, seed + 2u))) * (0.5 + 0.5 * amount);
+    vec3 paint = bc * (0.9 + 0.15 * fbm(q * 1.5, seed + 3u));
+    col = mix(paint, hexc(184.0, 181.0, 173.0), wear) * (1.0 - 0.55 * grime);
+    metal = mix(bm, 1.0, wear);
+    rough = mix(mix(br, 0.3, wear), 0.95, grime * 0.7);
   }
 }
 
@@ -355,7 +375,7 @@ vec4 shade() {
   if (!gl_FrontFacing) n = -n;
   sC = vC;
   sM = vM;
-  if (vP.x > 0.5) procedural(vP, vW, n, sC, sM.x, sM.y);
+  if (vP.x > 0.5) procedural(vP, vW, n, edgeMask(vEd, vEs), sC, sM.x, sM.y);
   vec3 v = normalize(uEye.xyz - vW);
   if (uLight.w > 0.5) {
     vec3 g = glowAt(vW, n) * (1.0 - sM.x);
@@ -507,6 +527,8 @@ export const createGl = async (canvas, { onError } = {}) => {
         attr(3, 4, stride, 36);
         attr(4, 1, stride, 52);
         attr(10, 4, stride, 56);
+        attr(11, 3, stride, 72);
+        attr(12, 3, stride, 84);
     };
     const solidVao = vaoWith(meshAttrs(solidBuf));
     const skinSolidBuf = buffer();
@@ -520,8 +542,10 @@ export const createGl = async (canvas, { onError } = {}) => {
         attr(3, 4, st, 36);
         attr(4, 1, st, 52);
         attr(10, 4, st, 56);
-        attr(5, 4, st, 72);
-        attr(6, 4, st, 88);
+        attr(11, 3, st, 72);
+        attr(12, 3, st, 84);
+        attr(5, 4, st, 96);
+        attr(6, 4, st, 112);
     };
     const skinSolidVao = vaoWith(skinAttrs(skinSolidBuf));
     const skinGlassVao = vaoWith(skinAttrs(skinGlassBuf));

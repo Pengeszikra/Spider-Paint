@@ -20,7 +20,7 @@ const ENGINE={
   posed:'rig.js',walkPose:'rig.js',HUMANOID_POSES:'rig.js',
   makeJoint:'joints.js',jointNow:'joints.js',hingeTo:'joints.js',
   pivotTo:'joints.js',railTo:'joints.js',carried:'joints.js',
-  moveMesh:'joints.js',springMesh:'joints.js',PROCEDURALS:'material.js'
+  moveMesh:'joints.js',springMesh:'joints.js',PROCEDURALS:'material.js',EDGE_PROCEDURALS:'material.js'
 };
 const parseNames=(csv)=>csv.split(',').map(s=>s.trim()).filter(Boolean).map(s=>{
   const match=/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(s);
