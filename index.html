@@ -7161,16 +7161,21 @@
     const enterEdit = () => {
       let o = hitObj() ?? lockedObject() ?? null;
       if (!o) {
-        // nothing under the cross and no target: a new 1 x 1 x 1 m cube of the selected material, standing on the bench (a
-        // quick second Q, Q Q, makes it a quad sphere: see qqSphere)
+        // nothing under the cursor and no target: a new 1 x 1 x 1 m cube of the selected material in front of the camera, toward
+        // the cursor (without one: straight ahead), as far as the view's middle is (2 to 8 m); where that ray meets the ground
+        // nearer, the cube stands on it (a quick second Q, Q Q, makes it a quad sphere: see qqSphere)
         wasEmpty = !scene.positions.length;
         const m = materials[ui.paint.current];
-        const c = fit.center; // in front of the eye (or the middle of the view); the cube stands with its base middle there
-        const mesh = box({ size: [1, 1, 1], at: [c[0], c[1] + 0.5, c[2]], color: m.color });
+        const cam = gcam ?? makeCamera(orbit_({ yaw, pitch }), nothing, 100, fit);
+        const r = panelPointer && gcam ? ray(gcam, panelPointer.x, panelPointer.y) : { origin: eyeNow(), dir: cam.f };
+        const d = Math.min(8, Math.max(2, Math.hypot(...fit.center.map((v, i) => v - r.origin[i]))));
+        const tg = r.dir[1] < -1e-6 ? -r.origin[1] / r.dir[1] : Infinity; // (the ground, y = 0)
+        const mid = tg > 0 && tg < d ? [r.origin[0] + r.dir[0] * tg, 0.5, r.origin[2] + r.dir[2] * tg] : r.origin.map((v, i) => v + r.dir[i] * d);
+        const mesh = box({ size: [1, 1, 1], at: mid, color: m.color });
         mesh.faces.forEach((f) => (f.mat = m.name));
         const made = create(`prism-${shortId()}`, mesh);
         o = live(made) ?? made;
-        qFresh = { t: performance.now(), id: o.id, at: [c[0], c[1] + 0.5, c[2]] };
+        qFresh = { t: performance.now(), id: o.id, at: mid };
       }
       // an eye inside the object (in its bounding box, e.g. flying in a hull): the camera stays where it is, now and on leaving
       const eye = eyeNow();
@@ -10631,7 +10636,7 @@
       '?': { cap: '?', sub: 'help', cat: 'slate', text: 'The help page: modes, keys and the screen. It links to this keyboard map.' },
       backspace: { cap: '⌫', sub: 'undo', cat: 'slate', w: 2.2, title: 'Backspace', text: 'Undo the last change (same as U).' },
       tab: { cap: 'Tab', sub: 'next', cat: 'teal', w: 1.6, title: 'Tab', text: 'Targets the object under the cross (like T).', target: 'Next target; Shift+Tab: the previous one. The camera frames it, however small or far.' },
-      q: { cap: 'Q', sub: 'edit', cat: 'red', text: 'Edit mode on the object under the cross (or the target). With neither: a new 1 m cube of the selected material; Q Q (quickly): a quad sphere instead. Again: leave.' },
+      q: { cap: 'Q', sub: 'edit', cat: 'red', text: 'Edit mode on the object under the cross (or the target). With neither: a new 1 m cube of the selected material in front of the camera, toward the cursor; Q Q (quickly): a quad sphere instead. Again: leave.' },
       w: { cap: 'W', sub: 'fwd', cat: 'cream', text: 'Fly forward. Every press is one speed step; S slows down and reverses.', target: 'Closer to the target (stops at its surface).', edit: 'Only with Shift while editing.' },
       e: { cap: 'E', sub: 'edges', cat: 'cream', text: 'Edges and points on or off.', edit: 'Extrude the selection and grab it at once: a point (1) becomes a line, a line (2) becomes a face, a face (3) is pushed out along its normal. Move the pointer, or type metres; X Y Z lock an axis.' },
       r: { cap: 'R', sub: 'up', cat: 'cream', text: 'Fly up (speed steps).', target: 'Swing up over the target.', edit: 'Rotate the selection: about the middle of points or faces; with a selected line the line is the axis. X, Y or Z turns about that world axis, a typed number is degrees. (Shift+R flies up.)' },
