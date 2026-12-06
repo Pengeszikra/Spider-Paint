@@ -5302,6 +5302,9 @@
         { name: 'granite', color: '#a89a92', metal: 0, rough: 0.5, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'granite', seed: 5, scale: 0.25, amount: 0.5 } },
         { name: 'old-copper', color: '#b8733d', metal: 0.9, rough: 0.3, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'patina', seed: 9, scale: 0.3, amount: 0.55 } },
         { name: 'worn-paint', color: '#2f6b8f', metal: 0.2, rough: 0.55, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'worn', seed: 4, scale: 0.3, amount: 0.5, edge: 0.08 } },
+        // volume: the box only marks where it is, the cloud and the leaves fill the ellipsoid inside it
+        { name: 'cloud', color: '#f6f6f8', metal: 0, rough: 1, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'cloud', seed: 3, scale: 0.6, amount: 0.5 } },
+        { name: 'leaves', color: '#4c7a32', metal: 0, rough: 0.75, alpha: 1, emit: 0, soft: 0.3, procedural: { kind: 'foliage', seed: 6, scale: 0.16, amount: 0.5 } },
       ];
       const paint = (mesh, mat) => ({ ...mesh, faces: mesh.faces.map((f) => ({ ...f, mat })) });
       const objects = [
@@ -5313,9 +5316,12 @@
         // the shape: worn paint chips off the outer edges, dirt gathers in the creases (the steps of the stair)
         { name: 'worn stair', mesh: paint(stair([11, 0, 0], 1.6, 3), 'worn-paint') },
         { name: 'worn crate', mesh: paint(cube([13.4, 0.8, 0], 1.6), 'worn-paint') },
+        { name: 'cloud', mesh: paint(box({ size: [3.4, 1.7, 2.2], at: [17, 3.2, 0] }), 'cloud') },
+        { name: 'tree trunk', mesh: paint(cylinder([21, 0, 0], 0.18, 1.6, 12), 'oak') },
+        { name: 'tree crown', mesh: paint(box({ size: [2.4, 2.2, 2.4], at: [21, 2.4, 0] }), 'leaves') },
       ];
       addScene({ objects, palette });
-      return 'procedural samples: rust, marble, wood, granite, patina, and worn paint on a stair and a crate (it follows the shape: chipped edges, dirt in the creases)';
+      return 'procedural samples: rust, marble, wood, granite, patina, and worn paint on a stair and a crate (it follows the shape: chipped edges, dirt in the creases), and in the volume a cloud and a tree crown (foliage)';
     };
 
     // ---- VV: the vector sketch and surface fill (src/vv/vv.mjs). V V (two quick V) turns it on and off (or /vv).

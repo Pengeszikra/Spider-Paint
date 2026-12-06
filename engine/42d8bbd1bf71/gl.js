@@ -188,7 +188,7 @@ uniform vec4 uFx; uniform vec4 uFill; uniform vec4 uRim; uniform vec4 uFog;
 uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform float uLN;
 in vec3 vN; in vec3 vC; in vec3 vW; in vec4 vM; in float vS; in vec4 vP; in vec3 vEd; in vec3 vEs;
 out vec4 outColor;
-vec3 sC; vec4 sM; // the surface: the varyings, then the procedural's colour, metal and rough
+vec3 sC; vec4 sM; vec3 sW; float sS; // the surface: the varyings, then the procedural's colour, metal and rough; where; soft
 
 // ---- procedural surfaces (material.procedural): a line-by-line port of main.wgsl's (the same PCG hash: the same pattern)
 uint pcg(uint v) {
@@ -241,7 +241,7 @@ vec2 edgeMask(vec3 ed, vec3 es) {
   return e;
 }
 
-// pr: kind (1 rust, 2 marble, 3 wood, 4 granite, 5 patina, 6 worn), seed, scale, amount; e the shape; c, metal, rough in and out
+// pr: kind (1 rust, 2 marble, 3 wood, 4 granite, 5 patina, 6 worn; 7 cloud, 8 foliage: volume()), seed, scale, amount; e the shape; c, metal, rough in and out
 void procedural(vec4 pr, vec3 w, vec3 n, vec2 e, inout vec3 col, inout float metal, inout float rough) {
   uint kind = uint(pr.x + 0.5);
   uint seed = uint(pr.y + 0.5) * 1013u + 17u;
@@ -353,7 +353,7 @@ vec4 filmic(vec3 n, vec3 v) {
   vec3 albedo = toLinear(sC);
   vec3 hemi = mix(toLinear(uGround.rgb), toLinear(uSky.rgb), n.y * 0.5 + 0.5) * uMat.x * (uFx.w > 0.5 ? 0.7 : 1.0);
   float shin = mix(uMat.w * 7.0, uMat.w * 0.15, rough);
-  vec3 lt = lights(n, v, shin, vS);
+  vec3 lt = lights(n, v, shin, sS);
   float diff = lt.x * uMat.y * 1.6;
   float spec = lt.y * mix(uMat.z, 1.0, metal) * mix(1.0, 0.35, rough) * 2.5;
   vec3 r = reflect(-v, n);
@@ -365,20 +365,27 @@ vec4 filmic(vec3 n, vec3 v) {
            + env * fres * (1.0 - rough) * 0.5
            + vec3(spec) * mix(vec3(1.0), albedo, metal);
   lit = lit + albedo * vec3(1.0, 0.38, 0.26) * lt.z * 0.5 * (1.0 - metal);
-  lit = lit + albedo * glowAt(vW, n) * (1.0 - metal);
+  lit = lit + albedo * glowAt(sW, n) * (1.0 - metal);
   lit = lit + albedo * sM.w * uFx.z;
   return vec4(toSrgb(aces(lit * uFx.y)), sM.z);
 }
 
+vec4 lightUp(vec3 n);
 vec4 shade() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   sC = vC;
   sM = vM;
-  if (vP.x > 0.5) procedural(vP, vW, n, edgeMask(vEd, vEs), sC, sM.x, sM.y);
-  vec3 v = normalize(uEye.xyz - vW);
+  sW = vW;
+  sS = vS;
+  if (vP.x > 0.5) procedural(vP, sW, n, edgeMask(vEd, vEs), sC, sM.x, sM.y);
+  return lightUp(n);
+}
+// the light on the surface sC, sM at sW (soft sS) with the normal n
+vec4 lightUp(vec3 n) {
+  vec3 v = normalize(uEye.xyz - sW);
   if (uLight.w > 0.5) {
-    vec3 g = glowAt(vW, n) * (1.0 - sM.x);
+    vec3 g = glowAt(sW, n) * (1.0 - sM.x);
     if (uFx.x > 0.5) { return vec4(toSrgb(aces(toLinear(sC) * (sM.w * uFx.z + g) * uFx.y)), sM.z); }
     return vec4(clamp(sC * (min(sM.w, 1.0) + g), vec3(0.0), vec3(1.0)), sM.z);
   }
@@ -387,28 +394,143 @@ vec4 shade() {
   float rough = sM.y;
   vec3 hemi = mix(uGround.rgb, uSky.rgb, n.y * 0.5 + 0.5) * uMat.x * (uFx.w > 0.5 ? 0.7 : 1.0);
   float shin = mix(uMat.w * 7.0, uMat.w * 0.15, rough);
-  vec3 lt = lights(n, v, shin, vS);
+  vec3 lt = lights(n, v, shin, sS);
   float diff = lt.x * uMat.y;
   float spec = lt.y * mix(uMat.z, 1.0, metal) * mix(1.0, 0.35, rough);
   vec3 r = reflect(-v, n);
   vec3 env = mix(uGround.rgb * 1.2, uSky.rgb * 1.5, smoothstep(-0.25 - rough * 0.5, 0.25 + rough * 0.5, r.y));
-  vec3 lit = sC * (hemi + vec3(diff)) * (1.0 - metal)
+  vec3 lc = sC * (hemi + vec3(diff)) * (1.0 - metal)
            + sC * env * metal * (1.0 - 0.6 * rough)
            + vec3(spec) * mix(vec3(1.0), sC, metal)
            + sC * vec3(1.0, 0.38, 0.26) * lt.z * 0.25 * (1.0 - metal);
-  lit = lit + sC * glowAt(vW, n) * (1.0 - metal);
-  lit = mix(lit, sC * 1.15, min(sM.w, 1.0));
-  return vec4(clamp(lit, vec3(0.0), vec3(1.0)), sM.z);
+  lc = lc + sC * glowAt(sW, n) * (1.0 - metal);
+  lc = mix(lc, sC * 1.15, min(sM.w, 1.0));
+  return vec4(clamp(lc, vec3(0.0), vec3(1.0)), sM.z);
+}
+
+// ---- volume procedurals (7 cloud, 8 foliage): a port of main.wgsl's volume() (see there)
+float fbm3(vec3 p, uint seed) {
+  return (vnoise(p, seed) * 0.5 + vnoise(p * 2.03, seed + 101u) * 0.25 + vnoise(p * 4.1, seed + 202u) * 0.125) / 0.875;
+}
+float cloudDensity(vec3 x, vec3 c, vec3 r, vec3 q, uint seed, float amount) {
+  vec3 p = (x - c) / r;
+  p.y = p.y < 0.0 ? p.y * 1.7 : p.y * 0.85;
+  float lump = fbm3(q * 0.7, seed + 11u);
+  float shape = 1.0 - length(p) * (0.85 + lump * 1.3);
+  float n = fbm3(q, seed) * 0.7 + vnoise(q * 3.7, seed + 9u) * 0.3;
+  return clamp((shape * 1.6 + (n - 0.5) * 0.9 + (amount - 0.5) * 0.4) * 3.0, 0.0, 1.0);
+}
+vec4 nearCell(vec3 p, uint seed) {
+  ivec3 i = ivec3(floor(p));
+  float best = 9.0;
+  vec4 at = vec4(0.0);
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec3 c = i + ivec3(x, y, z);
+    vec3 o = vec3(c) + vec3(hash3(c, seed), hash3(c, seed + 7u), hash3(c, seed + 13u));
+    float d = length(o - p);
+    if (d < best) { best = d; at = vec4(o, hash3(c, seed + 29u)); }
+  }
+  return at;
+}
+float leafIn(vec3 x, vec3 c, vec3 r, float scale, uint seed, float amount) {
+  vec3 p = (x - c) / r;
+  float rr = length(p);
+  if (rr > 1.0) return -1.0;
+  vec3 q = x / scale;
+  vec4 k = nearCell(q, seed);
+  float size = (0.3 + 0.25 * amount) * smoothstep(0.15, 0.75, rr) + 0.12 * amount;
+  return size - length(q - k.xyz) - (vnoise(q * 5.0, seed + 3u) - 0.5) * 0.18 - (rr - 0.85) * (rr > 0.85 ? 2.0 : 0.0);
+}
+vec4 fogAt(vec4 c, vec3 w) {
+  if (uFog.w > 0.0) {
+    float d = distance(uEye.xyz, w) * 2.0 / uFog.w;
+    c.rgb = mix(c.rgb, uFog.rgb, 1.0 - exp(-d * d));
+  }
+  return c;
+}
+vec4 volume() {
+  vec3 c = vEd;
+  vec3 r = vEs;
+  uint kind = uint(vP.x + 0.5);
+  uint seed = uint(vP.y + 0.5) * 1013u + 17u;
+  float scale = max(vP.z, 1e-4);
+  float amount = vP.w;
+  vec3 eye = uEye.xyz;
+  bool inside = all(lessThan(abs(eye - c), r));
+  if (gl_FrontFacing == inside) discard;
+  vec3 d = normalize(vW - eye);
+  vec3 o = (eye - c) / r;
+  vec3 dd = d / r;
+  float a = dot(dd, dd);
+  float b = dot(o, dd);
+  float h = b * b - a * (dot(o, o) - 1.0);
+  if (h <= 0.0) discard;
+  float t0 = max((-b - sqrt(h)) / a, 0.0);
+  float t1 = (-b + sqrt(h)) / a;
+  if (t1 <= t0) discard;
+  float jit = hash3(ivec3(ivec2(gl_FragCoord.xy), 0), 5u);
+  vec3 l = normalize(uLight.xyz);
+  float rmin = min(r.x, min(r.y, r.z));
+  if (kind == 7u) {
+    const int steps = 40;
+    float dt = (t1 - t0) / float(steps);
+    float tr = 1.0;
+    vec3 col = vec3(0.0);
+    for (int k = 0; k < steps; k++) {
+      vec3 x = eye + d * (t0 + (float(k) + jit) * dt);
+      float den = cloudDensity(x, c, r, x / scale, seed, amount);
+      if (den > 0.002) {
+        vec3 x1 = x + l * rmin * 0.22;
+        vec3 x2 = x + l * rmin * 0.5;
+        float sh = exp(-(cloudDensity(x1, c, r, x1 / scale, seed, amount) + cloudDensity(x2, c, r, x2 / scale, seed, amount)) * 1.6);
+        float up = clamp(((x - c) / r).y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 amb = mix(mix(uGround.rgb, uSky.rgb, 0.5) * 0.55, uSky.rgb * 0.9 + vec3(0.1), up);
+        vec3 li = vC * (amb * 0.6 + vec3(1.0, 0.97, 0.92) * sh * 0.75);
+        float al = 1.0 - exp(-den * dt / rmin * 6.0);
+        col += tr * al * li;
+        tr *= 1.0 - al;
+        if (tr < 0.02) break;
+      }
+    }
+    if (tr > 0.995) discard;
+    float al = 1.0 - tr;
+    return fogAt(vec4(clamp(col / al, vec3(0.0), vec3(1.0)), al * vM.z / 0.99), eye + d * t0);
+  }
+  const int steps = 72;
+  float dt = (t1 - t0) / float(steps);
+  float tp = t0;
+  float hit = -1.0;
+  for (int k = 0; k <= steps; k++) {
+    float t = t0 + (float(k) + jit * 0.5) * dt;
+    if (leafIn(eye + d * t, c, r, scale, seed, amount) > 0.0) { hit = t; break; }
+    tp = t;
+  }
+  if (hit < 0.0) discard;
+  float lo = tp;
+  float hi = hit;
+  for (int k = 0; k < 5; k++) {
+    float m = (lo + hi) * 0.5;
+    if (leafIn(eye + d * m, c, r, scale, seed, amount) > 0.0) hi = m; else lo = m;
+  }
+  vec3 x = eye + d * hi;
+  vec3 q = x / scale;
+  vec4 cell = nearCell(q, seed);
+  vec3 p = (x - c) / r;
+  float rr = length(p);
+  vec3 jag = vec3(vnoise(q * 9.0, seed + 4u), vnoise(q * 9.0, seed + 5u), vnoise(q * 9.0, seed + 6u)) - 0.5;
+  vec3 n = normalize(normalize(q - cell.xyz) + normalize(p / r) * 0.8 + jag * 0.9);
+  vec3 tint = mix(vC, vC * vec3(1.35, 1.2, 0.55), cell.w * 0.45) * (0.8 + 0.4 * fract(cell.w * 7.31));
+  sC = tint * (0.35 + 0.65 * smoothstep(0.35, 0.95, rr));
+  sM = vM;
+  sW = x;
+  sS = max(vS, 0.35);
+  return fogAt(lightUp(n), x);
 }
 
 // distance fog (GpuRenderOptions.fog): the farther a point, the more of the fog's colour
 void main() {
-  vec4 c = shade();
-  if (uFog.w > 0.0) {
-    float d = distance(uEye.xyz, vW) * 2.0 / uFog.w;
-    c.rgb = mix(c.rgb, uFog.rgb, 1.0 - exp(-d * d));
-  }
-  outColor = c;
+  if (vP.x > 6.5 && min(vEs.x, min(vEs.y, vEs.z)) > 0.0) { outColor = volume(); return; }
+  outColor = fogAt(shade(), vW);
 }`;
 /**
  * Sets up WebGL2 on a canvas. Rejects when WebGL2 is not available. Same call and options as createGpu:

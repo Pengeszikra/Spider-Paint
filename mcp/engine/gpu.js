@@ -8,7 +8,7 @@ import { triangulate } from './triangulate.js';
 import { boundsOf, visibleRanges, fogOf } from './cull.js';
 import { makeCamera } from './camera.js';
 import { surfaceOf } from './material.js';
-import { edgeSharpness, triangleEdges } from './edges.js';
+import { edgeSharpness, partBounds, triangleEdges } from './edges.js';
 import { planetInstances, PLANET_WGSL, PLANET_FLOATS, inv4 } from './planet.js';
 import { MAIN_WGSL } from './shaders.js';
 /** Floats per screen vertex: position, then u v. */
@@ -343,7 +343,8 @@ export const cornerNormals = (mesh, crease, soft) => {
 };
 /**
  * Triangle list for the GPU: face normals (flat, or smoothed with `smooth` degrees), face colors and materials.
- * Float32Array, 24 floats per vertex (FLOATS): the last six are the shape for a procedural that reads it (edges.ts), else 0.
+ * Float32Array, 24 floats per vertex (FLOATS): the last six are the shape for a procedural that reads it (edges.ts), else 0;
+ * for a volume procedural (cloud, foliage) its part's bounding box instead: centre and half size (edges.ts partBounds).
  */
 export const buildVertices = (mesh, palette, { smooth = 0 } = {}) => {
     let tris = 0;
@@ -353,6 +354,7 @@ export const buildVertices = (mesh, palette, { smooth = 0 } = {}) => {
     const corners = smooth > 0 ? cornerNormals(mesh, smooth, mesh.faces.map((f) => surfaceOf(f, palette).soft)) : null;
     let o = 0;
     let sharp = null; // (made only when a face's procedural reads the shape)
+    let parts = null; // (a volume procedural: its part's box instead of the edges)
     mesh.faces.forEach((face, fi) => {
         const pts = face.v.map((k) => mesh.positions[k]);
         const flat = norm(faceNormal(pts));
@@ -361,10 +363,13 @@ export const buildVertices = (mesh, palette, { smooth = 0 } = {}) => {
         const mat = [s.metal, s.rough, s.alpha, s.emit];
         if (s.edge > 0)
             sharp ??= edgeSharpness(mesh);
+        if (s.volume)
+            parts ??= partBounds(mesh, (i) => surfaceOf(mesh.faces[i], palette).volume);
+        const vol = s.volume ? parts(fi) : null;
         for (const tri of triangulate(pts)) {
             const e = s.edge > 0 ? triangleEdges(pts, tri, (k) => sharp(fi, k), s.edge) : null;
             tri.forEach((k, j) => {
-                out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...s.proc, ...(e ? e[j] : NO_EDGE)], o);
+                out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...s.proc, ...(vol ?? (e ? e[j] : NO_EDGE))], o);
                 o += FLOATS;
             });
         }
@@ -402,6 +407,7 @@ export const buildSkinVertices = (meshes, weights, palette, { smooth = 0 } = {})
         });
         const corners = smooth > 0 ? cornerNormals(mesh, smooth, mesh.faces.map((f) => surfaceOf(f, palette).soft)) : null;
         let sharp = null;
+        let parts = null;
         mesh.faces.forEach((face, fi) => {
             const pts = face.v.map((k) => mesh.positions[k]);
             const flat = norm(faceNormal(pts));
@@ -410,10 +416,13 @@ export const buildSkinVertices = (meshes, weights, palette, { smooth = 0 } = {})
             const mat = [s.metal, s.rough, s.alpha, s.emit];
             if (s.edge > 0)
                 sharp ??= edgeSharpness(mesh);
+            if (s.volume)
+                parts ??= partBounds(mesh, (i) => surfaceOf(mesh.faces[i], palette).volume);
+            const vol = s.volume ? parts(fi) : null;
             for (const tri of triangulate(pts)) {
                 const e = s.edge > 0 ? triangleEdges(pts, tri, (k) => sharp(fi, k), s.edge) : null;
                 tri.forEach((k, j) => {
-                    out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...s.proc, ...(e ? e[j] : NO_EDGE), ...four[face.v[k]]], o);
+                    out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...s.proc, ...(vol ?? (e ? e[j] : NO_EDGE)), ...four[face.v[k]]], o);
                     o += SKIN_FLOATS;
                 });
             }
