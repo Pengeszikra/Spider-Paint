@@ -617,9 +617,8 @@
     #gameHud .matedit label { display: grid; grid-template-columns: 4.2em 1fr 2.6em; gap: 6px; align-items: center; }
     #gameHud .matedit input[type=range] { width: 100%; accent-color: currentColor; pointer-events: auto; touch-action: none; height: 22px; }
     #gameHud .matedit .hue input { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); border-radius: 6px; height: 12px; -webkit-appearance: none; appearance: none; }
-    #gameHud .matedit .mproc { display: flex; flex-wrap: wrap; gap: 4px; }
-    #gameHud .matedit .mproc button { min-width: 0; height: 24px; padding: 0 6px; font-size: 10px; border-radius: 6px; }
-    #gameHud .matedit .mproc button.on { background: var(--hudInk, #f2ead3); color: #111; }
+    #gameHud .matedit select { pointer-events: auto; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; font: inherit; padding: 2px 4px; }
+    #gameHud .matedit select option { color: #111; }
     #gameHud .matedit .chip { height: 22px; border-radius: 6px; border: 1px solid currentColor; background: var(--c); }
     /* the HUD in the edit mode (Q), as Blender's touch layout: a tool column on the left (a tool is armed, then a drag on the view
        does it: the press starts it where the finger is, the lift confirms it), the select modes and axis locks along the top */
@@ -898,6 +897,7 @@
     <label>emit <input type="range" id="p-emit" min="0" max="5" step="0.1" /><span id="v-emit"></span></label>
     <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
+    <label title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
       <input type="range" id="pickHue" min="0" max="359" step="1" aria-label="Hue" />
@@ -6256,7 +6256,20 @@
         document.getElementById(`v-${k}`).textContent = (m[k] ?? 0).toFixed(2);
       }
       document.getElementById('p-url').value = m.url ?? m.scene ?? m.image ?? '';
+      const procSel = document.getElementById('p-proc');
+      if (!procSel.options.length) procSel.innerHTML = ['--', ...PROCEDURALS].map((k) => `<option value="${k}">${k}</option>`).join('');
+      procSel.value = m.procedural?.kind ?? '--';
     };
+    document.getElementById('p-proc').addEventListener('change', (e) => {
+      const m = materials[ui.paint.current];
+      const k = e.target.value;
+      if (k === '--') delete m.procedural;
+      else m.procedural = { ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: k };
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      redraw();
+    });
     // the palette for the terminal's text panel (bin/term-palette.mjs): what it shows, and a change as the panel would make it
     globalThis.__palette = () => ({
       current: ui.paint.current,
@@ -6702,8 +6715,11 @@
     // One stroke (until a key is let go) is one undo step.
     let scrubWant = false;
     const stroke = new Map();
+    // painting by hand (Ctrl / Cmd + click, Alt + Ctrl / Cmd + drag) with the palette open, or with the HUD (its swatches and its
+    // material setter are its palette)
+    const paintArmed = () => !paletteEl.hidden || document.body.classList.contains('hud');
     const scrub = () => {
-      if (!hit || paletteEl.hidden) return;
+      if (!hit || !paintArmed()) return;
       const obj = owner(hit.face);
       const base = owners.find((o) => o.obj === obj)?.start;
       if (!obj || base === undefined) return;
@@ -6724,11 +6740,11 @@
     window.addEventListener('keyup', (e) => ['Alt', 'Control', 'Meta'].includes(e.key) && endStroke());
     window.addEventListener('blur', endStroke);
     const paintFace = (force = false) => {
-      if ((paletteEl.hidden && !force) || !hit) return;
+      if ((!paintArmed() && !force) || !hit) return;
       paintFaces(owner(hit.face), new Set([hit.face]));
     };
     const paintModel = (force = false) => {
-      if ((paletteEl.hidden && !force) || !hit) return;
+      if ((!paintArmed() && !force) || !hit) return;
       paintFaces(owner(hit.face), null); // the whole object
     };
 
@@ -9280,7 +9296,7 @@
     });
     stage.addEventListener('pointermove', (e) => {
       pointer = { x: e.clientX, y: e.clientY };
-      scrubWant = e.altKey && (e.ctrlKey || e.metaKey) && !paletteEl.hidden; // Alt+Ctrl with the palette open: the faces the pointer passes are painted
+      scrubWant = e.altKey && (e.ctrlKey || e.metaKey) && paintArmed(); // Alt+Ctrl with the palette open (or the HUD): the faces the pointer passes are painted
       if (carry) return carryTell('drag-move', e);
       if (selecting?.pts.length) {
         if (selecting.kind === 'box') selecting.pts[1] = { x: e.clientX, y: e.clientY };
@@ -10193,7 +10209,7 @@
           <label>sat <input type="range" data-hsv="s" min="0" max="1" step="0.01" value="${c.s.toFixed(2)}"><span>${c.s.toFixed(2)}</span></label>
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
-          <div class="mproc">${['none', ...PROCEDURALS].map((k) => `<button type="button" data-proc="${k}" class="${(m.procedural?.kind ?? 'none') === k ? 'on' : ''}">${k}</button>`).join('')}</div>
+          <label class="mproc">shader <select data-procsel>${['--', ...PROCEDURALS].map((k) => `<option value="${k}"${(m.procedural?.kind ?? '--') === k ? ' selected' : ''}>${k}</option>`).join('')}</select><span></span></label>
           ${m.procedural ? [['seed', 0, 99, 1], ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(2)}</span></label>`; }).join('') : ''}`;
       }
     };
@@ -10215,15 +10231,7 @@
       e.preventDefault();
       if (b.dataset.mi !== undefined) ((ui.paint.current = Number(b.dataset.mi)), (matEditSig = ''), matEditAfter(), matEditShow());
       else if (b.dataset.me === 'close') matEdit(false);
-      else if (b.dataset.proc !== undefined) {
-        const m = materials[ui.paint.current];
-        if (b.dataset.proc === 'none') delete m.procedural;
-        else m.procedural = { ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: b.dataset.proc };
-        saveMaterial(m);
-        matEditSig = '';
-        matEditAfter(m);
-        matEditShow();
-      }
+
       else if (b.dataset.me === 'new') {
         let n = materials.length;
         while (materials.some((x) => x.name === `m${n}`)) n++;
@@ -10254,7 +10262,20 @@
       }
       matEditAfter(m);
     });
-    matEditEl.addEventListener('change', () => materials[ui.paint.current] && saveMaterial(materials[ui.paint.current]));
+    matEditEl.addEventListener('change', (e) => {
+      const m = materials[ui.paint.current];
+      if (!m) return;
+      // the shader (a procedural surface), or -- : the plain material
+      if (e.target instanceof HTMLSelectElement && e.target.dataset.procsel !== undefined) {
+        const k = e.target.value;
+        if (k === '--') delete m.procedural;
+        else m.procedural = { ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: k };
+        matEditSig = '';
+        matEditAfter(m);
+        matEditShow();
+      }
+      saveMaterial(m);
+    });
     matEditEl.addEventListener('keydown', (e) => e.stopPropagation()); // (the arrows move a slider, not the camera)
     // the folds: the bottom (sticks, round keys) down and up, the swatches (and the setter) to the right and back
     const hudFold = (cls, on) => {
