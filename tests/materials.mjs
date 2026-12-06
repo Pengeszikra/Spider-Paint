@@ -9,8 +9,9 @@ import { WORKSHOP_TOOLS } from '../mcp/workshop-tools.js';
 
 // the built-in palette is the viewer's starting palette (index.html MATERIALS, its screen entry aside)
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const viewer = [...html.slice(html.indexOf('const MATERIALS = ['), html.indexOf('];', html.indexOf('const MATERIALS = ['))).matchAll(/\{ name: '([^']+)', color: '([^']+)', metal: ([\d.]+), rough: ([\d.]+), alpha: ([\d.]+), emit: ([\d.]+)(, url)?/g)]
-  .filter((m) => !m[7]).map((m) => ({ name: m[1], color: m[2], metal: +m[3], rough: +m[4], alpha: +m[5], emit: +m[6] }));
+const viewer = [...html.slice(html.indexOf('const MATERIALS = ['), html.indexOf('];', html.indexOf('const MATERIALS = ['))).matchAll(/\{ name: '([^']+)', color: '([^']+)', metal: ([\d.]+), rough: ([\d.]+), alpha: ([\d.]+), emit: ([\d.]+), soft: ([\d.]+)(, url)?/g)]
+  .filter((m) => !m[8]).map((m) => ({ name: m[1], color: m[2], metal: +m[3], rough: +m[4], alpha: +m[5], emit: +m[6], soft: +m[7] }));
+assert.ok(viewer.length >= 15 && viewer.every((m) => m.soft === 0.3), 'the built-in materials are a little soft (0.3)');
 assert.deepEqual(BUILTIN_MATERIALS, viewer, 'mcp/materials.js and the viewer\'s MATERIALS agree');
 
 const s = createScene();

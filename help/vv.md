@@ -31,7 +31,7 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 | --- | --- |
 | `/vv`, `/vv on`, `/vv off` | on / off |
 | `/vv tol 0.05`, `/vv tol auto` | how near ends join (auto: 14 pixels where you drew) |
-| `/vv cell 0.1`, `/vv cell auto` | the quads' size (auto: a 14th of the sketch, at least the tolerance) |
+| `/vv cell 0.1`, `/vv cell auto` | the quads' size (auto: a 28th of the sketch, at least 0.6 x the tolerance) |
 | `/vv radius 2`, `/vv sphere` | the virtual sphere |
 | `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` | the fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up |
 | `/vv clear`, `/clear` | forget the sketch (and free its carrier) |

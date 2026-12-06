@@ -751,7 +751,7 @@ export const createScene = () => {
           plane: { type: 'object', properties: { point: vec3Schema, normal: vec3Schema }, required: ['point', 'normal'], description: 'a drawing plane' },
           tolerance: { type: 'number', description: 'how far apart line ends (and an end from a line) may be and still meet, model units; default 1.5 % of the sketch size' },
           gap: { type: 'number', description: 'the widest gap bridged between two loose ends; default 2 × tolerance' },
-          cell: { type: 'number', description: 'the quads\' size; default 1/12 of the sketch size' },
+          cell: { type: 'number', description: 'the quads\' size; default 1/24 of the sketch size' },
           lift: { type: 'number', description: 'how far the fill floats over the carrier (no z-fighting); default cell / 50; 0: exactly on it' },
           extrude: { type: 'object', properties: { mode: { type: 'string', enum: ['directional', 'normal', 'radial'] }, distance: { type: 'number' }, direction: vec3Schema, center: vec3Schema }, required: ['distance'], description: 'make it a solid of quads' },
           mat: matSchema,
@@ -803,7 +803,7 @@ export const createScene = () => {
         const lo = [0, 1, 2].map((i) => Math.min(...all.map((p) => p[i]))), hi = [0, 1, 2].map((i) => Math.max(...all.map((p) => p[i])));
         const size = Math.max(1e-9, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
         const tolerance = number(a.tolerance, 'tolerance', { min: 1e-12, fallback: size * 0.015 });
-        const cell = number(a.cell, 'cell', { min: 1e-12, fallback: size / 12 });
+        const cell = number(a.cell, 'cell', { min: 1e-12, fallback: size / 24 });
         const lift = a.lift === undefined ? undefined : number(a.lift, 'lift');
         const gap = a.gap === undefined ? undefined : number(a.gap, 'gap', { min: 0 });
         let extrudeOpt = null;

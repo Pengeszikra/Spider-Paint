@@ -5471,7 +5471,7 @@
       const lo = [0, 1, 2].map((i) => Math.min(...all.map((p) => p[i]))), hi = [0, 1, 2].map((i) => Math.max(...all.map((p) => p[i])));
       const extent = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
       const tolerance = vv.tol ?? vvPx(u.point) * VV_TOL_PX;
-      const cell = vv.cell ?? Math.max(tolerance * 1.2, extent / 14);
+      const cell = vv.cell ?? Math.max(tolerance * 0.6, extent / 28); // (the grid: a 28th of the sketch)
       const m = materials[ui.paint.current];
       const extrude = vv.extrude ? { ...vv.extrude, ...(vv.extrude.mode === 'radial' && surface.kind === 'sphere' ? { center: surface.center } : {}) } : null;
       const t0 = performance.now();
@@ -6252,26 +6252,26 @@
       runBool(b.dataset.op, b.dataset.swap === '1');
     });
 
-    // The material palette is data: { name, color, metal, rough, alpha, emit } per entry. A face points at an entry by
+    // The material palette is data: { name, color, metal, rough, alpha, emit, soft } per entry (the built-in ones a little soft, 0.3). A face points at an entry by
     // name (`face.mat`), so editing an entry changes every face made of it. With a db the palette is the collection
     // "palette" (one document per material), so Claude can read and write it the same way.
     const MATERIALS = [
-      { name: 'plaster', color: '#e9e4d8', metal: 0, rough: 0.9, alpha: 1, emit: 0 },
-      { name: 'sand', color: '#c9b79a', metal: 0, rough: 0.95, alpha: 1, emit: 0 },
-      { name: 'wood', color: '#8a5a36', metal: 0, rough: 0.8, alpha: 1, emit: 0 },
-      { name: 'dark-wood', color: '#5a3d2b', metal: 0, rough: 0.7, alpha: 1, emit: 0 },
-      { name: 'concrete', color: '#8c8c88', metal: 0, rough: 1, alpha: 1, emit: 0 },
-      { name: 'slate', color: '#4f5358', metal: 0, rough: 0.6, alpha: 1, emit: 0 },
-      { name: 'grass', color: '#7d9b4e', metal: 0, rough: 1, alpha: 1, emit: 0 },
-      { name: 'brick', color: '#b5473a', metal: 0, rough: 0.85, alpha: 1, emit: 0 },
-      { name: 'steel', color: '#9aa7b4', metal: 1, rough: 0.3, alpha: 1, emit: 0 },
-      { name: 'gold', color: '#d9b04a', metal: 1, rough: 0.25, alpha: 1, emit: 0 },
-      { name: 'glass', color: '#a9d3e8', metal: 0.2, rough: 0.05, alpha: 0.3, emit: 0 },
-      { name: 'copper', color: '#c87533', metal: 1, rough: 0.3, alpha: 1, emit: 0 },
-      { name: 'ruby-glass', color: '#c0263a', metal: 0.2, rough: 0.05, alpha: 0.45, emit: 0 },
-      { name: 'lacquer-blue', color: '#2257b8', metal: 0.15, rough: 0.12, alpha: 1, emit: 0 },
-      { name: 'lamp', color: '#ffd36b', metal: 0, rough: 0.5, alpha: 1, emit: 1 },
-      { name: 'monitor', color: '#101418', metal: 0.1, rough: 0.3, alpha: 1, emit: 0.3, url: 'https://example.com' },
+      { name: 'plaster', color: '#e9e4d8', metal: 0, rough: 0.9, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'sand', color: '#c9b79a', metal: 0, rough: 0.95, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'wood', color: '#8a5a36', metal: 0, rough: 0.8, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'dark-wood', color: '#5a3d2b', metal: 0, rough: 0.7, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'concrete', color: '#8c8c88', metal: 0, rough: 1, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'slate', color: '#4f5358', metal: 0, rough: 0.6, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'grass', color: '#7d9b4e', metal: 0, rough: 1, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'brick', color: '#b5473a', metal: 0, rough: 0.85, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'steel', color: '#9aa7b4', metal: 1, rough: 0.3, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'gold', color: '#d9b04a', metal: 1, rough: 0.25, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'glass', color: '#a9d3e8', metal: 0.2, rough: 0.05, alpha: 0.3, emit: 0, soft: 0.3 },
+      { name: 'copper', color: '#c87533', metal: 1, rough: 0.3, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'ruby-glass', color: '#c0263a', metal: 0.2, rough: 0.05, alpha: 0.45, emit: 0, soft: 0.3 },
+      { name: 'lacquer-blue', color: '#2257b8', metal: 0.15, rough: 0.12, alpha: 1, emit: 0, soft: 0.3 },
+      { name: 'lamp', color: '#ffd36b', metal: 0, rough: 0.5, alpha: 1, emit: 1, soft: 0.3 },
+      { name: 'monitor', color: '#101418', metal: 0.1, rough: 0.3, alpha: 1, emit: 0.3, soft: 0.3, url: 'https://example.com' },
     ];
     let materials = MATERIALS.map((m) => ({ ...m }));
     const toMap = () => Object.fromEntries(materials.map(({ name, ...m }) => [name, m]));
@@ -7115,7 +7115,7 @@
       for (const q of o.mesh.positions) q.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c))));
       return [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
     };
-    let wasEmpty = false; // the scene was empty when the edit began (the first sphere): coming back must frame it, not the empty stage
+    let wasEmpty = false; // the scene was empty when the edit began (the first cube): coming back must frame it, not the empty stage
     // a quad sphere: each of a cube's six faces an n x n grid, bent onto the sphere (equal angles: tan), the shared edges welded;
     // quads only, outward
     const quadSphere = (center, r, n, color) => {
@@ -7142,18 +7142,35 @@
           for (let j = 0; j < n; j++) faces.push({ v: [at(point(side, i, j)), at(point(side, i + 1, j)), at(point(side, i + 1, j + 1)), at(point(side, i, j + 1))], color });
       return { positions, faces };
     };
+    // Q Q (a second Q within 400 ms of the Q that made a new cube): the cube becomes a quad sphere of 1 m across (a cube's
+    // faces bent onto the sphere, 16 x 16 quads each, about the globe's detail), same material, same place; Q Q stays in edit
+    let qFresh = null; // { t, id, at }: the cube the last Q made
+    const qqSphere = () => {
+      const f = qFresh;
+      qFresh = null;
+      if (!f || !editing || editing.id !== f.id || performance.now() - f.t > 400) return false;
+      const m = materials[ui.paint.current];
+      const mesh = quadSphere(f.at, 0.5, 16, m.color);
+      mesh.faces.forEach((x) => (x.mat = m.name));
+      change(editing, mesh, []);
+      sel = emptySel();
+      noteEdit('Q Q: a quad sphere (6 x 16 x 16 quads)');
+      redraw();
+      return true;
+    };
     const enterEdit = () => {
       let o = hitObj() ?? lockedObject() ?? null;
       if (!o) {
-        // nothing under the cross and no target: a new quad sphere of 1 m across (a cube's faces bent onto the sphere, 16 x 16
-        // quads each, about the globe's detail) of the selected material, standing on the bench
+        // nothing under the cross and no target: a new 1 x 1 x 1 m cube of the selected material, standing on the bench (a
+        // quick second Q, Q Q, makes it a quad sphere: see qqSphere)
         wasEmpty = !scene.positions.length;
         const m = materials[ui.paint.current];
-        const c = fit.center; // in front of the eye (or the middle of the view); the sphere stands on its lowest point there
-        const mesh = quadSphere([c[0], c[1] + 0.5, c[2]], 0.5, 16, m.color);
+        const c = fit.center; // in front of the eye (or the middle of the view); the cube stands with its base middle there
+        const mesh = box({ size: [1, 1, 1], at: [c[0], c[1] + 0.5, c[2]], color: m.color });
         mesh.faces.forEach((f) => (f.mat = m.name));
-        const made = create(`sphere-${shortId()}`, mesh);
+        const made = create(`prism-${shortId()}`, mesh);
         o = live(made) ?? made;
+        qFresh = { t: performance.now(), id: o.id, at: [c[0], c[1] + 0.5, c[2]] };
       }
       // an eye inside the object (in its bounding box, e.g. flying in a hull): the camera stays where it is, now and on leaving
       const eye = eyeNow();
@@ -10015,7 +10032,7 @@
         if (!e.repeat) toggleFreeze();
       } else if (e.key === 'q' || e.key === 'Q') {
         e.preventDefault();
-        if (!e.repeat) editing ? leaveEdit() : enterEdit();
+        if (!e.repeat) editing ? qqSphere() || leaveEdit() : enterEdit();
       } else if (editing && e.key === 'Enter') {
         e.preventDefault();
         if (ui.edit.mode === 'saw') applySaw();
@@ -10614,7 +10631,7 @@
       '?': { cap: '?', sub: 'help', cat: 'slate', text: 'The help page: modes, keys and the screen. It links to this keyboard map.' },
       backspace: { cap: '⌫', sub: 'undo', cat: 'slate', w: 2.2, title: 'Backspace', text: 'Undo the last change (same as U).' },
       tab: { cap: 'Tab', sub: 'next', cat: 'teal', w: 1.6, title: 'Tab', text: 'Targets the object under the cross (like T).', target: 'Next target; Shift+Tab: the previous one. The camera frames it, however small or far.' },
-      q: { cap: 'Q', sub: 'edit', cat: 'red', text: 'Edit mode on the object under the cross (or the target). With neither: a new quad sphere (1 m across) of the selected material. Again: leave.' },
+      q: { cap: 'Q', sub: 'edit', cat: 'red', text: 'Edit mode on the object under the cross (or the target). With neither: a new 1 m cube of the selected material; Q Q (quickly): a quad sphere instead. Again: leave.' },
       w: { cap: 'W', sub: 'fwd', cat: 'cream', text: 'Fly forward. Every press is one speed step; S slows down and reverses.', target: 'Closer to the target (stops at its surface).', edit: 'Only with Shift while editing.' },
       e: { cap: 'E', sub: 'edges', cat: 'cream', text: 'Edges and points on or off.', edit: 'Extrude the selection and grab it at once: a point (1) becomes a line, a line (2) becomes a face, a face (3) is pushed out along its normal. Move the pointer, or type metres; X Y Z lock an axis.' },
       r: { cap: 'R', sub: 'up', cat: 'cream', text: 'Fly up (speed steps).', target: 'Swing up over the target.', edit: 'Rotate the selection: about the middle of points or faces; with a selected line the line is the axis. X, Y or Z turns about that world axis, a typed number is degrees. (Shift+R flies up.)' },
