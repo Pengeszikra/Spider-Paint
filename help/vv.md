@@ -32,8 +32,9 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 | `/vv radius 2`, `/vv sphere` | the virtual sphere |
 | `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` | the fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up |
 | `/vv clear` | forget the sketch |
+| `/sketch on`, `/sketch off` | show or hide the sketch (hidden, it stays and is saved) |
 
-The sketch (its strokes and what they lie on) is saved with the scene and comes back with it.
+The sketch (its strokes and what they lie on) is saved with the scene and comes back with it, also when the scene is only a sketch (no objects yet).
 
 ## The carriers
 

@@ -554,7 +554,7 @@
     body.hud header.bar, body.hud footer, body.hud #pad, body.hud #enterBtn, body.hud #zenOff { display: none !important; }
     #gameHud button { pointer-events: auto; background: transparent; color: inherit; border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: inherit; text-transform: none; padding: 0 12px; min-width: 52px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
-    #gameHud .enter { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); }
+    #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
     #gameHud .mid { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 290px; height: 128px; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
@@ -5197,7 +5197,7 @@
     // Shift + drag (or the right button), the keys and the HUD's sticks fly as always. The sketch is saved with the scene.
     // /vv tol 0.05 · /vv cell 0.1 · /vv radius 2 · /vv sphere (round the target again) · /vv extrude 0.2 radial · /vv clear
     const VV_TOL_PX = 14;
-    const vv = { on: false, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null };
+    const vv = { on: false, shown: true, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null };
     const vvSphereNow = () => {
       if (pin) return { center: [...pin.center], radius: pin.radius * 1.05 }; // (the orbit mode's centre: the view turns round it too)
       const o = lockedObject();
@@ -5248,7 +5248,7 @@
       return [at(t0), at(t1)];
     });
     vvHooks.marks = (marks) => {
-      if (!vv.on && !vv.strokes.length) return;
+      if (!vv.shown || (!vv.on && !vv.strokes.length)) return; // (/sketch off: the sketch is hidden, it stays and is saved)
       if (vv.on && vv.sphere) {
         const { center: c, radius: R } = vv.sphere;
         const lines = [...vvCircle(c, R, [1, 0, 0], [0, 0, 1]), ...vvCircle(c, R, [1, 0, 0], [0, 1, 0]), ...vvCircle(c, R, [0, 0, 1], [0, 1, 0])];
@@ -9923,7 +9923,7 @@
     const STICK_DEAD = 0.12; // the middle that does nothing (a resting thumb)
     const gameHudEl = document.createElement('div');
     gameHudEl.id = 'gameHud';
-    gameHudEl.innerHTML = `<button type="button" class="enter" data-key="Enter">enter</button>
+    gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="enter" data-key="Enter">enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
@@ -10000,6 +10000,7 @@
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m('M', '#e9c46a', 'place');
       if (ui.view.frozen) m(';', '#dee2e6', 'frozen');
+      if (document.body.classList.contains('zen')) m('Z', '#f8f9fa', 'zen');
       const key = on.map((x) => x[0]).join(' ');
       if (key === hudModesKey) return;
       hudModesKey = key;
@@ -10541,7 +10542,7 @@
       if (name) await addExample(name).catch((e) => sceneNote(`scene: ${e.message}`));
     });
     document.getElementById('sceneSave').addEventListener('click', () => {
-      if (!allObjects().length) return sceneNote('nothing to save: the scene is empty');
+      if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
       try {
         const all = readSaved();
@@ -10549,7 +10550,7 @@
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
         nameEl.value = name;
         showSaved();
-        sceneNote(`saved "${name}" here (${allObjects().length} objects)`);
+        sceneNote(`saved "${name}" here (${allObjects().length} objects${vv.strokes.length ? `, ${vv.strokes.length} sketch strokes` : ''})`);
       } catch (e) {
         sceneNote('could not save here (the browser storage is full or blocked): use f↓');
       }
@@ -10566,7 +10567,7 @@
       sceneNote(`forgot "${name}"`);
     });
     document.getElementById('sceneDown').addEventListener('click', () => {
-      if (!allObjects().length) return sceneNote('nothing to save: the scene is empty');
+      if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
       const url = URL.createObjectURL(new Blob([JSON.stringify(sceneFile(name))], { type: 'application/json' }));
       const a = Object.assign(document.createElement('a'), { href: url, download: `${name.replace(/[^\w.-]+/g, '-')}.3draft` });
@@ -11367,6 +11368,12 @@
           return `view: ${a}`;
         } },
         { names: ['zen'], hint: 'only the model (Z)', run: () => toggleZen() },
+        { names: ['sketch'], hint: 'the VV sketch: on (shown) · off (hidden)', free: true, run: (a) => {
+          const w = String(a ?? '').trim();
+          vv.shown = w === 'on' ? true : w === 'off' ? false : !vv.shown;
+          redraw();
+          return `sketch: ${vv.shown ? 'shown' : 'hidden'}${vv.strokes.length ? ` (${vv.strokes.length} strokes)` : ''}`;
+        } },
         { names: ['vv'], hint: 'VV', free: true, run: (a) => vvCommand(a) },
         { names: ['hud'], hint: 'the HUD over the view: two sticks (W A S D · R F [ ]), Esc Tab T Space, Enter; /hud off: back', free: true, choices: () => [{ label: 'on', value: 'on', right: document.body.classList.contains('hud') ? 'now' : '' }, { label: 'off', value: 'off', right: document.body.classList.contains('hud') ? '' : 'now' }], run: (a) => {
           const off = /^\s*off\s*$/i.test(String(a ?? ''));

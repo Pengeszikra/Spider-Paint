@@ -26,10 +26,10 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 `/hud` puts a HUD over the view (`/hud off` takes it away; the browser keeps the choice). It is its own layer: the touch pad and the console are hidden while it is on. Its buttons are see-through, only their rim and label show, in an ink that reads on the background colour.
 
-- top right: **enter** (the Enter box)
+- top right: **zen** (Z: only the model, again: back) and **enter** (the Enter box)
 - bottom left: a stick for **W A S D** (forward, back, sideways), bottom right: a stick for **R F [ ]** (up, down, the roll of the starship)
 - in the middle, round keys in a loose arc: **esc**, **tab**, **V** (a spider bar; in the edit mode the sketch lines), **U** (undo), **Q** (the edit mode: in, out), **0** (the orbit mode; in a star scene the orbit), **t**, **spc**
-- top left: the modes that are on, as letters on colours (as vim shows -- INSERT --): **Q** edit, **0** orbit, **T** target, **VV** the vector sketch, **1 2 3** picking points, lines, faces, **4** saw, **5** sketch, **6** lathe, **G R S E ⌃B ⌃R M** a move, turn, size, extrude, bevel, loop cut or mirror under way, **/** isolated, **I** pick, **J** pose, **M** placing, **;** frozen
+- top left: the modes that are on, as letters on colours (as vim shows -- INSERT --): **Q** edit, **0** orbit, **T** target, **VV** the vector sketch, **1 2 3** picking points, lines, faces, **4** saw, **5** sketch, **6** lathe, **G R S E ⌃B ⌃R M** a move, turn, size, extrude, bevel, loop cut or mirror under way, **/** isolated, **I** pick, **J** pose, **M** placing, **;** frozen, **Z** zen
 - on the right, a few palette swatches (the current one ringed) and **…** for the whole palette: a tap paints the picked faces in the edit mode (else the face under the cross), a double tap paints the whole model
 
 The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
