@@ -86,7 +86,7 @@ export const buildMarks = (marks, eye = [0, 0, 0]) => {
             for (let i = 0; i < segs; i++) {
                 const a = l[i];
                 const c = l[Math.min(i + 1, l.length - 1)];
-                out.set([a[0] - ex, a[1] - ey, a[2] - ez, c[0] - ex, c[1] - ey, c[2] - ez, r, g, b, m.opacity ?? 1, m.width ?? 2, dash, s ? s[i] : 0, s ? s[Math.min(i + 1, l.length - 1)] : 0], o);
+                out.set([a[0] - ex, a[1] - ey, a[2] - ez, c[0] - ex, c[1] - ey, c[2] - ez, r, g, b, m.opacity ?? 1, (m.width ?? 2) * (m.depth ? -1 : 1), dash, s ? s[i] : 0, s ? s[Math.min(i + 1, l.length - 1)] : 0], o);
                 o += MARK_FLOATS;
             }
         }
@@ -640,7 +640,8 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             targets: [{ format, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' } } }],
         },
         primitive: { topology: 'triangle-list', cullMode: 'none' },
-        depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
+        // (an overlay mark stands at the near plane, z 1: it always passes; a depth-tested one (Mark.depth) has its own depth)
+        depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater-equal' },
         multisample: { count: sampleCount },
     });
     const uniforms = device.createBuffer({ size: 816, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

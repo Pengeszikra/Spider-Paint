@@ -8,7 +8,7 @@ import { BUILTIN_MATERIALS, MATERIAL_KEYS } from './materials.js';
 import { resolve, relative, isAbsolute, extname } from 'node:path';
 import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
-import { vvFill, fitSphere, meshRaycast } from '../src/vv/vv.mjs';
+import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
 
 export class ToolError extends Error {}
 const fail = (message) => {
@@ -78,6 +78,7 @@ const extent = (mesh) => {
 const vadd = (a, b) => a.map((v, i) => v + b[i]);
 const vlen = (a) => Math.hypot(a[0], a[1], a[2]);
 const vsub = (a, b) => a.map((v, i) => v - b[i]);
+const vmul = (a, k) => a.map((v) => v * k);
 const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const vnorm = (a) => {
@@ -219,6 +220,9 @@ export const createScene = () => {
 
   const groups = new Map(); // object name -> group name (objects of one group move as one)
   let joints = []; // the joints (src/joints.ts): glue, pivot, hinge, rail, spring
+  // the VV sketch (the viewer's vector sketch, saved as `vvSketch`): strokes on ONE carrier, an object or a virtual sphere
+  let sketch = { strokes: [], tint: null }; // strokes: [{ pts, carrier: { kind: 'object', name } | { kind: 'sphere', center, radius } }]
+  const sketchData = () => (sketch.strokes.length ? { vvSketch: { strokes: sketch.strokes, ...(sketch.tint ? { tint: sketch.tint } : {}) } } : {});
   const screens = new Map(); // material name -> { name, color, url | scene | image }: the screens (set_screen), the scene's palette
   // the palette: the built-in materials (the viewer's starting ones) and the ones made with the material step; a face names one
   // (`mat`) and keeps its colour as the fallback; the scene file carries the materials its faces use
@@ -267,7 +271,7 @@ export const createScene = () => {
       return { name: n, mesh, ...g };
     });
     const v2 = Object.keys(used).length > 0;
-    return { format: '3draft-scene', version: v2 ? 2 : 1, rev, ...(v2 ? { prototypes: used } : {}), objects: out, ...(joints.length ? { joints } : {}), ...(((pal) => (pal.length ? { palette: pal } : {}))(paletteUsed())) };
+    return { format: '3draft-scene', version: v2 ? 2 : 1, rev, ...(v2 ? { prototypes: used } : {}), objects: out, ...(joints.length ? { joints } : {}), ...sketchData(), ...(((pal) => (pal.length ? { palette: pal } : {}))(paletteUsed())) };
   };
   const linked = () => [...objects.keys()].map((n) => ({ name: n, group: groups.get(n) }));
   // the objects that move with `n` (its group, what is glued to it, what it holds), all moved by f(mesh) -> mesh
@@ -698,13 +702,49 @@ export const createScene = () => {
       },
     },
     {
+      name: 'sketch',
+      description: 'The VV sketch, as the viewer draws it (V V): boundary lines kept in the scene (saved with it, shown in the viewer: on an object hidden where something is in front of it), for vv_fill to fill later without repeating them. A sketch lies on ONE carrier: an object (`on`) or a virtual sphere (`sphere`, not part of the model; the points are put onto it); the first strokes decide it, later strokes go on the same one (leave `on` / `sphere` out) until `clear`. `strokes` are lines of 3D points on (or near) the carrier. `tint` sets the lines\' colour (#hex). With no arguments it returns the sketch.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          strokes: { type: 'array', items: { type: 'array', items: vec3Schema, minItems: 2 }, description: 'lines to add: each [[x,y,z], ...]' },
+          on: { type: 'string', description: 'the carrier object (only with the first strokes, or the same one)' },
+          sphere: { type: 'object', properties: { center: vec3Schema, radius: { type: 'number' } }, required: ['center', 'radius'], description: 'a virtual drawing sphere (only with the first strokes, or the same one)' },
+          clear: { type: 'boolean', description: 'forget the sketch first (then any carrier may start a new one)' },
+          tint: { type: 'string', description: 'the lines\' colour, #hex; null: the default orange' },
+        },
+      },
+      run: (a) => {
+        if (a.clear) sketch = { strokes: [], tint: sketch.tint };
+        if (a.tint !== undefined) sketch.tint = a.tint === null ? null : color(a.tint);
+        if (a.on !== undefined && a.sphere !== undefined) fail('give one carrier: on or sphere');
+        const have = sketch.strokes[0]?.carrier ?? null;
+        let carrier = have;
+        if (a.on !== undefined) (need(a.on), (carrier = { kind: 'object', name: a.on }));
+        if (a.sphere !== undefined) carrier = { kind: 'sphere', center: vec3(a.sphere.center, 'sphere.center'), radius: number(a.sphere.radius, 'sphere.radius', { min: 1e-9 }) };
+        if (have && carrier && JSON.stringify(have) !== JSON.stringify(carrier)) fail(`the sketch lies on ${have.kind === 'object' ? `"${have.name}"` : 'a virtual sphere'}: a sketch stays on one carrier (clear: true starts a new one)`);
+        if (a.strokes !== undefined) {
+          if (!Array.isArray(a.strokes)) fail('strokes: an array of lines');
+          if (!carrier) fail('the first strokes need a carrier: on (an object) or sphere');
+          for (const [i, st] of a.strokes.entries()) {
+            if (!Array.isArray(st) || st.length < 2) fail(`strokes[${i}]: at least two points`);
+            let pts = st.map((p, k) => vec3(p, `strokes[${i}][${k}]`));
+            if (carrier.kind === 'sphere') pts = pts.map((p) => ((d) => vadd(carrier.center, vmul(vnorm(d), carrier.radius)))(vsub(p, carrier.center)));
+            sketch.strokes.push({ pts: pts.map((p) => p.map(r6)), carrier });
+          }
+        }
+        const c = sketch.strokes[0]?.carrier ?? null;
+        return { strokes: sketch.strokes.length, points: sketch.strokes.reduce((n, st) => n + st.pts.length, 0), carrier: c ? (c.kind === 'object' ? { on: c.name } : { sphere: c }) : null, tint: sketch.tint ?? '#ff922b' };
+      },
+    },
+    {
       name: 'vv_fill',
       description: 'VV, vector sketch and surface fill: give only the boundary lines, the engine makes the topology. `strokes` are lines of 3D points (any density, they need not meet exactly: ends within `tolerance` are joined, a loose end near a line lands on it, crossings are split, overshoots trimmed, gaps up to `gap` bridged; wider gaps stay open) drawn on a carrier surface: `on` an object (a sphere such as the globe is found and filled on the true sphere; any other mesh is followed by casting onto it), a virtual `sphere` { center, radius } (not part of the model) or a `plane` { point, normal }. The region round the fill point `at` (the smallest closed one; parts inside it become holes) is filled with QUADS ONLY (cells of about `cell`), following the carrier (also curved: the points stand on the sphere / the mesh), floating `lift` over it. `extrude` makes it a solid (walls only along the contour): mode directional (along `direction`), normal (the patch normals) or radial (away from `center`, default the sphere centre). The result is a new object `name`: a plain editable mesh (grab, extrude, bevel, select…). Returns the quad count and the topology check.',
       inputSchema: {
         type: 'object',
         properties: {
           name: nameSchema,
-          strokes: { type: 'array', items: { type: 'array', items: vec3Schema, minItems: 2 }, minItems: 1, description: 'the boundary lines: each [[x,y,z], ...] on (or near) the carrier' },
+          strokes: { type: 'array', items: { type: 'array', items: vec3Schema, minItems: 2 }, minItems: 1, description: 'the boundary lines: each [[x,y,z], ...] on (or near) the carrier; leave it out to fill the sketch (see sketch) on its carrier' },
           at: { ...vec3Schema, description: 'the fill point: a point on the carrier inside the region to fill' },
           on: { description: 'the carrier object (or objects): the lines lie on its surface', oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
           sphere: { type: 'object', properties: { center: vec3Schema, radius: { type: 'number' } }, required: ['center', 'radius'], description: 'a virtual drawing sphere (not in the model), e.g. round the target' },
@@ -718,9 +758,16 @@ export const createScene = () => {
           color: colorSchema,
           replace: replaceSchema,
         },
-        required: ['name', 'strokes', 'at'],
+        required: ['name', 'at'],
       },
-      run: (a) => {
+      run: (a0) => {
+        // no strokes: the sketch's (see sketch), on its carrier
+        let a = a0;
+        if (a0.strokes === undefined) {
+          if (!sketch.strokes.length) fail('strokes: give the boundary lines, or draw them first with sketch');
+          const c = sketch.strokes[0].carrier;
+          a = { ...a0, strokes: sketch.strokes.map((st) => st.pts), ...(a0.on === undefined && a0.sphere === undefined && a0.plane === undefined ? (c.kind === 'object' ? { on: c.name } : { sphere: { center: c.center, radius: c.radius } }) : {}) };
+        }
         name(a.name);
         if (objects.has(a.name) && !a.replace) fail(`"${a.name}" already exists; pass replace: true to overwrite it, or pick another name.`);
         if (!Array.isArray(a.strokes) || !a.strokes.length) fail('strokes: at least one line of points');
@@ -738,8 +785,8 @@ export const createScene = () => {
         else {
           const names = [a.on].flat();
           carrier = merge(...names.map((n) => need(n)));
-          const fit = carrier.positions.length >= 8 ? fitSphere(carrier.positions) : null;
-          if (fit && fit.rms < 2e-3) surface = { kind: 'sphere', center: fit.center, radius: fit.radius };
+          const fit = sphereOf(carrier); // (a box's corners lie on a sphere too: its faces must as well)
+          if (fit) surface = { kind: 'sphere', center: fit.center, radius: fit.radius };
           else {
             // the side to face: the normal of the carrier's face nearest the fill point
             let best = null;
@@ -766,13 +813,28 @@ export const createScene = () => {
           extrudeOpt = { mode: ex.mode ?? (surface.kind === 'sphere' ? 'radial' : 'normal'), distance: number(ex.distance, 'extrude.distance'), ...(ex.direction ? { direction: vec3(ex.direction, 'extrude.direction') } : {}), ...(ex.center ? { center: vec3(ex.center, 'extrude.center') } : {}) };
         }
         const style = a.mat !== undefined ? ((m) => ({ mat: m.name, color: m.color }))(matNamed(a.mat)) : { color: color(a.color ?? '#d9cfb8') };
-        const r = vvFill({ surface, strokes, at, tolerance, gap, cell, lift, extrude: extrudeOpt, style });
+        let r = vvFill({ surface, strokes, at, tolerance, gap, cell, lift, extrude: extrudeOpt, style });
+        // no cell given and the shape needs it (the default cells cannot follow it, or the region is under about three cells across):
+        // 3 x the density, as the viewer does
+        let dense = false;
+        if (a.cell === undefined) {
+          const narrow = (reg) => {
+            const loops = [reg.outer, ...reg.holes];
+            const area = Math.abs(loops.reduce((t, l, i) => t + (i ? -1 : 1) * Math.abs(l.reduce((s2, p, k) => s2 + p[0] * l[(k + 1) % l.length][1] - l[(k + 1) % l.length][0] * p[1], 0) / 2), 0));
+            const perim = loops.reduce((t, l) => t + l.reduce((s2, p, k) => s2 + Math.hypot(l[(k + 1) % l.length][0] - p[0], l[(k + 1) % l.length][1] - p[1]), 0), 0);
+            return perim > 0 && (2 * area) / perim < cell * 1.5; // (2A/P: the half width of a strip, a square's inner radius)
+          };
+          if ((r.error && !/no closed contour|off the carrier|no strokes/.test(r.error)) || (!r.error && (!r.check.ok || narrow(r.region)))) {
+            const fine = vvFill({ surface, strokes, at, tolerance, gap, cell: cell / 3, lift, extrude: extrudeOpt, style });
+            if (!fine.error && fine.check.ok) ((r = fine), (dense = true));
+          }
+        }
         if (r.error) fail(`vv_fill: ${r.error}`);
         if (!r.check.ok) fail(`vv_fill: the quads did not pass the check (${r.check.problems.join('; ')}); try another cell size`);
         const mesh = { positions: r.mesh.positions.map((p) => p.map(r6)), faces: r.mesh.faces };
         objects.set(a.name, mesh);
         dropLinks(a.name);
-        return { ...summary(a.name, mesh), quads: r.quads, carrier: surface.kind, holes: r.region.holes.length, contour_loops: r.check.loops, tolerance: r6(tolerance), cell: r6(cell), ...(r.misses ? { off_carrier_points: r.misses } : {}) };
+        return { ...summary(a.name, mesh), quads: r.quads, carrier: surface.kind, holes: r.region.holes.length, contour_loops: r.check.loops, tolerance: r6(tolerance), cell: r6(dense ? cell / 3 : cell), ...(dense ? { denser: 'the shape needed 3 x the density' } : {}), ...(r.misses ? { off_carrier_points: r.misses } : {}) };
       },
     },
     {
@@ -1123,6 +1185,7 @@ export const createScene = () => {
         objects.delete(a.name);
         assets.delete(a.name);
         dropLinks(a.name);
+        sketch.strokes = sketch.strokes.filter((st) => st.carrier.kind !== 'object' || st.carrier.name !== a.name);
         return { removed: a.name, objects: objects.size };
       },
     },
@@ -1136,6 +1199,7 @@ export const createScene = () => {
       modulars.clear();
       protos.clear();
       joints = [];
+      sketch = { strokes: [], tint: null };
       return { removed: n };
     } },
     {
@@ -1232,6 +1296,11 @@ export const createScene = () => {
         for (const o of parsed.objects) if (assetOf(o.asset)) assets.set(o.name, assetOf(o.asset));
         for (const o of parsed.objects) if (o.modular?.spec && typeof o.modular.spec === 'object') modulars.set(o.name, { spec: { ...o.modular.spec }, name: String(o.modular.name ?? o.group ?? o.name) });
         joints = Array.isArray(parsed.joints) ? parsed.joints.filter((j) => j && objects.has(j.a) && objects.has(j.b)) : [];
+        const vs = parsed.vvSketch;
+        sketch = {
+          strokes: (Array.isArray(vs?.strokes) ? vs.strokes : []).filter((st) => Array.isArray(st?.pts) && st.pts.length > 1 && (st.carrier?.kind === 'sphere' || (st.carrier?.kind === 'object' && objects.has(st.carrier.name)))),
+          tint: typeof vs?.tint === 'string' ? vs.tint : null,
+        };
         // (the screens of its palette: the materials with an image, a scene or a url)
         screens.clear();
         for (const m of Array.isArray(parsed.palette) ? parsed.palette : []) {
@@ -1239,7 +1308,7 @@ export const createScene = () => {
           if (k && typeof m.name === 'string') screens.set(m.name, { name: m.name, color: color(m.color, '#202020'), [k]: m[k] });
           else if (typeof m?.name === 'string' && m.name) materials.set(m.name, materialOf(m)); // (the scene's own materials)
         }
-        return { objects: objects.size, groups: new Set(groups.values()).size, joints: joints.length, screens: screens.size };
+        return { objects: objects.size, groups: new Set(groups.values()).size, joints: joints.length, screens: screens.size, ...(sketch.strokes.length ? { sketch_strokes: sketch.strokes.length } : {}) };
       },
     },
     // ---- The open viewer (the live link): these do not change the scene, they steer what the browser shows

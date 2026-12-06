@@ -103,10 +103,21 @@ const run = async (mobile) => {
   assert.equal(kept.objects.length, before.objects.length + 1, 'Enter keeps it as one object');
   assert.ok(kept.objects.some((n) => n.startsWith('vv-')));
   assert.equal(kept.preview, 0);
-  // a second sketch on the kept patch itself (the stroke follows the object: a sphere patch, so its sphere carries the fill)
+  // the sketch stays on its carrier: begun on the sphere, strokes over the kept patch still go on the sphere
+  for (const [a, b, c, d] of square(cx, cy, h / 2)) await drag(a, b, c, d);
+  const still = await state();
+  assert.deepEqual(still.carriers.slice(4), ['sphere', 'sphere', 'sphere', 'sphere'], `the sketch stays on the sphere (${JSON.stringify(still)})`);
+  // /clear forgets it: a new sketch on the kept patch itself (the stroke follows the object: a sphere patch, so its sphere carries the fill)
+  await page.keyboard.press('Enter');
+  await sleep(150);
+  await page.keyboard.type('/clear');
+  await page.keyboard.press('Enter');
+  await sleep(400);
+  assert.equal((await state()).strokes, 0, '/clear forgets the sketch');
   for (const [a, b, c, d] of square(cx, cy, h / 2)) await drag(a, b, c, d);
   const onObj = await state();
-  assert.deepEqual(onObj.carriers.slice(4), ['object', 'object', 'object', 'object'], `strokes on the object (${JSON.stringify(onObj)})`);
+  assert.deepEqual(onObj.carriers, ['object', 'object', 'object', 'object'], `strokes on the object (${JSON.stringify(onObj)})`);
+
   await tap(cx, cy);
   const second = await state();
   assert.ok(second.preview > 4 && second.preview < filled.preview, `a smaller fill on the object (${JSON.stringify(second)})`);
@@ -114,6 +125,9 @@ const run = async (mobile) => {
   else await page.keyboard.press('Enter');
   await sleep(300);
   assert.equal((await state()).objects.length, before.objects.length + 2);
+  // a press beside the object draws nothing now (the sketch is on the object: no sphere is made; the view turns instead)
+  await drag(12, 12 + (mobile ? 120 : 0), 60, 60 + (mobile ? 120 : 0));
+  assert.equal((await state()).strokes, 4, 'beside the object: nothing drawn');
   await page.screenshot({ path: `/tmp/vv-${mobile ? 'mobile' : 'desktop'}-second.png` });
   if (mobile) await hudTap('Escape');
   else await page.keyboard.press('Escape');

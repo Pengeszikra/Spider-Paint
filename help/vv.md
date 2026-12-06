@@ -12,7 +12,9 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 
 - Press and drag **on an object**: the stroke follows its surface (the hit under the pointer).
 - Press and drag **beside the objects** (or in an empty scene): the stroke lies on a **virtual sphere**, made only now (a stroke that starts on an object never makes one), round the orbit mode's centre (else the target, else the view's middle); its faint blue circles show where. It is not part of the model and is never saved as one. `/vv radius 2` sizes it, `/vv sphere` puts it round the current target again.
-- A stroke stays on what it started on. Strokes are orange; **Backspace** undoes the last one.
+- A stroke stays on what it started on, and **so does the sketch**: begun on an object, the next strokes go only on that object (a press beside it draws nothing and makes no sphere); begun beside (on the virtual sphere), only on the sphere. `/clear` forgets the sketch, then the next stroke may start anywhere.
+- On an object the lines are **hidden where something is in front of them** (they are counted a hair over the surface, so they never sink into it); on the virtual sphere they are drawn over everything, like its circles.
+- Strokes are orange; `/tint #4dabf7` (a colour name or a material's name too) sets their colour, `/tint` alone brings back the orange. **Backspace** undoes the last one.
 
 ## Filling
 
@@ -21,6 +23,7 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 - **Esc** drops the preview; a second Esc leaves VV.
 - A region with an island inside gets a hole; a tap on the island fills the island.
 - An open shape (a gap wider than the tolerance) is not closed by force: the note says so.
+- When the shape needs it (a narrow part, about three cells across or less, or detail the cells cannot follow) the fill is **3 x denser** (a third of the cell).
 
 ## Settings (/vv)
 
@@ -31,7 +34,8 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 | `/vv cell 0.1`, `/vv cell auto` | the quads' size (auto: a 14th of the sketch, at least the tolerance) |
 | `/vv radius 2`, `/vv sphere` | the virtual sphere |
 | `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` | the fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up |
-| `/vv clear` | forget the sketch |
+| `/vv clear`, `/clear` | forget the sketch (and free its carrier) |
+| `/tint #hex` · a colour name · a material | the sketch's colour (`/tint`: orange again) |
 | `/sketch on`, `/sketch off` | show or hide the sketch (hidden, it stays and is saved) |
 
 The sketch (its strokes and what they lie on) is saved with the scene and comes back with it, also when the scene is only a sketch (no objects yet).
@@ -55,6 +59,8 @@ The sketch (its strokes and what they lie on) is saved with the scene and comes 
 `node tests/vv.mjs` runs the spec's tests A–L (J is `tests/vv-browser.mjs`, a desktop and a phone run in a headless browser): four lines almost a square (A), overshoots (B), crossings inside (C), an island (D), the virtual sphere (E), an irregular region on a globe (F), the north pole and the 180° meridian (G), a radially extruded globe fill (H), 3 or 300 samples (I), the phone workflow (J), the quad check on every fill (K), an open contour (L), plus a terrain, a cube's edge, the three extrusions and the MCP tool.
 
 ## For an AI (MCP)
+
+`sketch` in `build_model`: `{ strokes: [[[x, y, z], …], …], on: "object" | sphere: { center, radius }, clear, tint }`: the lines kept in the scene (the viewer shows them, the scene file keeps them), on one carrier as in the viewer. `vv_fill` without `strokes` fills the sketch.
 
 `vv_fill` in `build_model`: `{ name, strokes: [[[x, y, z], …], …], at, on: "object" | sphere: { center, radius } | plane: { point, normal }, tolerance, gap, cell, lift, extrude: { mode, distance }, mat | color }`. The same code as the viewer (`src/vv/vv.mjs`).
 

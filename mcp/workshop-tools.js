@@ -1,6 +1,6 @@
 // Shared declarative allowlist. Keep the MCP transport independent of the 3Draft geometry engine.
 export const WORKSHOP_TOOLS=[
-  'add_box','add_extrusion','add_mesh','add_character','vv_fill','transform','instance','place_on',
+  'add_box','add_extrusion','add_mesh','add_character','sketch','vv_fill','transform','instance','place_on',
   'sense','sensing','group','ungroup','connect','disconnect','joints','move_joint',
   'get_mesh','extrude_face','move_vertices','boolean','recolor','material','remove','clear',
   'list','inspect','pick'

@@ -231,6 +231,26 @@ export const fitSphere = (points) => {
 };
 
 /**
+ * Is the mesh a sphere (to draw and fill on the true sphere)? Its points on one (fitSphere, rms under 0.2 %) AND its faces close
+ * to it too (their middles within 3 % on average): a box's corners lie on a sphere as well, its faces do not.
+ * → { center, radius } or null.
+ */
+export const sphereOf = (mesh) => {
+  const P = mesh?.positions ?? [];
+  if (P.length < 8) return null;
+  const f = fitSphere(P);
+  if (!f || !(f.rms < 2e-3)) return null;
+  let dev = 0, n = 0;
+  for (const face of mesh.faces ?? []) {
+    if (!face.v?.length) continue;
+    const c = [0, 1, 2].map((i) => face.v.reduce((t, k) => t + P[k][i], 0) / face.v.length);
+    dev += Math.abs(len(sub(c, f.center)) - f.radius) / f.radius;
+    n++;
+  }
+  return n && dev / n < 0.03 ? { center: f.center, radius: f.radius } : null;
+};
+
+/**
  * A raycaster over a mesh (the carrier): (origin, dir) → the nearest hit { point, normal (the face's), t } or null. Faces are
  * split as fans (convex faces, as the editor makes).
  */

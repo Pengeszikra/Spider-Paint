@@ -115,10 +115,15 @@ precision highp float;
 uniform mat4 uVp; uniform vec3 uRes; uniform float uLd; uniform float uFocal;
 layout(location = 0) in vec3 aA; layout(location = 1) in vec3 aB; layout(location = 2) in vec4 aCol; layout(location = 3) in float aW; layout(location = 4) in vec3 aDash;
 out vec2 vQ; out vec4 vCol; out vec2 vH; out vec2 vDash;
+vec4 ld(vec4 p) { if (uLd > 0.0) p.z = log2(max(1e-6, uLd * p.w + 1.0)) / log2(uLd * 1e12 + 1.0) * p.w; return p; }
 void main() {
+  // a negative width (Mark.depth): hidden behind the scene, its own depth a hair (0.4 %) nearer the eye than its points;
+  // otherwise over everything (at the near plane)
+  bool dep = aW < 0.0;
+  float pull = dep ? 0.996 : 1.0;
   // the points are relative to the eye (buildMarks, in doubles), uVp is the eye-centred view-projection
-  vec4 ca = uVp * vec4(aA, 1.0);
-  vec4 cb = uVp * vec4(aB, 1.0);
+  vec4 ca = uVp * vec4(aA * pull, 1.0);
+  vec4 cb = uVp * vec4(aB * pull, 1.0);
   float sa = aDash.y, sb = aDash.z;
   // the near cut: with log depth anything just in front of the eye is drawn, but never nearer than 1e-5 of the segment's far end:
   // a point cut at w ~ 0 lands ~1e15 px away, where float32 loses the line's direction and stray lines flash across the screen
@@ -130,6 +135,7 @@ void main() {
   vec2 half_ = uRes.xy * 0.5;
   vec2 pa = ca.xy / ca.w * half_;
   vec2 pb = cb.xy / cb.w * half_;
+  float za = 2.0 * ld(ca).z / ca.w - 1.0, zb = 2.0 * ld(cb).z / cb.w - 1.0; // (the depth as the meshes have it: 0..1 made -1..1)
   // the screen guard band: the segment is cut to 4x the picture before the quad is built, so no corner lies far off screen (a real
   // GPU's rasteriser may mangle a triangle with a corner ~1e12 px away: a stray line across the picture)
   {
@@ -151,10 +157,12 @@ void main() {
     sa = mix(qa, qb, t0) / ja; sb = mix(qa, qb, t1) / jb;
     ca.w = 1.0 / ja; cb.w = 1.0 / jb;
     pa = na; pb = nb;
+    float z0 = mix(za, zb, t0), z1 = mix(za, zb, t1);
+    za = z0; zb = z1;
   }
   float len = length(pb - pa);
   vec2 d = len > 0.0001 ? (pb - pa) / len : vec2(1.0, 0.0);
-  float hw = aW * uRes.z * 0.5;
+  float hw = abs(aW) * uRes.z * 0.5;
   vec2 n = vec2(-d.y, d.x);
   float cx[6] = float[6](0.0, 1.0, 0.0, 1.0, 1.0, 0.0);
   float cy[6] = float[6](-1.0, -1.0, 1.0, -1.0, 1.0, 1.0);
@@ -162,7 +170,7 @@ void main() {
   float along = mix(-ext, len + ext, cx[gl_VertexID]);
   float across = cy[gl_VertexID] * ext;
   vec2 pos = pa + d * along + n * across;
-  gl_Position = vec4(pos / half_, 0.0, 1.0);
+  gl_Position = vec4(pos / half_, dep ? clamp(mix(za, zb, clamp(along / max(len, 1e-4), 0.0, 1.0)), -1.0, 1.0) : -1.0, 1.0);
   vQ = vec2(along, across); vCol = aCol; vH = vec2(len, hw);
   // the dash phase in pixels (length along the line / depth x focal length: linear on screen, so it runs on across joints)
   float f = len > 0.0001 ? along / len : cx[gl_VertexID];
@@ -1038,7 +1046,7 @@ export const createGl = async (canvas, { onError } = {}) => {
             gl.uniform1f(markFocal, cam.ortho ? 0 : cam.k * (px / size));
             gl.uniform1f(markLd, ld);
             gl.uniform3f(markRes, px, px, px / size);
-            gl.disable(gl.DEPTH_TEST);
+            gl.depthFunc(gl.LEQUAL); // (an overlay mark stands at the near plane, z -1; a depth-tested one has its own depth)
             gl.depthMask(false);
             gl.enable(gl.BLEND);
             gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1046,7 +1054,7 @@ export const createGl = async (canvas, { onError } = {}) => {
             gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, markCount);
             gl.disable(gl.BLEND);
             gl.depthMask(true);
-            gl.enable(gl.DEPTH_TEST);
+            gl.depthFunc(gl.LESS);
         }
         gl.bindVertexArray(null);
         if (xr)
