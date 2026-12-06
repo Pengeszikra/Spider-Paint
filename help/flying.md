@@ -30,7 +30,9 @@ The Enter box takes commands too: see [Commands](commands.md).
 - bottom left: a stick for **W A S D** (forward, back, sideways), bottom right: a stick for **R F [ ]** (up, down, the roll of the starship)
 - in the middle, round keys in a loose arc: **esc**, **tab**, **V** (a spider bar; in the edit mode the sketch lines), **U** (undo), **Q** (the edit mode: in, out), **0** (the orbit mode; in a star scene the orbit), **t**, **spc**
 - top left: the modes that are on, as letters on colours (as vim shows -- INSERT --): **Q** edit, **0** orbit, **T** target, **VV** the vector sketch, **1 2 3** picking points, lines, faces, **4** saw, **5** sketch, **6** lathe, **G R S E ⌃B ⌃R M** a move, turn, size, extrude, bevel, loop cut or mirror under way, **/** isolated, **I** pick, **J** pose, **M** placing, **;** frozen, **Z** zen
-- on the right, a few palette swatches (the current one ringed) and **…** for the whole palette: a tap paints the picked faces in the edit mode (else the face under the cross), a double tap paints the whole model
+- on the right, a few palette swatches (the current one ringed) and **…**: the HUD's material setter beside them (every material to choose, the current one's hue, saturation, light, metal, rough, alpha, emit, soft, **+** a copy as a new one): a tap paints the picked faces in the edit mode (else the face under the cross), a double tap paints the whole model
+- **▾** above the round keys folds the sticks and the round keys down (**▴** brings them back), **›** above the swatches folds them (and the setter) to the right; both are remembered
+- at the bottom edge: the readout strip (the notes such as saved …, the surface under the cross, the view, yaw, pitch, speed, the objects); on a phone the round keys sit between the smaller sticks
 
 The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
 

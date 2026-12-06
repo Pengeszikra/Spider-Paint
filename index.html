@@ -551,7 +551,16 @@
        while it is on). See-through buttons: only their rim and label, in --hudInk, the ink that reads on the sky (showBackdrop). */
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
-    body.hud header.bar, body.hud footer, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
+    body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
+    /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
+    body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
+    body.hud footer.console > :not(.read) { display: none !important; }
+    body.hud footer.console .read { position: fixed !important; top: auto !important; bottom: max(2px, env(safe-area-inset-bottom, 0px)) !important; left: 50% !important; transform: translateX(-50%) !important; display: flex !important; flex-wrap: nowrap !important; gap: 2px 12px !important; max-width: calc(100vw - 12px); overflow: hidden; white-space: nowrap; margin: 0; pointer-events: none; color: var(--hudInk, #f2ead3); opacity: 0.85; }
+    body.hud footer.console .read > span { border: 0 !important; padding: 0 !important; font-size: 9px !important; color: inherit; flex: 0 0 auto; }
+    body.hud footer.console .read b { color: inherit; font-size: 10px; }
+    body.hud footer.console .read > span:has(#live) { order: -2; } body.hud footer.console .read #live { width: auto; max-width: 46ch; } /* the notes (saved, …) first, whole */
+    body.hud footer.console .read .surface { order: -1 !important; flex: 0 1 auto !important; width: auto !important; min-height: 0 !important; overflow: hidden; }
+    body.hud.zen footer.console { display: none !important; }
     /* zen hides the HUD too; its own small button (or Z, Esc) brings back what it hid */
     body.hud.zen #gameHud { display: none !important; }
     body.hud.zen #zenOff { display: block; opacity: 0.5; }
@@ -559,7 +568,8 @@
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
-    #gameHud .mid { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 290px; height: 128px; }
+    #gameHud { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); }
+    #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 290px; height: 128px; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
     #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
@@ -569,14 +579,45 @@
     #gameHud .toprow { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); display: flex; gap: 6px; align-items: center; }
     #gameHud .modes { display: flex; gap: 4px; }
     #gameHud .modes i { font-style: normal; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 6px; background: var(--m); color: #111; font-size: 12px; font-weight: 700; box-sizing: border-box; }
-    #gameHud .stick { position: absolute; bottom: max(14px, env(safe-area-inset-bottom, 0px)); width: clamp(110px, 30vmin, 170px); aspect-ratio: 1; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: auto; touch-action: none; }
+    #gameHud .stick { position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip)); width: var(--stickW); aspect-ratio: 1; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: auto; touch-action: none; }
     #gameHud .stick.l { left: max(14px, env(safe-area-inset-left, 0px)); }
     #gameHud .stick.r { right: max(14px, env(safe-area-inset-right, 0px)); }
     #gameHud .stick i { position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; margin: -19% 0 0 -19%; border: 1.5px solid currentColor; border-radius: 50%; }
     #gameHud .stick.held i { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .stick b { position: absolute; inset: -1.6em 0 auto; text-align: center; font-size: 10px; font-weight: 600; opacity: 0.8; }
     body.hud #flight { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); } /* (under the HUD's Enter) */
-    @media (max-width: 520px) { #gameHud .mid { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + clamp(110px, 30vmin, 170px) + 22px); } } /* a phone: the middle row goes over the sticks */
+    /* a phone: smaller sticks, the round keys closer, still between them */
+    @media (max-width: 560px) {
+      #gameHud { --stickW: clamp(84px, 24vw, 124px); }
+      #gameHud .stick.l { left: 8px; } #gameHud .stick.r { right: 8px; }
+      #gameHud .mid { width: 176px; height: 104px; }
+      #gameHud .mid button { width: 40px !important; height: 40px !important; font-size: 11px; }
+      #gameHud .mid button[data-key='u'] { left: 0; top: 4px; } #gameHud .mid button[data-key='q'] { left: 44px; top: 0; }
+      #gameHud .mid button[data-key='t'] { left: 90px; top: 4px; } #gameHud .mid button[data-key='Tab'] { left: 136px; top: 10px; }
+      #gameHud .mid button[data-key='Escape'] { left: 0; top: 56px; } #gameHud .mid button[data-key='v'] { left: 46px; top: 50px; }
+      #gameHud .mid button[data-key='0'] { left: 92px; top: 56px; } #gameHud .mid button[data-key=' '] { left: 136px; top: 62px; }
+    }
+    /* the bottom (sticks, round keys) folds down, the swatches fold to the right */
+    #gameHud button.fold { position: absolute; min-width: 0; width: 44px; height: 22px; padding: 0; border-radius: 11px; font-size: 12px; opacity: 0.8; }
+    #gameHud .fold.bot { left: 50%; transform: translateX(-50%); bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 136px); }
+    @media (max-width: 560px) { #gameHud .fold.bot { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 112px); } }
+    #gameHud.botclosed .stick, #gameHud.botclosed .mid { display: none; }
+    #gameHud.botclosed .fold.bot { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip)); }
+    #gameHud .fold.side { right: max(8px, env(safe-area-inset-right, 0px)); top: max(64px, calc(50% - 262px)); width: 22px; height: 40px; }
+    #gameHud.swclosed .swatches, #gameHud.swclosed .matedit { display: none !important; }
+    /* the HUD's own material setter (… on the swatches): the current material's colour and surface, beside the swatches */
+    #gameHud .matedit { position: absolute; right: calc(max(12px, env(safe-area-inset-right, 0px)) + 48px); top: 50%; transform: translateY(-55%); width: min(240px, calc(100vw - 80px)); max-height: 70vh; overflow-y: auto; pointer-events: auto; padding: 10px; border: 1.5px solid currentColor; border-radius: 12px; background: color-mix(in srgb, #000 45%, transparent); backdrop-filter: blur(6px); display: grid; gap: 6px; font-size: 11px; }
+    #gameHud .matedit[hidden] { display: none; }
+    #gameHud .matedit .mh { display: flex; gap: 6px; align-items: center; }
+    #gameHud .matedit .mh b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #gameHud .matedit .mh button { min-width: 0; width: 32px; height: 28px; padding: 0; }
+    #gameHud .matedit .mall { display: flex; flex-wrap: wrap; gap: 5px; max-height: 64px; overflow-y: auto; }
+    #gameHud .matedit .mall button { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); border-width: 1px; }
+    #gameHud .matedit .mall button.on { outline: 2px solid currentColor; outline-offset: 2px; }
+    #gameHud .matedit label { display: grid; grid-template-columns: 4.2em 1fr 2.6em; gap: 6px; align-items: center; }
+    #gameHud .matedit input[type=range] { width: 100%; accent-color: currentColor; pointer-events: auto; touch-action: none; height: 22px; }
+    #gameHud .matedit .hue input { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); border-radius: 6px; height: 12px; -webkit-appearance: none; appearance: none; }
+    #gameHud .matedit .chip { height: 22px; border-radius: 6px; border: 1px solid currentColor; background: var(--c); }
     /* the HUD in the edit mode (Q), as Blender's touch layout: a tool column on the left (a tool is armed, then a drag on the view
        does it: the press starts it where the finger is, the lift confirms it), the select modes and axis locks along the top */
     #gameHud .etools, #gameHud .etop { display: none; position: absolute; gap: 6px; }
@@ -9931,6 +9972,9 @@
       <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
+      <button type="button" class="fold side" title="the materials: in, out">›</button>
+      <div class="matedit" hidden aria-label="The material"></div>
+      <button type="button" class="fold bot" title="the sticks and the round keys: down, up">▾</button>
       <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
@@ -10056,9 +10100,97 @@
       const sig = shown.map((i) => `${i}:${materials[i].name}:${materials[i].color}`).join('|') + `#${ui.paint.current}`;
       if (sig === swatchSig) return;
       swatchSig = sig;
-      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" data-key="p" title="the whole palette (P)">…</button>';
-      swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudPress('p')));
+      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>';
+      swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), matEdit(matEditEl.hidden)));
+      if (!matEditEl.hidden) matEditShow();
     };
+    // The HUD's material setter (not the palette): every material to choose, the current one's colour (hue, saturation,
+    // brightness) and surface (metal, rough, alpha, emit, soft), + a new one (a copy). Changes go where the palette's go.
+    const matEditEl = gameHudEl.querySelector('.matedit');
+    const ME_PROPS = [['metal', 0, 1, 0.05], ['rough', 0, 1, 0.05], ['alpha', 0, 1, 0.05], ['emit', 0, 5, 0.1], ['soft', 0, 1, 0.05]];
+    let matEditSig = '';
+    const matEditShow = () => {
+      const m = materials[ui.paint.current];
+      if (!m) return;
+      const sig = `${ui.paint.current}|${materials.length}|${materials.map((x) => x.color).join()}`;
+      const c = hexToHsv(m.color);
+      if (sig !== matEditSig || !matEditEl.firstChild) {
+        matEditSig = sig;
+        matEditEl.innerHTML = `<div class="mh"><b>${m.name}</b><button type="button" data-me="new" title="a new material: a copy of this one">+</button><button type="button" data-me="close" title="close">✕</button></div>
+          <div class="mall">${materials.map((x, i) => `<button type="button" data-mi="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${x.color}" title="${x.name}"></button>`).join('')}</div>
+          <div class="chip" style="--c:${m.color}"></div>
+          <label class="hue">hue <input type="range" data-hsv="h" min="0" max="359" step="1" value="${Math.round(c.h)}"><span>${Math.round(c.h)}</span></label>
+          <label>sat <input type="range" data-hsv="s" min="0" max="1" step="0.01" value="${c.s.toFixed(2)}"><span>${c.s.toFixed(2)}</span></label>
+          <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
+          ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}`;
+      }
+    };
+    const matEdit = (on) => {
+      matEditEl.hidden = !on;
+      matEditSig = '';
+      if (on) matEditShow();
+    };
+    const matEditAfter = (m) => {
+      if (!paletteEl.hidden) showPalette();
+      syncPalette();
+      swatchSig = '';
+      hudSwatches();
+    };
+    matEditEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); // (not the view's)
+      const b = e.target.closest('button');
+      if (!b) return;
+      e.preventDefault();
+      if (b.dataset.mi !== undefined) ((ui.paint.current = Number(b.dataset.mi)), (matEditSig = ''), matEditAfter(), matEditShow());
+      else if (b.dataset.me === 'close') matEdit(false);
+      else if (b.dataset.me === 'new') {
+        let n = materials.length;
+        while (materials.some((x) => x.name === `m${n}`)) n++;
+        const m = { ...materials[ui.paint.current], name: `m${n}` };
+        materials.push(m);
+        ui.paint.current = materials.length - 1;
+        saveMaterial(m);
+        matEditSig = '';
+        matEditAfter();
+        matEditShow();
+      }
+    });
+    matEditEl.addEventListener('input', (e) => {
+      const el = e.target;
+      const m = materials[ui.paint.current];
+      if (!m || !(el instanceof HTMLInputElement)) return;
+      const v = Number(el.value);
+      el.nextElementSibling.textContent = el.dataset.hsv === 'h' ? String(v) : v.toFixed(2);
+      if (el.dataset.prop) m[el.dataset.prop] = v;
+      else if (el.dataset.hsv) {
+        const q = Object.fromEntries([...matEditEl.querySelectorAll('[data-hsv]')].map((x) => [x.dataset.hsv, Number(x.value)]));
+        m.color = hsvToHex(q);
+        matEditEl.querySelector('.chip').style.setProperty('--c', m.color);
+        const dot = matEditEl.querySelector(`[data-mi="${ui.paint.current}"]`);
+        dot?.style.setProperty('--c', m.color);
+        matEditSig = `${ui.paint.current}|${materials.length}|${materials.map((x) => x.color).join()}`; // (the sliders stay where the finger is)
+      }
+      matEditAfter(m);
+    });
+    matEditEl.addEventListener('change', () => materials[ui.paint.current] && saveMaterial(materials[ui.paint.current]));
+    matEditEl.addEventListener('keydown', (e) => e.stopPropagation()); // (the arrows move a slider, not the camera)
+    // the folds: the bottom (sticks, round keys) down and up, the swatches (and the setter) to the right and back
+    const hudFold = (cls, on) => {
+      gameHudEl.classList.toggle(cls, on);
+      try {
+        on ? localStorage.setItem(`3draft.hud.${cls}`, '1') : localStorage.removeItem(`3draft.hud.${cls}`);
+      } catch {}
+      gameHudEl.querySelector(cls === 'botclosed' ? '.fold.bot' : '.fold.side').textContent = cls === 'botclosed' ? (on ? '▴' : '▾') : on ? '‹' : '›';
+    };
+    for (const cls of ['botclosed', 'swclosed']) {
+      let was = false;
+      try {
+        was = localStorage.getItem(`3draft.hud.${cls}`) === '1';
+      } catch {}
+      hudFold(cls, was);
+    }
+    gameHudEl.querySelector('.fold.bot').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('botclosed', !gameHudEl.classList.contains('botclosed'))));
+    gameHudEl.querySelector('.fold.side').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('swclosed', !gameHudEl.classList.contains('swclosed'))));
     swatchEl.addEventListener('pointerdown', (e) => {
       const b = e.target.closest('[data-mat]');
       if (!b) return;
