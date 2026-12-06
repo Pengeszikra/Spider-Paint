@@ -617,6 +617,9 @@
     #gameHud .matedit label { display: grid; grid-template-columns: 4.2em 1fr 2.6em; gap: 6px; align-items: center; }
     #gameHud .matedit input[type=range] { width: 100%; accent-color: currentColor; pointer-events: auto; touch-action: none; height: 22px; }
     #gameHud .matedit .hue input { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); border-radius: 6px; height: 12px; -webkit-appearance: none; appearance: none; }
+    #gameHud .matedit .mproc { display: flex; flex-wrap: wrap; gap: 4px; }
+    #gameHud .matedit .mproc button { min-width: 0; height: 24px; padding: 0 6px; font-size: 10px; border-radius: 6px; }
+    #gameHud .matedit .mproc button.on { background: var(--hudInk, #f2ead3); color: #111; }
     #gameHud .matedit .chip { height: 22px; border-radius: 6px; border: 1px solid currentColor; background: var(--c); }
     /* the HUD in the edit mode (Q), as Blender's touch layout: a tool column on the left (a tool is armed, then a drag on the view
        does it: the press starts it where the finger is, the lift confirms it), the select modes and axis locks along the top */
@@ -1099,7 +1102,7 @@
   </footer>
 
   <script type="module">
-    import { createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
+    import { PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -5232,6 +5235,73 @@
     };
     // ---- Star lines: GPU lines (the marks: even width in screen pixels, under the other marks, no faces, no picking).
     // `skyFigures`: the constellation figures of the loaded scenes, [{ id, name, en, lines: names, pts: polylines of centres }];
+    // Procedural surfaces (3Draft material.procedural): computed per pixel by the GPU renderers from the point in space (no UV,
+    // no texture): rust, marble, wood, granite, patina, each with its seed, scale (the features' size in model units) and amount.
+    // The material's own colour, metal and rough are the base (rust: the iron under it). The SVG view shows the base.
+    // /proc rust seed 7 scale 0.3 amount 0.5 · /proc off · /proc demo (five samples next to the scene)
+    const procCommand = (arg) => {
+      const w = String(arg ?? '').trim().split(/\s+/).filter(Boolean);
+      const m = materials[ui.paint.current];
+      if (!w.length) return m.procedural ? `${m.name}: ${m.procedural.kind} seed ${m.procedural.seed ?? PROCEDURAL_DEFAULTS.seed} scale ${m.procedural.scale ?? PROCEDURAL_DEFAULTS.scale} amount ${m.procedural.amount ?? PROCEDURAL_DEFAULTS.amount}` : `${m.name}: no procedural (/proc ${PROCEDURALS.join(' | ')})`;
+      if (w[0] === 'demo') return procDemo();
+      if (w[0] === 'off' || w[0] === 'none') {
+        delete m.procedural;
+      } else {
+        const kind = PROCEDURALS.includes(w[0]) ? w[0] : m.procedural?.kind;
+        if (!kind) return `/proc ${PROCEDURALS.join(' | ')} [seed n] [scale x] [amount 0..1]`;
+        const p = { ...(m.procedural ?? {}), kind };
+        for (let k = PROCEDURALS.includes(w[0]) ? 1 : 0; k < w.length - 1; k += 2) {
+          const v = Number(w[k + 1]);
+          if (['seed', 'scale', 'amount'].includes(w[k]) && Number.isFinite(v)) p[w[k]] = v;
+        }
+        m.procedural = p;
+      }
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      redraw();
+      return procCommand('');
+    };
+    const procDemo = () => {
+      const ring = (n, f) => Array.from({ length: n }, (_, i) => f((2 * Math.PI * i) / n));
+      const sphere = (c, r, n = 24) => {
+        const positions = [], faces = [];
+        for (let j = 0; j <= n; j++) for (let i = 0; i < 2 * n; i++) {
+          const t = (Math.PI * j) / n, a = (Math.PI * i) / n;
+          positions.push([c[0] + r * Math.sin(t) * Math.cos(a), c[1] + r * Math.cos(t), c[2] + r * Math.sin(t) * Math.sin(a)]);
+        }
+        for (let j = 0; j < n; j++) for (let i = 0; i < 2 * n; i++) {
+          const a = j * 2 * n + i, b = j * 2 * n + ((i + 1) % (2 * n));
+          faces.push({ v: [a, b, b + 2 * n, a + 2 * n] });
+        }
+        return { positions, faces };
+      };
+      const cylinder = (c, r, h, n = 36) => {
+        const positions = ring(n, (a) => [[c[0] + r * Math.cos(a), c[1], c[2] + r * Math.sin(a)], [c[0] + r * Math.cos(a), c[1] + h, c[2] + r * Math.sin(a)]]).flat();
+        const faces = Array.from({ length: n }, (_, i) => ({ v: [2 * i, 2 * i + 1, 2 * ((i + 1) % n) + 1, 2 * ((i + 1) % n)] }));
+        faces.push({ v: Array.from({ length: n }, (_, i) => 2 * i + 1).reverse() }, { v: Array.from({ length: n }, (_, i) => 2 * i) });
+        return { positions, faces };
+      };
+      const cube = (c, s) => box({ size: [s, s, s], at: c });
+      const palette = [
+        { name: 'rusty-iron', color: '#5a5d60', metal: 0.85, rough: 0.35, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'rust', seed: 7, scale: 0.35, amount: 0.5 } },
+        { name: 'marble', color: '#e9e6df', metal: 0, rough: 0.3, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'marble', seed: 3, scale: 0.6, amount: 0.5 } },
+        { name: 'oak', color: '#b07a45', metal: 0, rough: 0.7, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'wood', seed: 2, scale: 0.12, amount: 0.5 } },
+        { name: 'granite', color: '#a89a92', metal: 0, rough: 0.5, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'granite', seed: 5, scale: 0.25, amount: 0.5 } },
+        { name: 'old-copper', color: '#b8733d', metal: 0.9, rough: 0.3, alpha: 1, emit: 0, soft: 0, procedural: { kind: 'patina', seed: 9, scale: 0.3, amount: 0.55 } },
+      ];
+      const paint = (mesh, mat) => ({ ...mesh, faces: mesh.faces.map((f) => ({ ...f, mat })) });
+      const objects = [
+        { name: 'rusty barrel', mesh: paint(cylinder([0, 0, 0], 0.7, 2.2), 'rusty-iron') },
+        { name: 'marble ball', mesh: paint(sphere([2.2, 1, 0], 1), 'marble') },
+        { name: 'oak log', mesh: paint(cylinder([4.4, 0, 0], 0.8, 2.1), 'oak') },
+        { name: 'granite block', mesh: paint(cube([6.6, 0.9, 0], 1.8), 'granite') },
+        { name: 'copper dome', mesh: paint(sphere([8.8, 1, 0], 1), 'old-copper') },
+      ];
+      addScene({ objects, palette });
+      return 'five procedural samples: rust, marble, wood, granite, patina (/proc on the current material changes it)';
+    };
+
     // ---- VV: the vector sketch and surface fill (src/vv/vv.mjs). V V (two quick V) turns it on and off (or /vv).
     // Draw: press and drag on an object (the stroke follows its surface) or beside it (on a virtual sphere round the target:
     // not part of the model, its faint circles show where it is); a stroke stays on what it started on. Strokes need not meet:
@@ -10112,7 +10182,7 @@
     const matEditShow = () => {
       const m = materials[ui.paint.current];
       if (!m) return;
-      const sig = `${ui.paint.current}|${materials.length}|${materials.map((x) => x.color).join()}`;
+      const sig = `${ui.paint.current}|${materials.length}|${materials.map((x) => x.color).join()}|${m.procedural?.kind ?? ''}`;
       const c = hexToHsv(m.color);
       if (sig !== matEditSig || !matEditEl.firstChild) {
         matEditSig = sig;
@@ -10122,7 +10192,9 @@
           <label class="hue">hue <input type="range" data-hsv="h" min="0" max="359" step="1" value="${Math.round(c.h)}"><span>${Math.round(c.h)}</span></label>
           <label>sat <input type="range" data-hsv="s" min="0" max="1" step="0.01" value="${c.s.toFixed(2)}"><span>${c.s.toFixed(2)}</span></label>
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
-          ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}`;
+          ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
+          <div class="mproc">${['none', ...PROCEDURALS].map((k) => `<button type="button" data-proc="${k}" class="${(m.procedural?.kind ?? 'none') === k ? 'on' : ''}">${k}</button>`).join('')}</div>
+          ${m.procedural ? [['seed', 0, 99, 1], ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(2)}</span></label>`; }).join('') : ''}`;
       }
     };
     const matEdit = (on) => {
@@ -10143,6 +10215,15 @@
       e.preventDefault();
       if (b.dataset.mi !== undefined) ((ui.paint.current = Number(b.dataset.mi)), (matEditSig = ''), matEditAfter(), matEditShow());
       else if (b.dataset.me === 'close') matEdit(false);
+      else if (b.dataset.proc !== undefined) {
+        const m = materials[ui.paint.current];
+        if (b.dataset.proc === 'none') delete m.procedural;
+        else m.procedural = { ...PROCEDURAL_DEFAULTS, ...(m.procedural ?? {}), kind: b.dataset.proc };
+        saveMaterial(m);
+        matEditSig = '';
+        matEditAfter(m);
+        matEditShow();
+      }
       else if (b.dataset.me === 'new') {
         let n = materials.length;
         while (materials.some((x) => x.name === `m${n}`)) n++;
@@ -10160,8 +10241,9 @@
       const m = materials[ui.paint.current];
       if (!m || !(el instanceof HTMLInputElement)) return;
       const v = Number(el.value);
-      el.nextElementSibling.textContent = el.dataset.hsv === 'h' ? String(v) : v.toFixed(2);
+      el.nextElementSibling.textContent = el.dataset.hsv === 'h' || el.dataset.pp === 'seed' ? String(v) : v.toFixed(2);
       if (el.dataset.prop) m[el.dataset.prop] = v;
+      else if (el.dataset.pp && m.procedural) m.procedural = { ...m.procedural, [el.dataset.pp]: v };
       else if (el.dataset.hsv) {
         const q = Object.fromEntries([...matEditEl.querySelectorAll('[data-hsv]')].map((x) => [x.dataset.hsv, Number(x.value)]));
         m.color = hsvToHex(q);
@@ -11515,6 +11597,7 @@
           redraw();
           return `sketch: ${vv.shown ? 'shown' : 'hidden'}${vv.strokes.length ? ` (${vv.strokes.length} strokes)` : ''}`;
         } },
+        { names: ['proc', 'procedural'], hint: `a procedural surface on the current material: ${PROCEDURALS.join(' · ')} [seed n] [scale x] [amount 0..1] · off · demo`, free: true, run: (a) => procCommand(a) },
         { names: ['vv'], hint: 'VV', free: true, run: (a) => vvCommand(a) },
         { names: ['hud'], hint: 'the HUD over the view: two sticks (W A S D · R F [ ]), Esc Tab T Space, Enter; /hud off: back', free: true, choices: () => [{ label: 'on', value: 'on', right: document.body.classList.contains('hud') ? 'now' : '' }, { label: 'off', value: 'off', right: document.body.classList.contains('hud') ? '' : 'now' }], run: (a) => {
           const off = /^\s*off\s*$/i.test(String(a ?? ''));

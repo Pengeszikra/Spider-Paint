@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BUILTIN_MATERIALS, MATERIAL_KEYS } from './materials.js';
 import { resolve, relative, isAbsolute, extname } from 'node:path';
-import { skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
+import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
 import { vvFill, fitSphere, meshRaycast } from '../src/vv/vv.mjs';
 
@@ -36,7 +36,9 @@ const color = (v, fallback = '#c8c8c8') => {
 // a palette material from a scene file or a material step: { name, color, metal, rough, alpha, emit, soft }, in range
 const materialOf = (m) => {
   const n = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
-  return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}) };
+  const p = m.procedural;
+  const proc = p && PROCEDURALS.includes(p.kind) ? { procedural: { kind: p.kind, seed: Math.round(n(p.seed, 0, 16777215, 1)), scale: n(p.scale, 1e-4, 1e6, 0.25), amount: n(p.amount, 0, 1, 0.5) } } : {};
+  return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}), ...proc };
 };
 const number = (v, what, { min = -Infinity, max = Infinity, fallback } = {}) => {
   if (v === undefined) return fallback ?? fail(`${what} is required`);
@@ -1052,17 +1054,19 @@ export const createScene = () => {
     },
     {
       name: 'material',
-      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor.`,
-      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' } }, required: ['name'] },
+      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light), procedural ({ kind: rust | marble | wood | granite | patina, seed, scale: the features' size in model units, amount 0-1 }: a surface computed per pixel by the GPU views, the colour, metal and rough above are its base; null removes it). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor.`,
+      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
       run: (a) => {
         name(a.name);
-        const keys = MATERIAL_KEYS.filter((k) => a[k] !== undefined);
+        const keys = [...MATERIAL_KEYS, 'procedural'].filter((k) => a[k] !== undefined);
         const faces = () => [...objects.values()].reduce((n, m) => n + m.faces.filter((f) => f.mat === a.name).length, 0);
         if (!keys.length && a.like === undefined) return { ...matNamed(a.name, 'name'), faces: faces() };
         if (a.color !== undefined) color(a.color);
-        for (const k of keys.filter((k) => k !== 'color')) number(a[k], k, { min: 0, max: k === 'emit' ? 5 : 1 });
+        for (const k of keys.filter((k) => k !== 'color' && k !== 'procedural')) number(a[k], k, { min: 0, max: k === 'emit' ? 5 : 1 });
+        if (a.procedural && !PROCEDURALS.includes(a.procedural.kind)) fail(`procedural.kind: one of ${PROCEDURALS.join(', ')}`);
         const base = a.like !== undefined ? matNamed(a.like, 'like') : materials.get(a.name) ?? { color: '#c8c8c8', metal: 0, rough: 0.7, alpha: 1, emit: 0 };
         const m = materialOf({ ...base, ...Object.fromEntries(keys.map((k) => [k, a[k]])), name: a.name });
+        if (a.procedural === null) delete m.procedural;
         materials.set(a.name, m);
         // the faces made of it keep its colour as their fallback (a viewer without the palette, the SVG)
         for (const [n, mesh] of objects) if (mesh.faces.some((f) => f.mat === a.name)) objects.set(n, { ...mesh, faces: mesh.faces.map((f) => (f.mat === a.name ? { ...f, color: m.color } : f)) });

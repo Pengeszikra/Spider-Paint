@@ -1,6 +1,17 @@
 // Materials are data. A palette is a plain object { name: Material }; a face points at an entry by name
 // (`face.mat`) and keeps its own `color` as a fallback, so a mesh still looks right without the palette.
 // One shader draws all of them; the numbers below are the only knobs.
+/** The procedurals the shaders know (their number in the shaders is the index + 1; 0: none). */
+export const PROCEDURALS = ['rust', 'marble', 'wood', 'granite', 'patina'];
+export const PROCEDURAL_DEFAULTS = { seed: 1, scale: 0.25, amount: 0.5 };
+/** A procedural as four numbers for the shaders (an unknown kind: none). */
+export const procOf = (p) => {
+    const kind = p ? PROCEDURALS.indexOf(p.kind) + 1 : 0;
+    if (!p || kind <= 0)
+        return [0, 0, 0, 0];
+    const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+    return [kind, Math.abs(Math.round(num(p.seed, PROCEDURAL_DEFAULTS.seed))) % 16777216, Math.max(1e-4, num(p.scale, PROCEDURAL_DEFAULTS.scale)), clamp(p.amount, PROCEDURAL_DEFAULTS.amount)];
+};
 const clamp = (n, fallback, max = 1) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : fallback);
 export const EMIT_MAX = 5;
 export const FALLBACK_COLOR = '#c8c8c8';
@@ -15,5 +26,6 @@ export const surfaceOf = (face, palette) => {
         alpha: clamp(m?.alpha, DEFAULTS.alpha),
         emit: clamp(m?.emit, DEFAULTS.emit, EMIT_MAX),
         soft: clamp(m?.soft, DEFAULTS.soft),
+        proc: procOf(m?.procedural),
     };
 };

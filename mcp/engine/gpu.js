@@ -24,8 +24,8 @@ export const buildScreenQuads = (screens) => {
 };
 /** The most joints a GPU skin can have. */
 export const MAX_BONES = 64;
-/** Floats per skinned vertex: the 14 of buildVertices, then four joints and their four weights. */
-export const SKIN_FLOATS = 22;
+/** Floats per skinned vertex: the 18 of buildVertices, then four joints and their four weights. */
+export const SKIN_FLOATS = 26;
 /** a × b for column-major 4×4 matrices */
 export const mul4 = (a, b) => {
     const m = new Float32Array(16);
@@ -247,7 +247,7 @@ export const sceneLights = (mesh, parts, palette, skin) => {
     });
     return out;
 };
-const FLOATS = 14; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1)
+const FLOATS = 18; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1) procedural(4: kind, seed, scale, amount)
 /**
  * The WebGPU depth buffer: 32-bit float, reversed (the near plane at 1, the far plane at 0, cleared to 0, nearer = greater).
  * A float has most of its precision near 0, and the usual projection crowds every distance near 1: reversed, the two
@@ -342,7 +342,7 @@ export const cornerNormals = (mesh, crease, soft) => {
 };
 /**
  * Triangle list for the GPU: face normals (flat, or smoothed with `smooth` degrees), face colors and materials.
- * Float32Array, 14 floats per vertex.
+ * Float32Array, 18 floats per vertex (FLOATS).
  */
 export const buildVertices = (mesh, palette, { smooth = 0 } = {}) => {
     let tris = 0;
@@ -359,7 +359,7 @@ export const buildVertices = (mesh, palette, { smooth = 0 } = {}) => {
         const mat = [s.metal, s.rough, s.alpha, s.emit];
         for (const tri of triangulate(pts)) {
             for (const k of tri) {
-                out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft], o);
+                out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...s.proc], o);
                 o += FLOATS;
             }
         }
@@ -367,7 +367,7 @@ export const buildVertices = (mesh, palette, { smooth = 0 } = {}) => {
     return out;
 };
 /**
- * Triangle list of a skinned figure in its bind pose: buildVertices' 14 floats per vertex, then the indices of its four
+ * Triangle list of a skinned figure in its bind pose: buildVertices' 18 floats per vertex, then the indices of its four
  * strongest joints and their weights (summing to 1). The shader moves each vertex by its joints' bone matrices.
  */
 export const buildSkinVertices = (meshes, weights, palette, { smooth = 0 } = {}) => {
@@ -403,7 +403,7 @@ export const buildSkinVertices = (meshes, weights, palette, { smooth = 0 } = {})
             const mat = [s.metal, s.rough, s.alpha, s.emit];
             for (const tri of triangulate(pts)) {
                 for (const k of tri) {
-                    out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...four[face.v[k]]], o);
+                    out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...s.proc, ...four[face.v[k]]], o);
                     o += SKIN_FLOATS;
                 }
             }
@@ -497,6 +497,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             { shaderLocation: 2, offset: 24, format: 'float32x3' },
             { shaderLocation: 8, offset: 36, format: 'float32x4' },
             { shaderLocation: 9, offset: 52, format: 'float32' },
+            { shaderLocation: 12, offset: 56, format: 'float32x4' },
         ],
     };
     const instanceLayout = {
@@ -539,7 +540,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
     const pipeline = make('vs', [meshLayout]);
     const skinLayout = {
         arrayStride: SKIN_FLOATS * 4,
-        attributes: [...meshLayout.attributes, { shaderLocation: 10, offset: 56, format: 'float32x4' }, { shaderLocation: 11, offset: 72, format: 'float32x4' }],
+        attributes: [...meshLayout.attributes, { shaderLocation: 10, offset: 72, format: 'float32x4' }, { shaderLocation: 11, offset: 88, format: 'float32x4' }],
     };
     const skinPipeline = make('vss', [skinLayout]);
     const skinGlassPipeline = make('vss', [skinLayout], true);

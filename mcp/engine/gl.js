@@ -6,22 +6,22 @@ import { makeCamera } from './camera.js';
 import { boundsOf, visibleRanges, fogOf } from './cull.js';
 import { buildVertices, buildMarks, skinCache, SKIN_FLOATS, MAX_BONES, buildScreenQuads, SCREEN_FLOATS, MARK_FLOATS, sceneEdges, edgeCrease, sceneLights, LIGHT_FLOATS, MAX_LIGHTS, viewProjection, nearPlane, defaultLight, defaultMaterial, mul4 } from './gpu.js';
 import { planetInstances, PLANET_GLSL_VS, PLANET_GLSL_FS, PLANET_FLOATS, inv4 } from './planet.js';
-const GL_FLOATS = 14; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1)
+const GL_FLOATS = 18; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1) procedural(4)
 const GL_INSTANCE_FLOATS = 15; // at(3) ex(3) ey(3) ez(3) color(3)
 const GL_COMMON = /* glsl */ `#version 300 es
 precision highp float;
 uniform mat4 uVp;
 uniform float uLd;
 vec4 ld(vec4 p) { if (uLd > 0.0) p.z = log2(max(1e-6, uLd * p.w + 1.0)) / log2(uLd * 1e12 + 1.0) * p.w; return p; } // logarithmic depth (gpu.ts)
-out vec3 vN; out vec3 vC; out vec3 vW; out vec4 vM; out float vS;
+out vec3 vN; out vec3 vC; out vec3 vW; out vec4 vM; out float vS; out vec4 vP;
 `;
 const GL_VERT = `${GL_COMMON}
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec3 aCol;
-layout(location = 3) in vec4 aMat; layout(location = 4) in float aSoft;
+layout(location = 3) in vec4 aMat; layout(location = 4) in float aSoft; layout(location = 10) in vec4 aProc;
 void main() {
   vec4 p = ld(uVp * vec4(aPos, 1.0));
   gl_Position = vec4(p.xy, p.z * 2.0 - p.w, p.w); // WebGPU depth is 0..1, GL wants -1..1
-  vN = aNrm; vC = aCol; vW = aPos; vM = aMat; vS = aSoft;
+  vN = aNrm; vC = aCol; vW = aPos; vM = aMat; vS = aSoft; vP = aProc;
 }`;
 // a skinned figure: every vertex is moved by up to four joints (three rows of [cols | shift] per joint), mixed by its weights
 const GL_VERT_SKIN = `${GL_COMMON}
@@ -29,7 +29,7 @@ uniform vec4 uBones[${3 * 64}];
 uniform vec4 uEmission[16];
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec3 aCol;
 layout(location = 3) in vec4 aMat; layout(location = 4) in float aSoft;
-layout(location = 5) in vec4 aJ; layout(location = 6) in vec4 aW;
+layout(location = 5) in vec4 aJ; layout(location = 6) in vec4 aW; layout(location = 10) in vec4 aProc;
 vec3 bone(int k, vec4 p) { return vec3(dot(uBones[k * 3], p), dot(uBones[k * 3 + 1], p), dot(uBones[k * 3 + 2], p)); }
 void main() {
   vec3 q = vec3(0.0);
@@ -46,7 +46,7 @@ void main() {
   }
   vec4 p = ld(uVp * vec4(q, 1.0));
   gl_Position = vec4(p.xy, p.z * 2.0 - p.w, p.w);
-  vN = n; vC = aCol; vW = q; vM = aMat; vS = aSoft;
+  vN = n; vC = aCol; vW = q; vM = aMat; vS = aSoft; vP = aProc;
   vM.w *= emission;
 }`;
 // a screen: a picture on a quad, as it is (a display does not take the scene's light)
@@ -83,7 +83,7 @@ void main() {
   vec4 p = ld(uVp * vec4(w, 1.0));
   gl_Position = vec4(p.xy, p.z * 2.0 - p.w, p.w);
   vN = normalize(aEx) * aNrm.x + normalize(aEy) * aNrm.y + normalize(aEz) * aNrm.z;
-  vC = aCol; vW = w; vM = vec4(0.0, 0.7, 1.0, 0.0); vS = 0.0;
+  vC = aCol; vW = w; vM = vec4(0.0, 0.7, 1.0, 0.0); vS = 0.0; vP = vec4(0.0);
 }`;
 // the edge lines: 1 pixel, nudged a hair towards the eye so they win against the faces they lie on
 const GL_VERT_LINE = `#version 300 es
@@ -184,8 +184,106 @@ precision highp float;
 uniform vec4 uLight; uniform vec4 uSky; uniform vec4 uGround; uniform vec4 uEye; uniform vec4 uMat;
 uniform vec4 uFx; uniform vec4 uFill; uniform vec4 uRim; uniform vec4 uFog;
 uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform float uLN;
-in vec3 vN; in vec3 vC; in vec3 vW; in vec4 vM; in float vS;
+in vec3 vN; in vec3 vC; in vec3 vW; in vec4 vM; in float vS; in vec4 vP;
 out vec4 outColor;
+vec3 sC; vec4 sM; // the surface: the varyings, then the procedural's colour, metal and rough
+
+// ---- procedural surfaces (material.procedural): a line-by-line port of main.wgsl's (the same PCG hash: the same pattern)
+uint pcg(uint v) {
+  uint s = v * 747796405u + 2891336453u;
+  uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+  return (w >> 22u) ^ w;
+}
+float hash3(ivec3 c, uint seed) {
+  return float(pcg(uint(c.x) ^ pcg(uint(c.y) ^ pcg(uint(c.z) ^ pcg(seed))))) / 4294967295.0;
+}
+float vnoise(vec3 p, uint seed) {
+  ivec3 i = ivec3(floor(p));
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float a = mix(hash3(i, seed), hash3(i + ivec3(1, 0, 0), seed), u.x);
+  float b = mix(hash3(i + ivec3(0, 1, 0), seed), hash3(i + ivec3(1, 1, 0), seed), u.x);
+  float c = mix(hash3(i + ivec3(0, 0, 1), seed), hash3(i + ivec3(1, 0, 1), seed), u.x);
+  float d = mix(hash3(i + ivec3(0, 1, 1), seed), hash3(i + ivec3(1, 1, 1), seed), u.x);
+  return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
+}
+float fbm(vec3 p, uint seed) {
+  float s = 0.0;
+  float a = 0.5;
+  vec3 q = p;
+  for (uint k = 0u; k < 5u; k++) {
+    s += a * vnoise(q, seed + k * 101u);
+    q *= 2.03;
+    a *= 0.5;
+  }
+  return s / 0.96875;
+}
+float cells(vec3 p, uint seed) {
+  ivec3 i = ivec3(floor(p));
+  float best = 9.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    ivec3 c = i + ivec3(x, y, z);
+    vec3 o = vec3(hash3(c, seed), hash3(c, seed + 7u), hash3(c, seed + 13u));
+    best = min(best, length(vec3(c) + o - p));
+  }
+  return best;
+}
+vec3 hexc(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
+
+// pr: kind (1 rust, 2 marble, 3 wood, 4 granite, 5 patina), seed, scale, amount; c, metal, rough in and out
+void procedural(vec4 pr, vec3 w, vec3 n, inout vec3 col, inout float metal, inout float rough) {
+  uint kind = uint(pr.x + 0.5);
+  uint seed = uint(pr.y + 0.5) * 1013u + 17u;
+  vec3 q = w / max(pr.z, 1e-4);
+  float amount = pr.w;
+  vec3 bc = col; float bm = metal; float br = rough;
+  if (kind == 1u) {
+    float streak = fbm(vec3(q.x * 3.0, q.y * 0.35, q.z * 3.0), seed + 5u);
+    float r = fbm(q, seed) * 0.7 + fbm(q * 4.0, seed + 1u) * 0.3 + max(n.y, 0.0) * 0.12 + (streak - 0.5) * 0.35;
+    float spots = 1.0 - smoothstep(0.08, 0.32, cells(q * 2.5, seed + 2u));
+    float m = clamp(smoothstep(1.0 - amount - 0.1, 1.0 - amount + 0.1, r) + spots * amount * 0.8, 0.0, 1.0);
+    float t = fbm(q * 2.0, seed + 3u);
+    vec3 rc = mix(hexc(61.0, 36.0, 22.0), hexc(139.0, 58.0, 26.0), smoothstep(0.3, 0.6, t));
+    rc = mix(rc, hexc(181.0, 86.0, 42.0), smoothstep(0.55, 0.8, t) * 0.8);
+    col = mix(bc, rc, m);
+    metal = bm * (1.0 - m);
+    rough = mix(br, 0.92, m);
+  } else if (kind == 2u) {
+    float t = q.x * 0.8 + q.y * 0.45 + q.z * 0.3 + fbm(q * 0.9, seed) * (2.0 + 6.0 * amount);
+    float v = pow(1.0 - abs(sin(t * 3.14159)), 4.0) * 0.75;
+    float fine = pow(1.0 - abs(sin((t * 2.7 + fbm(q * 3.0, seed + 1u) * 3.0) * 3.14159)), 40.0) * 0.25;
+    float cloud = fbm(q * 1.7, seed + 2u);
+    col = mix(bc * (0.92 + 0.12 * cloud), bc * 0.28 + hexc(18.0, 20.0, 24.0), clamp(v + fine, 0.0, 1.0));
+    metal = 0.0;
+    rough = min(br, 0.22);
+  } else if (kind == 3u) {
+    float r = length(q.xz) + fbm(vec3(q.x, q.y * 0.15, q.z), seed) * (0.6 + 1.4 * amount);
+    float ring = fract(r * 2.2);
+    float late = smoothstep(0.55, 0.95, ring) * (1.0 - smoothstep(0.95, 1.0, ring));
+    float grain = fbm(vec3(q.x * 14.0, q.y * 0.7, q.z * 14.0), seed + 1u);
+    col = bc * (1.0 - 0.42 * late) * (0.88 + 0.22 * grain);
+    metal = 0.0;
+    rough = max(br, 0.6);
+  } else if (kind == 4u) {
+    float g = fbm(q * 0.8, seed);
+    float dark = smoothstep(0.74 - amount * 0.16, 0.8 - amount * 0.16, vnoise(q * 24.0, seed + 1u));
+    float light = smoothstep(0.78, 0.84, vnoise(q * 19.0 + vec3(17.0), seed + 2u));
+    vec3 c = bc * (0.85 + 0.3 * g);
+    c = mix(c, hexc(34.0, 32.0, 34.0), dark * 0.9);
+    c = mix(c, hexc(236.0, 228.0, 222.0), light * 0.8);
+    col = c;
+    metal = 0.0;
+    rough = mix(br, 0.45, 0.5);
+  } else if (kind == 5u) {
+    float r = fbm(q, seed) * 0.75 + fbm(q * 5.0, seed + 1u) * 0.25 + max(n.y, 0.0) * 0.18;
+    float m = smoothstep(1.0 - amount - 0.12, 1.0 - amount + 0.12, r);
+    float t = fbm(q * 3.0, seed + 2u);
+    vec3 pc = mix(hexc(63.0, 140.0, 118.0), hexc(140.0, 205.0, 180.0), t);
+    col = mix(bc, pc, m);
+    metal = bm * (1.0 - m);
+    rough = mix(br, 0.85, m);
+  }
+}
 
 vec3 toLinear(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045)))); }
 vec3 toSrgb(vec3 c) { return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
@@ -230,9 +328,9 @@ vec3 lights(vec3 n, vec3 v, float shin, float soft) {
 }
 
 vec4 filmic(vec3 n, vec3 v) {
-  float metal = vM.x;
-  float rough = vM.y;
-  vec3 albedo = toLinear(vC);
+  float metal = sM.x;
+  float rough = sM.y;
+  vec3 albedo = toLinear(sC);
   vec3 hemi = mix(toLinear(uGround.rgb), toLinear(uSky.rgb), n.y * 0.5 + 0.5) * uMat.x * (uFx.w > 0.5 ? 0.7 : 1.0);
   float shin = mix(uMat.w * 7.0, uMat.w * 0.15, rough);
   vec3 lt = lights(n, v, shin, vS);
@@ -248,22 +346,25 @@ vec4 filmic(vec3 n, vec3 v) {
            + vec3(spec) * mix(vec3(1.0), albedo, metal);
   lit = lit + albedo * vec3(1.0, 0.38, 0.26) * lt.z * 0.5 * (1.0 - metal);
   lit = lit + albedo * glowAt(vW, n) * (1.0 - metal);
-  lit = lit + albedo * vM.w * uFx.z;
-  return vec4(toSrgb(aces(lit * uFx.y)), vM.z);
+  lit = lit + albedo * sM.w * uFx.z;
+  return vec4(toSrgb(aces(lit * uFx.y)), sM.z);
 }
 
 vec4 shade() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
+  sC = vC;
+  sM = vM;
+  if (vP.x > 0.5) procedural(vP, vW, n, sC, sM.x, sM.y);
   vec3 v = normalize(uEye.xyz - vW);
   if (uLight.w > 0.5) {
-    vec3 g = glowAt(vW, n) * (1.0 - vM.x);
-    if (uFx.x > 0.5) { return vec4(toSrgb(aces(toLinear(vC) * (vM.w * uFx.z + g) * uFx.y)), vM.z); }
-    return vec4(clamp(vC * (min(vM.w, 1.0) + g), vec3(0.0), vec3(1.0)), vM.z);
+    vec3 g = glowAt(vW, n) * (1.0 - sM.x);
+    if (uFx.x > 0.5) { return vec4(toSrgb(aces(toLinear(sC) * (sM.w * uFx.z + g) * uFx.y)), sM.z); }
+    return vec4(clamp(sC * (min(sM.w, 1.0) + g), vec3(0.0), vec3(1.0)), sM.z);
   }
   if (uFx.x > 0.5) { return filmic(n, v); }
-  float metal = vM.x;
-  float rough = vM.y;
+  float metal = sM.x;
+  float rough = sM.y;
   vec3 hemi = mix(uGround.rgb, uSky.rgb, n.y * 0.5 + 0.5) * uMat.x * (uFx.w > 0.5 ? 0.7 : 1.0);
   float shin = mix(uMat.w * 7.0, uMat.w * 0.15, rough);
   vec3 lt = lights(n, v, shin, vS);
@@ -271,13 +372,13 @@ vec4 shade() {
   float spec = lt.y * mix(uMat.z, 1.0, metal) * mix(1.0, 0.35, rough);
   vec3 r = reflect(-v, n);
   vec3 env = mix(uGround.rgb * 1.2, uSky.rgb * 1.5, smoothstep(-0.25 - rough * 0.5, 0.25 + rough * 0.5, r.y));
-  vec3 lit = vC * (hemi + vec3(diff)) * (1.0 - metal)
-           + vC * env * metal * (1.0 - 0.6 * rough)
-           + vec3(spec) * mix(vec3(1.0), vC, metal)
-           + vC * vec3(1.0, 0.38, 0.26) * lt.z * 0.25 * (1.0 - metal);
-  lit = lit + vC * glowAt(vW, n) * (1.0 - metal);
-  lit = mix(lit, vC * 1.15, min(vM.w, 1.0));
-  return vec4(clamp(lit, vec3(0.0), vec3(1.0)), vM.z);
+  vec3 lit = sC * (hemi + vec3(diff)) * (1.0 - metal)
+           + sC * env * metal * (1.0 - 0.6 * rough)
+           + vec3(spec) * mix(vec3(1.0), sC, metal)
+           + sC * vec3(1.0, 0.38, 0.26) * lt.z * 0.25 * (1.0 - metal);
+  lit = lit + sC * glowAt(vW, n) * (1.0 - metal);
+  lit = mix(lit, sC * 1.15, min(sM.w, 1.0));
+  return vec4(clamp(lit, vec3(0.0), vec3(1.0)), sM.z);
 }
 
 // distance fog (GpuRenderOptions.fog): the farther a point, the more of the fog's colour
@@ -405,6 +506,7 @@ export const createGl = async (canvas, { onError } = {}) => {
         attr(2, 3, stride, 24);
         attr(3, 4, stride, 36);
         attr(4, 1, stride, 52);
+        attr(10, 4, stride, 56);
     };
     const solidVao = vaoWith(meshAttrs(solidBuf));
     const skinSolidBuf = buffer();
@@ -417,8 +519,9 @@ export const createGl = async (canvas, { onError } = {}) => {
         attr(2, 3, st, 24);
         attr(3, 4, st, 36);
         attr(4, 1, st, 52);
-        attr(5, 4, st, 56);
-        attr(6, 4, st, 72);
+        attr(10, 4, st, 56);
+        attr(5, 4, st, 72);
+        attr(6, 4, st, 88);
     };
     const skinSolidVao = vaoWith(skinAttrs(skinSolidBuf));
     const skinGlassVao = vaoWith(skinAttrs(skinGlassBuf));
