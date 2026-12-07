@@ -68,7 +68,7 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 `/hud` puts a HUD over the view (`/hud off` takes it away; the browser keeps the choice). It is its own layer: the touch pad and the console are hidden while it is on. Its buttons are see-through, only their rim and label show, in an ink that reads on the background colour.
 
-- top right: **zen** (Z: only the model; the HUD hides too, the small "zen off" button, Z or Esc brings it back) and **enter** (the Enter box)
+- top right: **zen** (Z: only the model; the HUD hides too, the see-through **Zoff** button at the bottom, Z or Esc brings it back) and **enter** (the Enter box)
 - bottom left: a stick for **W A S D** (forward, back, sideways), bottom right: a stick for **R F [ ]** (up, down, the roll of the starship)
 - in the middle, round keys in a loose arc: **esc**, **tab**, **V** (a spider bar; in the edit mode the sketch lines), **U** (undo), **Q** (the edit mode: in, out), **0** (the orbit mode; in a star scene the orbit), **t**, **spc**
 - top left: the modes that are on, as letters on colours (as vim shows -- INSERT --): **Q** edit, **0** orbit, **T** target, **VV** the vector sketch, **1 2 3** picking points, lines, faces, **4** saw, **5** sketch, **6** lathe, **G R S E ⌃B ⌃R M** a move, turn, size, extrude, bevel, loop cut or mirror under way, **/** isolated, **I** pick, **J** pose, **M** placing, **;** frozen, **Z** zen
@@ -78,7 +78,7 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
 
-**In the edit mode (Q)** the HUD is laid out as Blender's touch layout. Along the top: **1 2 3** (points, lines, faces) and **X Y Z** (an axis lock that stays on for the next drags; tap again: off). On the left a tool column: **sel** (a tap picks, a long press adds to the picked ones or takes one away, a drag turns the view), **G** move, **R** turn, **S** size, **E** extrude, **⌃B** bevel, **⌃R** loop cut: an armed tool is done by a drag on the view (the press starts it where the finger is, the lift confirms it). Then the one-tap keys: **4** saw, **5** draw, **6** lathe, **F** fill, **M** mirror, **N** flip, **⇧X** delete, **A** all, **U** undo, **Q** leave. The edit's note line sits above the middle keys.
+**In the edit mode (Q)** the HUD is laid out as Blender's touch layout. Along the top: **1 2 3** (points, lines, faces) and **X Y Z** (an axis lock that stays on for the next drags; tap again: off). On the left a tool column: **sel** (a tap picks, a long press adds to the picked ones or takes one away, a drag turns the view), **G** move, **R** turn, **S** size, **E** extrude, **⌃B** bevel, **⌃R** loop cut: an armed tool is done by a drag on the view (the press starts it where the finger is, the lift confirms it). Then the one-tap keys: **4** saw, **6** lathe, **F** fill, **M** mirror (at once across −X; X Y Z: another axis), **⇧X** delete, **A** all. **U** undo and **Q** leave are among the round keys; **5** draw and **N** flip only on the keyboard. On a phone **1 2 3** stand above **X Y Z**. The edit's note line sits above the middle keys.
 
 ## Fingers (touch screens): off for now
 

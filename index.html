@@ -416,7 +416,8 @@
     #keyinfo p span { color: var(--cream); font-weight: 600; }
     #keyinfo p.on span { color: var(--teal); }
     #keyinfo .run { justify-self: start; margin-top: 4px; }
-    #zenOff { position: fixed; right: 12px; bottom: 12px; z-index: 7; display: none; opacity: 0.28; padding: 8px 11px; }
+    /* zen's way out: a see-through button at the bottom, as the HUD's (with or without the HUD) */
+    #zenOff { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 7; display: none; opacity: 0.6; min-width: 52px; height: 40px; padding: 0 12px; background: transparent !important; color: var(--hudInk, #f2ead3); border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: 600 13px var(--font-mono); letter-spacing: 0.06em; text-transform: none; }
     #zenOff:hover, #zenOff:focus-visible { opacity: 1; }
 
     /* Zen: only the stage, edge to edge */
@@ -426,6 +427,7 @@
     body.zen #zenOff { display: block; }
     /* the planet choice at the start (?planet, or the host's intro): the 3D alone, no HUD, no bars */
     body.planet { padding: 0; gap: 0; }
+    html.hosted:not(.booted) :is(header.bar, footer, #pad, #enterBtn, .side, #keypanel, #scrim, #zenOff) { visibility: hidden !important; }
     body.planet :is(header.bar, footer, #hud, #editbar, #pad, #enterBtn, #gameHud, .side, #keypanel, #scrim, #zenOff, #flight, #screens, #cmdToast) { display: none !important; }
     body.planet #stage { position: fixed; inset: 0; border: 0; border-radius: 0; z-index: 1; cursor: pointer; }
     #planetPick { position: fixed; inset: 0; z-index: 5; pointer-events: none; color: #f2ead3; font: 500 13px/1.3 var(--font-mono, ui-monospace, monospace); text-shadow: 0 1px 3px #0009; }
@@ -492,7 +494,7 @@
 
     /* Installed app (PWA) or ?pwa: no keyboard, so the keys are buttons: W A S D R F, Space, Tab, Esc, M, V, Shift+X, Q (edit mode, with its own tool set), U and the GPU/SVG switch */
     #pad { display: none; }
-    body.pwa header.bar, body.pwa footer.bar, body.pwa #keypanel, body.pwa #zenOff { display: none; }
+    body.pwa header.bar, body.pwa footer.bar, body.pwa #keypanel, body.pwa:not(.zen) #zenOff { display: none; }
     body.pwa { padding: 0; gap: 0; }
     body.pwa #stage { position: fixed; inset: 0; border-radius: 0; }
     body.pwa #stage svg rect, body.pwa #stage svg text { display: none; }
@@ -583,7 +585,7 @@
     body.hud.zen footer.console { display: none !important; }
     /* zen hides the HUD too; its own small button (or Z, Esc) brings back what it hid */
     body.hud.zen #gameHud { display: none !important; }
-    body.hud.zen #zenOff { display: block; opacity: 0.5; }
+    body.hud.zen #zenOff { display: block; }
     #gameHud button { pointer-events: auto; background: transparent; color: inherit; border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: inherit; text-transform: none; padding: 0 12px; min-width: 52px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
@@ -606,6 +608,8 @@
     #gameHud .stick.held i { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .stick b { position: absolute; inset: -1.6em 0 auto; text-align: center; font-size: 10px; font-weight: 600; opacity: 0.8; }
     body.hud #flight { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); } /* (under the HUD's Enter) */
+    body.hud #hud { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 34px) !important; width: min(44%, 220px) !important; } /* (under the modes, top left) */
+    body.hud #flight { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 34px) !important; } /* (clear of the swatches' fold) */
     /* a phone: smaller sticks, the round keys closer, still between them */
     @media (max-width: 560px) {
       #gameHud { --stickW: clamp(84px, 24vw, 124px); }
@@ -647,6 +651,12 @@
     #gameHud.editing .etop { display: flex; position: static; }
     #gameHud .etools button, #gameHud .etop button { min-width: 0; width: 42px; height: 40px; padding: 0; font-size: 12px; }
     #gameHud .etop i { width: 6px; }
+    /* a phone: under the modes, 1 2 3 above X Y Z (the top row keeps room for zen and enter), the tool column under them */
+    @media (max-width: 560px) {
+      #gameHud.editing .etop { display: grid; position: absolute; left: 0; top: 34px; grid-template-columns: repeat(3, 42px); grid-auto-rows: 40px; }
+      #gameHud .etop i { display: none; }
+      #gameHud.editing .etools { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 128px); height: calc(100dvh - 128px - clamp(84px, 24vw, 124px) - 60px); }
+    }
     #gameHud button.on { background: color-mix(in srgb, currentColor 26%, transparent); }
     #gameHud button small { display: block; font-size: 8px; font-weight: 500; opacity: 0.75; margin-top: -2px; }
     body.hud.editing #hud, body.hud.editing #flight { visibility: hidden; } /* (the edit HUD takes the corners) */
@@ -925,7 +935,7 @@
     <div class="row"><input type="text" id="custom" value="#c0392b" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour of the material (hex)" /><button id="addColor" type="button">+ new</button><button id="pickMat" type="button" title="Take the material of a surface (I: from under the cross; the button: then click a surface)">pick</button></div>
   </aside>
 
-  <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc)" title="Leave zen (Z or Esc)">⤢ zen off</button>
+  <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc)" title="Leave zen (Z or Esc)">Zoff</button>
 
   <svg id="vec" viewBox="-70 -70 140 140" aria-hidden="true">
     <defs><marker id="vecHead" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#2fb8c0"/></marker></defs>
@@ -2604,7 +2614,7 @@
       const word = fold(m[1]);
       const cmd = FIND_CMDS.find((c) => c.names.includes(word));
       if (cmd) return cmd.rows ? cmd.rows(fold((m[3] ?? '').trim())) : cmdRows(cmd, m[3] ?? '');
-      return FIND_CMDS.filter((c) => c.names.some((n) => n.startsWith(word))).map((c) => ({
+      return FIND_CMDS.filter((c) => !c.secret && c.names.some((n) => n.startsWith(word))).map((c) => ({
         label: `/${c.names[0]}`,
         cat: `${c.hint} · /${c.names.slice(1).join(' /')}`,
         right: '',
@@ -7509,11 +7519,11 @@
     const AXIS = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
     let xf = null; // { kind, obj, mesh0, orig, ids, from, c, p0, s0, sc, dist0, base, lock, axisVec, typed, changed }
     const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3));
-    // ---- M in edit mode: mirror. M, then (- for the minus side) X, Y or Z: the selected faces (and lines) get a mirrored copy across a
+    // ---- M in edit mode: mirror, at once across −X (X, Y or Z: another axis, -: the other side): the selected faces (and lines) get a mirrored copy across a
     // plane square to that axis, which starts at the selection's edge on that side; moving the pointer (or a number) shifts the plane.
     // Enter welds what meets: copied points that land on points of the object become those points, faces that end up on top of each
     // other (a face lying in the plane and its mirror) go. What does not close is left for editing.
-    let mirrorWait = null; // { neg } after M, until the axis key
+    let mirrorWait = null; // { neg, k } while the mirror M started is under way (X Y Z, - change it)
     const startMirror = (k, neg) => {
       const m = editing.mesh;
       const ids = selVerts().filter((i) => i < m.positions.length);
@@ -9289,27 +9299,29 @@
         startSelect();
         return true;
       }
-      if (editing && mirrorWait && !xf && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        // after M: an optional - (the copy goes to the minus side), then the axis
+      if (mirrorWait && xf?.kind !== 'mirror') mirrorWait = null; // (that mirror is over)
+      if (editing && mirrorWait && xf?.kind === 'mirror' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // the mirror under way (it starts on −X): X, Y or Z puts it on another axis, - (before a typed shift) on the other side
         const k = e.key.toLowerCase();
-        e.preventDefault();
-        if (e.key === '-') {
-          mirrorWait.neg = !mirrorWait.neg;
-          noteEdit(`mirror ${mirrorWait.neg ? '−' : '+'}: X, Y or Z · Esc`);
+        const axis = 'xyz'.indexOf(k);
+        if (axis >= 0 || (e.key === '-' && !xf.typed)) {
+          e.preventDefault();
+          if (axis >= 0) mirrorWait.k = axis;
+          else mirrorWait.neg = !mirrorWait.neg;
+          xfCancel();
+          startMirror(mirrorWait.k, mirrorWait.neg);
+          noteEdit(`mirror ${mirrorWait.neg ? '−' : '+'}${'XYZ'[mirrorWait.k]}: X Y Z another axis, - the other side · Enter welds · Esc`);
           return true;
         }
-        const neg = mirrorWait.neg;
-        mirrorWait = null;
-        if (k === 'x' || k === 'y' || k === 'z') startMirror('xyz'.indexOf(k), neg);
-        else noteEdit('');
-        return true;
       }
       if (editing && !xf && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) {
         e.preventDefault();
         if (e.repeat) return true;
         if (!(sel.items.length && ['vertex', 'edge', 'face'].includes(sel.kind)) && !cursorItem(['face'])) return (noteEdit('M mirrors: put the cross on a face, or select points, lines or faces (1 2 3)'), true);
-        mirrorWait = { neg: false };
-        noteEdit('mirror: X, Y or Z (- first: to the minus side) · Esc');
+        mirrorWait = { neg: true, k: 0 }; // at once on −X
+        startMirror(0, true);
+        if (xf?.kind === 'mirror') noteEdit('mirror −X: X Y Z another axis, - the other side · Enter welds · Esc');
+        else mirrorWait = null;
         return true;
       }
       if (xf?.place && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd') {
@@ -10288,15 +10300,11 @@
         <button type="button" data-tool="bevel" title="bevel: drag">⌃B<small>bevel</small></button>
         <button type="button" data-tool="loop" title="loop cut: drag on a line">⌃R<small>loop</small></button>
         <button type="button" data-key="4" title="saw: 2 or 3 points, then enter">4<small>saw</small></button>
-        <button type="button" data-key="5" title="sketch: lines on the surface, then enter">5<small>draw</small></button>
         <button type="button" data-key="6" title="lathe">6<small>lathe</small></button>
         <button type="button" data-key="f" title="fill the hole of the picked points">F<small>fill</small></button>
         <button type="button" data-key="m" title="mirror">M<small>mirr</small></button>
-        <button type="button" data-act="flip" title="flip the faces (Alt+N)">N<small>flip</small></button>
         <button type="button" data-key="X" data-shift="1" title="delete the picked">⇧X<small>del</small></button>
         <button type="button" data-key="a" title="all (again: none)">A<small>all</small></button>
-        <button type="button" data-key="u" title="undo">U<small>undo</small></button>
-        <button type="button" data-key="q" title="leave the edit mode">Q<small>exit</small></button>
       </div>`;
     document.body.append(gameHudEl);
     const hudPress = (key) => {
@@ -10375,7 +10383,6 @@
         if (xf) hudPress(b.dataset.axis); // (a lock tapped during a drag goes to it now)
         hudEditShow();
       });
-    gameHudEl.querySelector('[data-act="flip"]').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), editing && flipNormals()));
     // The swatches (right side): a few palette materials, the current one ringed, and … for the whole palette (P). A tap makes it
     // the current material and paints: the picked faces in the edit mode, else the face under the cross; a second tap soon after
     // paints the whole model (the edited one, or the one under the cross).
@@ -10656,6 +10663,9 @@
     try {
       if (localStorage.getItem('3draft.hud') === '1') setHud(true);
     } catch {}
+    // a host page (spider-diorama): the HUD from the start (the classic bars only with /hud off, not offered there)
+    if (globalThis.SPIDER_HOST) setHud(true);
+    document.documentElement.classList.add('booted');
 
     // The touch pad of the installed app: every button does what its key does.
     // It is built once, the first time the app look is wanted: in the installed app (or ?pwa), and in any window that is as narrow
@@ -11259,7 +11269,7 @@
       return { yaw: Math.atan2(-d[0], d[2]), pitch: Math.asin(Math.max(-1, Math.min(1, d[1] / dist))), fit: { ...svgCam?.fit, center: b.center, radius: b.radius, dist } };
     };
     // that turntable as an animated GIF (bytes), small enough for a post; null when there is nothing to show
-    const turntableGif = async ({ size = 288, frames = 48, seconds = 3, whole = false } = {}) => {
+    const turntableGif = async ({ size = 288, frames = 48, seconds = 6, whole = false } = {}) => {
       const cam = turntableCam(whole); // (whole: the whole scene from three quarters, wherever the camera is)
       if (!cam) return null;
       return gifOf({ kind: 'turntable', from: 0, to: 360, frames, loop: true, seconds, look: { ...svgLook(), size }, cam });
@@ -11927,7 +11937,7 @@
         { names: ['hud'], hint: 'the HUD over the view: two sticks (W A S D · R F [ ]), Esc Tab T Space, Enter; /hud off: back', free: true, choices: () => [{ label: 'on', value: 'on', right: document.body.classList.contains('hud') ? 'now' : '' }, { label: 'off', value: 'off', right: document.body.classList.contains('hud') ? '' : 'now' }], run: (a) => {
           const off = /^\s*off\s*$/i.test(String(a ?? ''));
           setHud(!off);
-          return off ? 'HUD: off' : 'HUD: on (/hud off: back)';
+          return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
         { names: ['store'], hint: 'the store beside the build (7); again: back', run: () => (toggleStore(), document.body.classList.contains('split') ? 'store: open' : 'store: closed') },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
@@ -16260,6 +16270,7 @@
     const HOST = globalThis.SPIDER_HOST ?? null;
     const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly, gif: (o) => turntableGif(o), globe: () => randomGlobe() };
     for (const c of HOST?.commands ?? []) FIND_CMDS.push({ ...c, run: (a) => c.run(a, hostApi) });
+    if (HOST) for (const c of FIND_CMDS) if (c.names[0] === 'hud') c.secret = true; // (it still works typed whole)
     if (viewOnly) setViewOnly(true);
     if (/[?&]planet\b/.test(location.search) && !viewOnly) startPlanet();
     HOST?.ready?.then(async (r) => {
