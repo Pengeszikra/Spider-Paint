@@ -4,24 +4,69 @@ Put the cross on an object and press **Q**. That object is the active one, and t
 
 **No selection needed.** A command that finds nothing selected (G, S, R, E, L, M, T, 6 lathe, Ctrl+B bevel, Ctrl+R loop cut) takes what is under the cross, in the select mode that is on: 1 the nearest point, 2 the nearest line, 3 the face under the cross; before 1 / 2 / 3 the face under the cross (and the mode turns to faces). It becomes the selection, so it stays selected after. B before 1 / 2 / 3 boxes faces. Only F (fill a hole) still needs its points or lines selected.
 
-| Key | Action |
-|---|---|
-| 1 / 2 / 3 | Select points / lines / faces (the grey points show only in points mode, 1). Click selects, Shift+click adds or removes; a click on empty space clears the selection, but a drag there (orbiting) keeps it |
-| A, A A | Select everything; two quick presses clear the selection |
-| G | Grab: move the selection with the pointer; X Y Z lock an axis; type metres; click or Enter confirms, Esc cancels |
-| S | Scale about the centre; X Y Z scale along an axis; type a factor |
-| R | Rotate: about the middle of the selected points or faces; with a selected **line** the line is the axis (the other selected parts turn about it, or the whole object when the line is all that is selected). Move the pointer round the pivot, X Y Z turn about a world axis, type degrees |
-| E | Extrude and grab at once: a point becomes a line, a line becomes a face, a face is pushed out along its normal; several faces go out together as one region, each point along its own normal (a band of faces round a barrel rises as a hoop) |
-| 5 | Sketch mode: V draws lines on the surface; **Enter** (or 5 again) turns the drawing into the mesh: a chain that comes back near where it began (within a third of a stroke) becomes a face, an open chain becomes lines. The new faces are selected, so E pulls them out. They take the selected material and sit a hair above the surface |
-| V | Sketch a line from point to point on the surface, only in the sketch mode (5: until 5 is pressed V and a drag do not draw; Enter builds it). Or drag it: a press on the object starts a line, it ends where you let go, and the chain goes on from there (a press near its end continues it); a click or tap without a drag is a V |
-| 4, then V | **Saw**: V puts two or three points. Two on one face: a cut square to it. Three: a cut through the triangle. **Enter** cuts the object into closed solids that keep their material |
-| Alt+N | **Flip normals:** the selected faces (3) turn round, their winding is reversed, so they face the other way (a screen drawn on the back of its face, a face that came out inside out). With no faces selected, the whole object. One U step |
-| B | **Box select** in edit mode: B, then drag a box (B twice: a lasso) round points (1), lines (2) or faces (3): a point inside, a line with both ends inside, a face whose middle is inside (through the model too). Shift adds to the selection; Esc stops |
-| M | **Mirror:** M, then X, Y or Z (or M - X / Y / Z: to the minus side): the selected faces (and lines) get a mirrored copy across a plane square to that axis, starting at the edge of the selection on that side (a magenta square shows it). What reaches over the plane is cut off there first, so the two halves meet at the plane without overlapping. Move the pointer to shift the plane, or type a shift in metres. **Enter** welds what meets: points that land on points become one, faces back to back on the plane go, a face and its mirror lying flat across the plane join into one; the line under the picture says whether it closed. What does not close is left for you to edit (F fills a hole). **Esc** cancels. (M no longer shoots a prism in edit mode) |
-| F | **Fill:** the selected points (or the points of the selected lines) become one new face, wound to face away from the object, in the material of a neighbouring face. Closes a hole; a concave outline (L, V) is followed along its lines, not ordered by angle |
-| Ctrl+R | **Loop cut:** the line nearest the cross (on the face under it) is the one cut across, no selection needed: the ring of four-sided faces through it is cut across (off the object, the nearest line on the screen; else a selected line). Type a number for how many cuts (1 by default), move the pointer along the line to slide them, Enter confirms, Esc cancels. The new line stays selected |
-| Shift+W A S D R F | Fly (plain, these are edit keys) |
-| U | Undo (stops at the start of the edit session) |
+### 1 / 2 / 3
+
+Select points / lines / faces (the grey points show only in points mode, 1). Click selects, Shift+click adds or removes; a click on empty space clears the selection, but a drag there (orbiting) keeps it
+
+### A, A A
+
+Select everything; two quick presses clear the selection
+
+### G
+
+Grab: move the selection with the pointer; X Y Z lock an axis; type metres; click or Enter confirms, Esc cancels
+
+### S
+
+Scale about the centre; X Y Z scale along an axis; type a factor
+
+### R
+
+Rotate: about the middle of the selected points or faces; with a selected **line** the line is the axis (the other selected parts turn about it, or the whole object when the line is all that is selected). Move the pointer round the pivot, X Y Z turn about a world axis, type degrees
+
+### E
+
+Extrude and grab at once: a point becomes a line, a line becomes a face, a face is pushed out along its normal; several faces go out together as one region, each point along its own normal (a band of faces round a barrel rises as a hoop)
+
+### 5
+
+Sketch mode: V draws lines on the surface; **Enter** (or 5 again) turns the drawing into the mesh: a chain that comes back near where it began (within a third of a stroke) becomes a face, an open chain becomes lines. The new faces are selected, so E pulls them out. They take the selected material and sit a hair above the surface
+
+### V
+
+Sketch a line from point to point on the surface, only in the sketch mode (5: until 5 is pressed V and a drag do not draw; Enter builds it). Or drag it: a press on the object starts a line, it ends where you let go, and the chain goes on from there (a press near its end continues it); a click or tap without a drag is a V
+
+### 4, then V
+
+**Saw**: V puts two or three points. Two on one face: a cut square to it. Three: a cut through the triangle. **Enter** cuts the object into closed solids that keep their material
+
+### Alt+N
+
+**Flip normals:** the selected faces (3) turn round, their winding is reversed, so they face the other way (a screen drawn on the back of its face, a face that came out inside out). With no faces selected, the whole object. One U step
+
+### B
+
+**Box select** in edit mode: B, then drag a box (B twice: a lasso) round points (1), lines (2) or faces (3): a point inside, a line with both ends inside, a face whose middle is inside (through the model too). Shift adds to the selection; Esc stops
+
+### M
+
+**Mirror:** M, then X, Y or Z (or M - X / Y / Z: to the minus side): the selected faces (and lines) get a mirrored copy across a plane square to that axis, starting at the edge of the selection on that side (a magenta square shows it). What reaches over the plane is cut off there first, so the two halves meet at the plane without overlapping. Move the pointer to shift the plane, or type a shift in metres. **Enter** welds what meets: points that land on points become one, faces back to back on the plane go, a face and its mirror lying flat across the plane join into one; the line under the picture says whether it closed. What does not close is left for you to edit (F fills a hole). **Esc** cancels. (M no longer shoots a prism in edit mode)
+
+### F
+
+**Fill:** the selected points (or the points of the selected lines) become one new face, wound to face away from the object, in the material of a neighbouring face. Closes a hole; a concave outline (L, V) is followed along its lines, not ordered by angle
+
+### Ctrl+R
+
+**Loop cut:** the line nearest the cross (on the face under it) is the one cut across, no selection needed: the ring of four-sided faces through it is cut across (off the object, the nearest line on the screen; else a selected line). Type a number for how many cuts (1 by default), move the pointer along the line to slide them, Enter confirms, Esc cancels. The new line stays selected
+
+### Shift+W A S D R F
+
+Fly (plain, these are edit keys)
+
+### U
+
+Undo (stops at the start of the edit session)
 
 ## Selecting faces from inside
 In edit mode the pointer also finds the far side of a face, so from inside a hull (a spaceship, a room) its walls can be selected with 3 like any other face.
@@ -48,14 +93,29 @@ Edit mode: select a face (3), press **6**. The face's plane is the drawing board
 ## Pose mode (J)
 Put the cross on a figure (or target it with T) and press **J**. The figure must stand on two feet, look to +z and let its arms hang; its skeleton is read off its shape, so nothing has to be prepared, and what it wears (hair, a hat: objects inside its box) moves with it. The skeleton is drawn over it (smaller as the figure gets smaller on the screen, and not at all when it is small and far), and the console shows the **pose** panel:
 
-| Key | Action |
-|---|---|
-| 1 | Rest: as it was made |
-| 2 3 4 5 | T pose, wave, sit, look at a phone |
-| 6 | Walk on the spot; again: stand still in that step |
-| 7 | Run on the spot; again: stand still in that step |
-| Enter | Keep the pose: the figure becomes this shape (one U takes it back) |
-| J, Esc | Leave: the figure goes back as it was |
+### 1
+
+Rest: as it was made
+
+### 2 3 4 5
+
+T pose, wave, sit, look at a phone
+
+### 6
+
+Walk on the spot; again: stand still in that step
+
+### 7
+
+Run on the spot; again: stand still in that step
+
+### Enter
+
+Keep the pose: the figure becomes this shape (one U takes it back)
+
+### J, Esc
+
+Leave: the figure goes back as it was
 
 Flying, targeting and the view switches work as usual; freeze (;) holds the walk. Keys that would change the figure (Q, G, M, O, U, Shift+X) wait until you leave. A kept pose is a new shape: posing it again reads a new skeleton off it, which works while the arms still hang and the feet are still the lowest points. If the object is not a figure, a note says what is missing. The **Betterman** example is made for this.
 

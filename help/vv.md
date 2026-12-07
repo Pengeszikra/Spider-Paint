@@ -26,16 +26,37 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 
 ## Settings (/vv)
 
-| command | what |
-| --- | --- |
-| `/vv`, `/vv on`, `/vv off` | on / off |
-| `/vv tol 0.05`, `/vv tol auto` | how near ends join (auto: 14 pixels where you drew) |
-| `/vv cell 0.1`, `/vv cell auto` | the quads' size (auto: a 28th of the sketch, at least 0.3 x the tolerance) |
-| `/vv radius 2`, `/vv sphere` | the virtual sphere |
-| `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` (flat) · `/vv extrude auto` (a little) | the fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up |
-| `/vv clear`, `/clear` | forget the sketch (and free its carrier) |
-| `/tint #hex` · a colour name · a material | the sketch's colour (`/tint`: orange again) |
-| `/sketch on`, `/sketch off` | show or hide the sketch (hidden, it stays and is saved) |
+### `/vv`, `/vv on`, `/vv off`
+
+On / off
+
+### `/vv tol 0.05`, `/vv tol auto`
+
+How near ends join (auto: 14 pixels where you drew)
+
+### `/vv cell 0.1`, `/vv cell auto`
+
+The quads' size (auto: a 28th of the sketch, at least 0.3 x the tolerance)
+
+### `/vv radius 2`, `/vv sphere`
+
+The virtual sphere
+
+### `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` (flat) · `/vv extrude auto` (a little)
+
+The fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up
+
+### `/vv clear`, `/clear`
+
+Forget the sketch (and free its carrier)
+
+### `/tint #hex` · a colour name · a material
+
+The sketch's colour (`/tint`: orange again)
+
+### `/sketch on`, `/sketch off`
+
+Show or hide the sketch (hidden, it stays and is saved)
 
 The sketch (its strokes and what they lie on) is saved with the scene and comes back with it, also when the scene is only a sketch (no objects yet).
 

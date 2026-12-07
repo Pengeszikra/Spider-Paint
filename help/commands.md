@@ -4,37 +4,130 @@ Enter opens the find box (in the edit mode, where Enter builds, cuts or turns: *
 
 While the box is open the scene feels nothing: keys go to the box, a tap outside only closes it. The list can take the focus too (click it; on the phone the first tap on a row chooses it and hides the keyboard, a tap on the chosen row takes it): there ↑↓ (Tab) choose, Enter takes, Esc closes, and a typed letter or Backspace goes back to the input. The **/** button inside the input, at its left end, starts a command (a / is far on many keyboards: not an English layout, a phone): click or tap it, or press ← at the start of the input to give it the focus, then Enter or Space (→ goes back). On the phone the pad's ⏎, Tab and Esc work on the list.
 
-| Command | What it does |
-|---|---|
-| `/l name`, `/load` | open a scene of the + scene list (examples, stories, saved here, online) **alone**: the scene before goes (U brings it back) |
-| `/merge name` | add a scene of the list to this one |
-| `/s name`, `/save` | save the scene here (no name: the name box, or a dated one) |
-| `/cloud name` | save the scene online (the store) |
-| `/dl`, `/open`, `/new` | download the scene (.3draft), add one from a file, empty the scene (U brings it back) |
-| `/forget name` | forget a scene saved here |
-| `/svg [width]` | save the view as an SVG (the svg panel's settings: lit colours, background, edges) |
-| `/png [size]` | save the view as a PNG: GPU light, see-through background, cut to the model with a little room (size: its longer side, 1200) |
-| `/gif [frames] [seconds]`, `/anim …` | save the motion (the svg panel's turntable or story part) as an animated GIF / SVG |
-| `/edges`, `/light`, `/studio`, `/smooth`, `/glow`, `/freeze` | switch it; with `on` or `off` set it |
-| `/gpu webgpu · webgl · svg` | the renderer |
-| `/view front · back · left · right · top · bottom · iso` | look at the scene from there |
-| `/zen`, `/fit` | only the model; frame the scene again |
-| `/hud`, `/hud off` | the HUD over the view: two sticks (W A S D · R F [ ]), esc tab t spc (0 among the stars), enter; off: back to the pad and the console |
-| `/proc rust [seed n] [scale x] [amount 0..1] [edge w]`, `/proc off`, `/proc demo` | A **procedural surface** on the current material: rust, marble, wood, granite, patina, worn, cloud or foliage, computed per pixel by the WebGPU and WebGL2 views from the point in space (no UV, no texture). The material's own colour, metal and rough are its base (rust: the iron under it); seed gives another pattern of the same kind, scale is the size of its features in model units, amount how much of it. **Shape-aware:** worn and rust read the model's edges (like Blender's bevel + dot-product edge mask): worn paint chips off on the convex edges and grime gathers in the creases, rust starts there; edge is the band's width in model units. **Volume:** cloud and foliage are not painted on the surface but fill the object (like the galaxies): the faces only mark the place, a box or a sphere becomes a lit, see-through cloud or a tree crown, built of voxels (fast, blocky, not smoothed) that always stay inside the object's own shape (a pyramid becomes a pine): scale is a voxel's size (cloud and foliage: up to 0.4). `/proc demo` puts the samples (a worn stair and crate, a cloud and a tree too) next to the scene. Also the **shader** dropdown in the HUD's material setter (…) and in the palette (P): -- is the plain material. The SVG view shows the base. |
-| `/vv`, `/vv off`, `/vv clear`, `/vv tol <x>`, `/vv cell <x>`, `/vv radius <r>`, `/vv sphere`, `/vv extrude <d> [normal \| radial \| directional]` | VV, the vector sketch (also V V): drag on an object or round it, a tap fills a closed shape with quads, Enter keeps it. See [VV](vv.md) |
-| `/sketch on`, `/sketch off` | Show or hide the VV sketch (hidden, it stays and is saved with the scene). |
-| `/prev-sketch on`, `/prev-sketch off` | VV fill: a preview first (Enter keeps it), or (the default) a tap makes the raised object at once. |
-| `/clear` | Forget the VV sketch (all its strokes; the next one may start on any object or beside them). |
-| `/tint #4dabf7`, `/tint red`, `/tint <material>`, `/tint` | The VV sketch's colour (`/tint` alone: orange again). Saved with the scene. |
-| `/vr` (`/xr`) | VR in or out, as the VR button (a headset's browser, WebXR). |
-| `/store` | the store beside the build (7); again: closed |
-| `/mat name` | choose the material (a list with the colours) |
-| `/add prism · box · cylinder · cone · pyramid · sphere` | a shape of the chosen material floats at the cross: a click sticks it, Enter keeps it (M then puts down more) |
-| `/char [random · panel]` | put a character down (a random one, or the one the Characters panel shows) |
-| `/text [words]` | put words down: on the face under the cross, or in front of the camera (Y); without words the text box opens |
-| `/bool union · subtract · subtract-swap · intersect` | the boolean of the two selected objects (B) |
-| `/go name` or `/go x y z` | target an object, or fly to a point |
-| `/vehicle starship · car · none` | how the camera moves |
-| `/play`, `/seek seconds`, `/rec` | the story: play / pause, go to a moment; record the moves |
-| `/legal`, `/legal en`, `/legal hu` | The content disclaimer, full screen in the help (without a language: the browser's). |
-| `/help word`, `/keys`, `/ver` | search this help (the found paragraph is marked), the keyboard map, the running version |
+### `/l name`, `/load`
+
+Open a scene of the + scene list (examples, stories, saved here, online) **alone**: the scene before goes (U brings it back)
+
+### `/merge name`
+
+Add a scene of the list to this one
+
+### `/s name`, `/save`
+
+Save the scene here (no name: the name box, or a dated one)
+
+### `/cloud name`
+
+Save the scene online (the store)
+
+### `/dl`, `/open`, `/new`
+
+Download the scene (.3draft), add one from a file, empty the scene (U brings it back)
+
+### `/forget name`
+
+Forget a scene saved here
+
+### `/svg [width]`
+
+Save the view as an SVG (the svg panel's settings: lit colours, background, edges)
+
+### `/png [size]`
+
+Save the view as a PNG: GPU light, see-through background, cut to the model with a little room (size: its longer side, 1200)
+
+### `/gif [frames] [seconds]`, `/anim …`
+
+Save the motion (the svg panel's turntable or story part) as an animated GIF / SVG
+
+### `/edges`, `/light`, `/studio`, `/smooth`, `/glow`, `/freeze`
+
+Switch it; with `on` or `off` set it
+
+### `/gpu webgpu · webgl · svg`
+
+The renderer
+
+### `/view front · back · left · right · top · bottom · iso`
+
+Look at the scene from there
+
+### `/zen`, `/fit`
+
+Only the model; frame the scene again
+
+### `/hud`, `/hud off`
+
+The HUD over the view: two sticks (W A S D · R F [ ]), esc tab t spc (0 among the stars), enter; off: back to the pad and the console
+
+### `/proc rust [seed n] [scale x] [amount 0..1] [edge w]`, `/proc off`, `/proc demo`
+
+A **procedural surface** on the current material: rust, marble, wood, granite, patina, worn, cloud or foliage, computed per pixel by the WebGPU and WebGL2 views from the point in space (no UV, no texture). The material's own colour, metal and rough are its base (rust: the iron under it); seed gives another pattern of the same kind, scale is the size of its features in model units, amount how much of it. **Shape-aware:** worn and rust read the model's edges (like Blender's bevel + dot-product edge mask): worn paint chips off on the convex edges and grime gathers in the creases, rust starts there; edge is the band's width in model units. **Volume:** cloud and foliage are not painted on the surface but fill the object (like the galaxies): the faces only mark the place, a box or a sphere becomes a lit, see-through cloud or a tree crown, built of voxels (fast, blocky, not smoothed) that always stay inside the object's own shape (a pyramid becomes a pine): scale is a voxel's size (cloud and foliage: up to 0.4). `/proc demo` puts the samples (a worn stair and crate, a cloud and a tree too) next to the scene. Also the **shader** dropdown in the HUD's material setter (…) and in the palette (P): -- is the plain material. The SVG view shows the base.
+
+### `/vv`, `/vv off`, `/vv clear`, `/vv tol <x>`, `/vv cell <x>`, `/vv radius <r>`, `/vv sphere`, `/vv extrude <d> [normal \| radial \| directional]`
+
+VV, the vector sketch (also V V): drag on an object or round it, a tap fills a closed shape with quads, Enter keeps it. See [VV](vv.md)
+
+### `/sketch on`, `/sketch off`
+
+Show or hide the VV sketch (hidden, it stays and is saved with the scene).
+
+### `/prev-sketch on`, `/prev-sketch off`
+
+VV fill: a preview first (Enter keeps it), or (the default) a tap makes the raised object at once.
+
+### `/clear`
+
+Forget the VV sketch (all its strokes; the next one may start on any object or beside them).
+
+### `/tint #4dabf7`, `/tint red`, `/tint <material>`, `/tint`
+
+The VV sketch's colour (`/tint` alone: orange again). Saved with the scene.
+
+### `/vr` (`/xr`)
+
+VR in or out, as the VR button (a headset's browser, WebXR).
+
+### `/store`
+
+The store beside the build (7); again: closed
+
+### `/mat name`
+
+Choose the material (a list with the colours)
+
+### `/add prism · box · cylinder · cone · pyramid · sphere`
+
+A shape of the chosen material floats at the cross: a click sticks it, Enter keeps it (M then puts down more)
+
+### `/char [random · panel]`
+
+Put a character down (a random one, or the one the Characters panel shows)
+
+### `/text [words]`
+
+Put words down: on the face under the cross, or in front of the camera (Y); without words the text box opens
+
+### `/bool union · subtract · subtract-swap · intersect`
+
+The boolean of the two selected objects (B)
+
+### `/go name` or `/go x y z`
+
+Target an object, or fly to a point
+
+### `/vehicle starship · car · none`
+
+How the camera moves
+
+### `/play`, `/seek seconds`, `/rec`
+
+The story: play / pause, go to a moment; record the moves
+
+### `/legal`, `/legal en`, `/legal hu`
+
+The content disclaimer, full screen in the help (without a language: the browser's).
+
+### `/help word`, `/keys`, `/ver`
+
+Search this help (the found paragraph is marked), the keyboard map, the running version

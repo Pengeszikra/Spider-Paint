@@ -7,20 +7,53 @@
 
 **If the headset stays black:** open `xr-test.html` (beside the app: https://spider-paint.vercel.app/xr-test.html) on the headset: the smallest WebXR loop without 3Draft (a turning cube over a grid, the left eye on red, the right eye on blue) with a log of the session, the framebuffer, both eyes' viewports and the WebGL errors. If that works, open the viewer with `?xrtest=1` (the same cube through the viewer's own context and session) and `?xrtest=2` (the cube and the scene). After every VR session the viewer shows its XR log (click it to close); a dark red headset means the session runs but the 3Draft picture is missing (the log says why). In space the whole cockpit turns with the ship (heading, nod, roll); on the ground the horizon stays level.
 
-| control | does |
-| --- | --- |
-| left stick sideways | A / D: the side speed, a step per push (it repeats while you hold it) |
-| left stick up / down | nod: stick forward dips the nose, back raises it |
-| right stick up / down | W / S: the forward speed, a step per push (repeats while held) |
-| right stick sideways | [ / ]: roll left / right |
-| right trigger | T: target what is straight ahead (the cross) |
-| right grip | 0: orbit the target |
-| A | Space: speed zero |
-| B | Tab: the next target |
-| left trigger / left grip | R / F: up / down |
-| Y | freeze |
-| left stick press | C in a game: helm / walk |
-| **X** | **leave VR** | The stars' glow and the galaxies' point clouds (the Milky Way's stars) show in the headset too, in both eyes; the black hole's ray-traced picture does not yet.
+### left stick sideways
+
+A / D: the side speed, a step per push (it repeats while you hold it)
+
+### left stick up / down
+
+Nod: stick forward dips the nose, back raises it
+
+### right stick up / down
+
+W / S: the forward speed, a step per push (repeats while held)
+
+### right stick sideways
+
+[ / ]: roll left / right
+
+### right trigger
+
+T: target what is straight ahead (the cross)
+
+### right grip
+
+0: orbit the target
+
+### A
+
+Space: speed zero
+
+### B
+
+Tab: the next target
+
+### left trigger / left grip
+
+R / F: up / down
+
+### Y
+
+Freeze
+
+### left stick press
+
+C in a game: helm / walk
+
+### **X**
+
+**leave VR** The stars' glow and the galaxies' point clouds (the Milky Way's stars) show in the headset too, in both eyes; the black hole's ray-traced picture does not yet.
 
 ## VR and EM
 **VR** shows the scene in a headset (or the Immersive Web Emulator), one picture per eye. **EM** (temporarily) starts a three.js WebXR test scene in the headset instead: a turning cube, a golden lying egg, a floor grid and a star field, to compare three.js's VR with 3Draft's on the same headset (its log shows after the session); Shift+click EM is the old emulator mode. The old **EM** (emulator mode) uses the same headset or emulator connection (head turning, controllers), but draws one plain picture over the whole view, without stereo. Both are red while on; press again to turn off, or press the other to switch. The drive gauges at the bottom only show in car mode.

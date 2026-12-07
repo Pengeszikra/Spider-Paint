@@ -10,25 +10,73 @@
 
 ## Console
 
-| Control | What it does |
-|---|---|
-| Cube | Place a prism at the cross, or shoot one into empty space (M) |
-| Bin | Delete the object under the cross (X) |
-| Target | Target the object under the cross (T) |
-| Store / Build | Open / close the store (7) |
-| Edges | Edges and points on or off (E). The marks (points, selection, gizmo, cross) are drawn by the GPU in these views, not by an SVG layer. In the WebGPU and WebGL2 views the edges are fine 1-pixel lines, hidden where the surface hides them |
-| View | SVG, WebGPU or WebGL2 (9) |
-| Glow | Emitting materials light their surroundings as local lights, no shadows (C). With Light off only they light the scene |
-| Smooth | Smooth shading (N): edges are rounded only on materials with soft above 0 (soft 0 keeps every edge hard; from 0.5 up the full 40° crease is smoothed) |
-| Studio | Key, fill and rim light that follow the camera (K) |
-| Freeze | Everything that moves stands still (`;`, which is `é` on a Hungarian keyboard) |
-| Light | Light on or off (L). Off: no light in the scene at all, only emitting surfaces (lamps, windows) and the edge lines show |
-| ● (after light) | The air: a click opens sky and fog. **sky** is the background colour behind the scene (saved with the scene as `view.background` and kept in the browser; with the light off it is black). **fog** fades far things into that colour, as air over a landscape: the slider sets the distance where it is all but fog, from 10 to 100 000 units (10 m to 100 km in a metric scene), leftmost is off; it is saved with the scene (`view.fog`), and the parts wholly beyond it are not drawn. Right click: the theme's colour and no fog |
-| Edit | Edit mode on or off (Q); red while editing |
-| + example | Add an example scene |
-| Clear | Remove every object (U brings them back) |
-| Undo, Reset view, Zen | Take the last change back; frame the scene; hide all but the model (Z) |
-| ? | This help, full screen (Esc, q or ? closes it) |
+### Cube
+
+Place a prism at the cross, or shoot one into empty space (M)
+
+### Bin
+
+Delete the object under the cross (X)
+
+### Target
+
+Target the object under the cross (T)
+
+### Store / Build
+
+Open / close the store (7)
+
+### Edges
+
+Edges and points on or off (E). The marks (points, selection, gizmo, cross) are drawn by the GPU in these views, not by an SVG layer. In the WebGPU and WebGL2 views the edges are fine 1-pixel lines, hidden where the surface hides them
+
+### View
+
+SVG, WebGPU or WebGL2 (9)
+
+### Glow
+
+Emitting materials light their surroundings as local lights, no shadows (C). With Light off only they light the scene
+
+### Smooth
+
+Smooth shading (N): edges are rounded only on materials with soft above 0 (soft 0 keeps every edge hard; from 0.5 up the full 40° crease is smoothed)
+
+### Studio
+
+Key, fill and rim light that follow the camera (K)
+
+### Freeze
+
+Everything that moves stands still (`;`, which is `é` on a Hungarian keyboard)
+
+### Light
+
+Light on or off (L). Off: no light in the scene at all, only emitting surfaces (lamps, windows) and the edge lines show
+
+### ● (after light)
+
+The air: a click opens sky and fog. **sky** is the background colour behind the scene (saved with the scene as `view.background` and kept in the browser; with the light off it is black). **fog** fades far things into that colour, as air over a landscape: the slider sets the distance where it is all but fog, from 10 to 100 000 units (10 m to 100 km in a metric scene), leftmost is off; it is saved with the scene (`view.fog`), and the parts wholly beyond it are not drawn. Right click: the theme's colour and no fog
+
+### Edit
+
+Edit mode on or off (Q); red while editing
+
+### + example
+
+Add an example scene
+
+### Clear
+
+Remove every object (U brings them back)
+
+### Undo, Reset view, Zen
+
+Take the last change back; frame the scene; hide all but the model (Z)
+
+### ?
+
+This help, full screen (Esc, q or ? closes it)
 
 ## Loading
 While a scene is fetched and built (the list, f↑, a saved scene, the starting scene) a little star system turns over the view, with the scene's name, the step it is at (downloading, building) and a bar for the download. Galaxies are sampled in the background (web workers): a small note at the bottom says how many are still coming, and each one appears as soon as it is ready.

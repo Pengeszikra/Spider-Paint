@@ -3,11 +3,17 @@
 An optional part of the editor (`src/import/`, `mcp/assets.js`): a project without those files has no `/import` and no
 `search_assets` / `import_asset`.
 
-| Command | |
-|---|---|
-| `/import words [--max n] [--source s]`, `/imp` | a free model: the list shows the matches of the libraries (OmniMod: Kenney + KayKit; 3DAssets.dev; Grab3D) with source, category, triangles, licence and size, the low-poly ones first; Enter imports the chosen one: it floats at the cross (a click sticks it, Enter keeps it, Esc takes it back, M puts down more copies of the same prototype). `--max 500`: at most 500 triangles; `--source kaykit` (omnimod, kenney, kaykit, 3dassets, grab3d): one library |
-| `/import https://…/model.obj` | a model file by its address: OBJ (+ MTL and textures beside it), glTF, GLB, STL, PLY |
-| `/import pdb:1BNA` | a molecule from the Protein Data Bank: the real atoms (one instanced sphere per element, CPK colours) and the bonds (stated by the file / worked out from distance, two materials); 1 unit = 1 nm |
+### `/import words [--max n] [--source s]`, `/imp`
+
+A free model: the list shows the matches of the libraries (OmniMod: Kenney + KayKit; 3DAssets.dev; Grab3D) with source, category, triangles, licence and size, the low-poly ones first; Enter imports the chosen one: it floats at the cross (a click sticks it, Enter keeps it, Esc takes it back, M puts down more copies of the same prototype). `--max 500`: at most 500 triangles; `--source kaykit` (omnimod, kenney, kaykit, 3dassets, grab3d): one library
+
+### `/import https://…/model.obj`
+
+A model file by its address: OBJ (+ MTL and textures beside it), glTF, GLB, STL, PLY
+
+### `/import pdb:1BNA`
+
+A molecule from the Protein Data Bank: the real atoms (one instanced sphere per element, CPK colours) and the bonds (stated by the file / worked out from distance, two materials); 1 unit = 1 nm
 
 ## What comes in
 
@@ -17,14 +23,29 @@ An optional part of the editor (`src/import/`, `mcp/assets.js`): a project witho
 
 Public, key-free model libraries behind one small provider interface (`src/import/assets.js`, the same code as the editor's `/import`):
 
-| source | what | format | notes |
-|---|---|---|---|
-| `omnimod` (aliases `kenney`, `kaykit`) | [OmniMod 3D library](https://github.com/Mcamento8/omnimod-3d-library): about 6000 low-poly Kenney and KayKit models | OBJ + MTL + PNG | CC0; the default and the first choice; the catalogue (3 MB) is read once and cached |
-| `3dassets` | [3DAssets.dev](https://3dassets.dev/docs/api) REST API v1 | GLB (`cdnUrl`, CORS `*`) | CC0; Draco / meshopt models are left out (no decoder) |
-| `grab3d` | [Grab3D](https://grab3d.com/developers/) static JSON API v1 | GLB, the `light` variant | CC0 |
-| `polyhaven` | [Poly Haven](https://polyhaven.com/our-api) | glTF 1k | CC0; only with `source: "polyhaven"`; needs a User-Agent, so **server only** (not the browser); photo-scanned, heavy, JPEG textures come in at base colour here; credit: *Powered by Poly Haven* |
-| `url` | any model file | OBJ (+ MTL, textures beside it), glTF, GLB, STL, PLY | licence unknown: check the source |
-| `pdb` | [Protein Data Bank](https://www.rcsb.org/docs/programmatic-access/web-apis-overview) (`files.rcsb.org/download/<id>.pdb`) | PDB | real coordinates; 1 unit = 1 nm |
+### `omnimod` (aliases `kenney`, `kaykit`)
+
+[OmniMod 3D library](https://github.com/Mcamento8/omnimod-3d-library): about 6000 low-poly Kenney and KayKit models · **format:** OBJ + MTL + PNG · **notes:** CC0; the default and the first choice; the catalogue (3 MB) is read once and cached
+
+### `3dassets`
+
+[3DAssets.dev](https://3dassets.dev/docs/api) REST API v1 · **format:** GLB (`cdnUrl`, CORS `*`) · **notes:** CC0; Draco / meshopt models are left out (no decoder)
+
+### `grab3d`
+
+[Grab3D](https://grab3d.com/developers/) static JSON API v1 · **format:** GLB, the `light` variant · **notes:** CC0
+
+### `polyhaven`
+
+[Poly Haven](https://polyhaven.com/our-api) · **format:** glTF 1k · **notes:** CC0; only with `source: "polyhaven"`; needs a User-Agent, so **server only** (not the browser); photo-scanned, heavy, JPEG textures come in at base colour here; credit: *Powered by Poly Haven*
+
+### `url`
+
+Any model file · **format:** OBJ (+ MTL, textures beside it), glTF, GLB, STL, PLY · **notes:** licence unknown: check the source
+
+### `pdb`
+
+[Protein Data Bank](https://www.rcsb.org/docs/programmatic-access/web-apis-overview) (`files.rcsb.org/download/<id>.pdb`) · **format:** PDB · **notes:** real coordinates; 1 unit = 1 nm
 
 - `search_assets { query, maxTriangles, source, license, limit }` → `{ results: [{ source, id, name, category, pack, tris, license, author, bytes, size }], errors }`. Low-poly first among equally good matches; an unknown triangle count is `null`, never `0`. A provider that does not answer is listed in `errors`, the others still answer.
 - `import_asset { source, id | query (+ max_triangles) | url | pdb, name, at, scale | height, rotate_y, copies, from }` answers like `build_model` (render, `open_url`) plus `assets` (source, id, licence, author, triangles).

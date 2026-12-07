@@ -4,7 +4,7 @@ The help is the `help/` folder: `index.md` lists the sections, one markdown file
 of the panel. Edit a file and the panel shows it (the terminal's help view reads the same files).
 
 What the reader knows: `#` headings (each gets an id: link to it as `file.md#the-heading`), paragraphs, `-` and `1.`
-lists (indent for a deeper list), `>` quotes, `|` tables, `---`, links, pictures, `inline code`, **bold** and *italic*.
+lists (indent for a deeper list), `>` quotes, `|` tables (not for keys and commands: those are a `###` heading each, with the text below it, easier to read on a narrow screen), `---`, links, pictures, `inline code`, **bold** and *italic*.
 No raw HTML, nothing runs.
 
 ## Code blocks
