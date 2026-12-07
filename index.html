@@ -11238,9 +11238,9 @@
     };
     // The turntable of what the camera shows (the host's post picture, spider-diorama's /daily): from the eye where it is, round
     // the middle of the objects in view (as 0 orbits a target); none in view: the whole scene from three quarters; empty: null
-    const turntableCam = () => {
+    const turntableCam = (whole = false) => {
       if (!scene.positions.length || !gcam) return null;
-      const seen = owners.map((w) => w.obj).filter((o) => {
+      const seen = whole ? [] : owners.map((w) => w.obj).filter((o) => {
         const b = bounds(o.mesh);
         if (!(b.radius >= 0)) return false;
         const p = project(gcam, b.center);
@@ -11259,10 +11259,17 @@
       return { yaw: Math.atan2(-d[0], d[2]), pitch: Math.asin(Math.max(-1, Math.min(1, d[1] / dist))), fit: { ...svgCam?.fit, center: b.center, radius: b.radius, dist } };
     };
     // that turntable as an animated GIF (bytes), small enough for a post; null when there is nothing to show
-    const turntableGif = async ({ size = 288, frames = 24, seconds = 3 } = {}) => {
-      const cam = turntableCam();
+    const turntableGif = async ({ size = 288, frames = 24, seconds = 3, whole = false } = {}) => {
+      const cam = turntableCam(whole); // (whole: the whole scene from three quarters, wherever the camera is)
       if (!cam) return null;
       return gifOf({ kind: 'turntable', from: 0, to: 360, frames, loop: true, seconds, look: { ...svgLook(), size }, cam });
+    };
+    // an empty scene's stand-in (spider-diorama's /daily): the globe, each land in a random built-in material (solid, not glowing)
+    const randomGlobe = async () => {
+      const d = structuredClone(await sceneOf('globe'));
+      const solid = MATERIALS.filter((m) => m.alpha === 1 && !m.emit);
+      d.palette = d.palette.map((m, i) => (i === 0 ? m : { ...solid[Math.floor(Math.random() * solid.length)], name: m.name }));
+      await loadScene(d, true, false);
     };
     let svgBusy = false;
     svgEl('svgAnim').addEventListener('click', async () => {
@@ -16248,9 +16255,10 @@
 
     // ---- The host page (spider-diorama on Reddit): globalThis.SPIDER_HOST = { commands: [{ names, hint, free, run(arg, api) }],
     // ready: Promise<{ viewOnly, scene }> } (set before this module runs). Its commands join the find box (api: the scene as a
-    // file, its object count, a note, gif(): the turntable of what the camera shows as GIF bytes, or null); `ready` may make this a viewer (?view does too: setViewOnly) and open a scene.
+    // file, its object count, a note, gif(): the turntable of what the camera shows as GIF bytes, or null, globe(): an empty scene becomes the globe with
+    // random lands); `ready` may make this a viewer (?view does too: setViewOnly) and open a scene.
     const HOST = globalThis.SPIDER_HOST ?? null;
-    const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly, gif: (o) => turntableGif(o) };
+    const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly, gif: (o) => turntableGif(o), globe: () => randomGlobe() };
     for (const c of HOST?.commands ?? []) FIND_CMDS.push({ ...c, run: (a) => c.run(a, hostApi) });
     if (viewOnly) setViewOnly(true);
     if (/[?&]planet\b/.test(location.search) && !viewOnly) startPlanet();
