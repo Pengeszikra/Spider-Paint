@@ -224,8 +224,12 @@
     .side .sidehead button { padding: 6px 10px; border-radius: 8px; }
     @media (min-width: 641px) { .side { z-index: 6; } }
     /* the help page: Markdown rendered into plain HTML */
-    #helpDoc { color: #c9cdc2; line-height: 1.5; font-size: 12px; }
-    #helpNav { display: flex; flex-wrap: wrap; gap: 4px; position: sticky; top: -12px; z-index: 1; margin: -12px -14px 4px; padding: 10px 14px 8px; background: #0b0b0a; border-bottom: 1px solid var(--line); }
+    /* the help: full screen, as in spi3derr: the sections in a row on top, one section under it, read with the keys */
+    #helpPanel { position: fixed; inset: 0; z-index: 70; overflow-y: auto; box-sizing: border-box; padding: 0 0 96px; background: #0b0b0a; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
+    #helpPanel > .sidehead { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 2; box-sizing: border-box; height: 40px; padding: 0 max(20px, calc(50% - 400px)); background: #0b0b0a; }
+    #helpPanel > .sidehead .keys { flex: 1; font-size: 10.5px; color: #6f7368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #helpDoc { max-width: 780px; margin: 0 auto; padding: 0 20px; color: #c9cdc2; line-height: 1.55; font-size: 14px; }
+    #helpNav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; position: sticky; top: 40px; z-index: 1; margin: 0 0 10px; padding: 10px 14px 8px; background: #0b0b0a; border-bottom: 1px solid var(--line); }
     #helpNav button { padding: 3px 7px; border-radius: 6px; border: 1px solid #2a2d27; background: #141512; color: var(--muted); font: 500 11px var(--font-mono); cursor: pointer; }
     #helpNav button.on { background: var(--teal); border-color: var(--teal); color: #04181a; }
     #helpDoc .brand { display: block; width: 100%; max-width: 360px; aspect-ratio: 1; height: auto; object-fit: contain; margin: 0 auto 24px; border-radius: 16px; }
@@ -849,8 +853,8 @@
 
   <div id="scrim" hidden></div>
 
-  <aside id="helpPanel" class="side wide" hidden aria-label="Help">
-    <div class="sidehead"><b>help</b><button id="helpClose" type="button" class="slate" aria-label="Close">✕</button></div>
+  <aside id="helpPanel" hidden aria-label="Help">
+    <div class="sidehead"><b>help</b><span class="keys">↑ ↓ j k · Space PgDn PgUp · g G · ← → Tab h l: sections · Esc q ?: back</span><button id="helpClose" type="button" class="slate" aria-label="Close">✕</button></div>
     <article id="helpDoc">loading…</article>
   </aside>
 
@@ -6530,7 +6534,7 @@
     const helpEl = document.getElementById('helpPanel');
     const helpDoc = document.getElementById('helpDoc');
     const storyPanelEl = document.getElementById('storyPanel');
-    const sidePanels = [paletteEl, helpEl, storyPanelEl, document.getElementById('charPanel'), document.getElementById('svgPanel')];
+    const sidePanels = [paletteEl, storyPanelEl, document.getElementById('charPanel'), document.getElementById('svgPanel')];
     const syncScrim = () => (scrim.hidden = keyPanel.hidden);
     const closeModals = () => toggleKeys(false);
     const closeSide = () => {
@@ -6541,12 +6545,34 @@
       for (const p of sidePanels) p.hidden = p !== el || !on;
     };
     document.getElementById('palClose').addEventListener('click', closeSide);
-    document.getElementById('helpClose').addEventListener('click', closeSide);
     let helpLoaded = false;
-    const toggleHelp = async () => {
-      openSide(helpEl);
-      if (!helpEl.hidden) await ensureHelp();
+    // the help is a full-screen page over everything (spi3derr's help): open, it takes the keys (helpKeys below)
+    const openHelp = async (on = helpEl.hidden) => {
+      helpEl.hidden = !on;
+      if (on) await ensureHelp();
     };
+    const toggleHelp = () => openHelp();
+    document.getElementById('helpClose').addEventListener('click', () => openHelp(false));
+    window.addEventListener('keydown', (e) => {
+      if (helpEl.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target?.closest?.('input, textarea, select')) return;
+      e.stopImmediatePropagation();
+      const line = 40, page = helpEl.clientHeight * 0.85;
+      const files = ['index.md', ...helpIndex.map((x) => x.file)];
+      const go = (d) => showHelp(files[(files.indexOf(helpAt) + d + files.length) % files.length]);
+      const k = e.key;
+      if (k === 'Escape' || k === 'q' || k === '?') openHelp(false);
+      else if (k === 'ArrowDown' || k === 'j') helpEl.scrollBy(0, line);
+      else if (k === 'ArrowUp' || k === 'k') helpEl.scrollBy(0, -line);
+      else if (k === 'PageDown' || k === ' ') helpEl.scrollBy(0, e.shiftKey ? -page : page);
+      else if (k === 'PageUp') helpEl.scrollBy(0, -page);
+      else if (k === 'Home' || k === 'g') helpEl.scrollTo(0, 0);
+      else if (k === 'End' || k === 'G') helpEl.scrollTo(0, helpEl.scrollHeight);
+      else if (k === 'ArrowRight' || k === 'l' || (k === 'Tab' && !e.shiftKey)) go(1);
+      else if (k === 'ArrowLeft' || k === 'h' || (k === 'Tab' && e.shiftKey)) go(-1);
+      else return; // (other keys: nothing, but no shortcut either)
+      e.preventDefault();
+    }, true);
     // The help: help/index.md lists the sections (one markdown file each); the panel shows a row of them and one section.
     // All are read once (the /help command searches them all).
     let helpIndex = [], helpMd = {}, helpAt = 'index.md';
@@ -11950,7 +11976,7 @@
         }, run: (a) => {
           const b = helpList[Number(a)];
           if (!b) return;
-          openSide(helpEl, true);
+          openHelp(true);
           showHelp(b.file, b.id);
           // the block itself: the first element under the heading that holds its words
           const key = b.text.slice(0, 40);

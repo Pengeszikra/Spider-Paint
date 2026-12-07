@@ -28,7 +28,7 @@
 | + example | Add an example scene |
 | Clear | Remove every object (U brings them back) |
 | Undo, Reset view, Zen | Take the last change back; frame the scene; hide all but the model (Z) |
-| ? | This help |
+| ? | This help, full screen (Esc, q or ? closes it) |
 
 ## Loading
 While a scene is fetched and built (the list, f↑, a saved scene, the starting scene) a little star system turns over the view, with the scene's name, the step it is at (downloading, building) and a bar for the download. Galaxies are sampled in the background (web workers): a small note at the bottom says how many are still coming, and each one appears as soon as it is ready.
