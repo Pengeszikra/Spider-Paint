@@ -416,6 +416,16 @@
     body.zen header.bar, body.zen footer.bar, body.zen #hud, body.zen #editbar { display: none; }
     body.zen #stage { position: fixed; inset: 0; border: 0; border-radius: 0; z-index: 1; }
     body.zen #zenOff { display: block; }
+    /* the planet choice at the start (?planet, or the host's intro): the 3D alone, no HUD, no bars */
+    body.planet { padding: 0; gap: 0; }
+    body.planet :is(header.bar, footer, #hud, #editbar, #pad, #enterBtn, #gameHud, .side, #keypanel, #scrim, #zenOff, #flight, #screens, #cmdToast) { display: none !important; }
+    body.planet #stage { position: fixed; inset: 0; border: 0; border-radius: 0; z-index: 1; cursor: pointer; }
+    #planetPick { position: fixed; inset: 0; z-index: 5; pointer-events: none; color: #f2ead3; font: 500 13px/1.3 var(--font-mono, ui-monospace, monospace); text-shadow: 0 1px 3px #0009; }
+    #planetPick h1 { position: absolute; left: 0; right: 0; top: 9%; margin: 0; text-align: center; font: 600 clamp(20px, 4.4vw, 38px)/1.15 var(--font-mono, ui-monospace, monospace); letter-spacing: 0.02em; }
+    #planetPick h1 span { display: block; padding-left: 4.5em; font-size: 0.72em; color: #4fb5a5; }
+    #planetPick .lab { position: absolute; transform: translate(-50%, 0); padding: 5px 12px; border: 1px solid transparent; border-radius: 999px; white-space: nowrap; transition: opacity 0.4s; }
+    #planetPick .lab.on { border-color: #f2ead3; }
+    #planetPick.done h1, #planetPick.done .lab { opacity: 0; transition: opacity 0.5s; }
     body.show #zenOff, body.show #flight, body.show #screens { display: none !important; }
 
     /* Phones, tablets and small windows: nothing leaves the screen */
@@ -1363,6 +1373,7 @@
     let gcam = null; // the camera of every frame (cam only exists while the pointer is over the view)
     let svgCam = null; // the view of the last frame: { yaw, pitch, fit } (the svg export draws it)
     let drawing = { left: 0, top: 0 }; // where the square drawing starts, in client pixels
+    let planet = null; // the planet choice at the start (startPlanet): { items: [{ name, base, at, spin, fall }], on, chosen, t, el }
     let solo = null; // `/` isolates one object: its id, null shows everything
     const benchRadius = () => Math.max(editing && has(editing) ? bounds(editing.mesh).radius * 1.4 : 0, 1e-3);
     // the edit camera looks at the middle of the whole model (the bench grid stays at its base), so all of it is in view
@@ -3409,6 +3420,7 @@
       const dtDraw = Math.min(0.1, (performance.now() - lastDraw) / 1000);
       const ease1 = 1 - Math.exp(-dtDraw * 9);
       lastDraw = performance.now();
+      if (planet) planetTick(dtDraw);
       if (SHOW && !ui.view.frozen && !travel && !fly) ((yaw += dtDraw * SHOW_SPIN), redraw()); // the turntable: round the model's middle, like A / D on a target
       const storyFov = story?.cameraFov;
       const fovGoal = storyFov ?? (space() ? SPACE_FOV : fly && eyeInScene() ? INSIDE_FOV : FOV0); // a story's recorded lens is independent of flight controls
@@ -15978,6 +15990,167 @@
     draw();
     // Embedded ChatGPT workshop opens in the existing Zen view; Z, Esc or the native exit button restores the editor.
     if (WORKSHOP_EMBED) toggleZen(true);
+    // ---- The planet choice (?planet, or the host's intro: 'planet'): the program starts with "Select your planet base form":
+    // a Globe, a Flat Earth and a Cube, all of the globe's ocean material, in a row; no HUD, no keys but Tab (the next one;
+    // it starts on the Globe), Shift+Tab / the arrows and Enter / Space. The one the pointer is over or Tab is on turns slowly
+    // round its axis. A click (or Enter) chooses it: the other two drop out of the view, each on its own arc, one after the
+    // other; the chosen one stays, the orbit mode (0) centres on it, the HUD comes in and every tool is on.
+    const PLANET_MAT = { name: 'ocean', color: '#4fb5a5', metal: 0, rough: 0.35, alpha: 0.55, emit: 0, soft: 0.3 }; // (the globe's ocean)
+    const planetDisc = (r, h, n) => {
+      const positions = [];
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        positions.push([Math.cos(a) * r, h / 2, -Math.sin(a) * r], [Math.cos(a) * r, -h / 2, -Math.sin(a) * r]);
+      }
+      const faces = [{ v: Array.from({ length: n }, (_, k) => 2 * k) }, { v: Array.from({ length: n }, (_, k) => 2 * (n - 1 - k) + 1) }];
+      for (let k = 0; k < n; k++) {
+        const j = (k + 1) % n;
+        faces.push({ v: [2 * k, 2 * k + 1, 2 * j + 1, 2 * j] });
+      }
+      return { positions, faces };
+    };
+    const planetMesh = (it) => {
+      const c = Math.cos(it.spin), s = Math.sin(it.spin);
+      const f = it.fall;
+      // (falling: a tumble about its own axis too)
+      const tc = f ? Math.cos(f.tumble) : 1, ts = f ? Math.sin(f.tumble) : 0;
+      return {
+        ...it.base,
+        positions: it.base.positions.map(([x, y, z]) => {
+          const rx = x * c + z * s, rz = -x * s + z * c;
+          const ty = y * tc - rz * ts, tz = y * ts + rz * tc;
+          return [rx + it.at[0], ty + it.at[1], tz + it.at[2]];
+        }),
+      };
+    };
+    const planetApply = () => {
+      for (const it of planet.items) if (it.obj) it.obj.mesh = planetMesh(it);
+      rebuild();
+      redraw();
+    };
+    const startPlanet = () => {
+      if (planet || viewOnly) return;
+      clearScene();
+      if (!materials.some((m) => m.name === 'ocean')) (materials.push({ ...PLANET_MAT }), syncPalette());
+      const paint = (m) => ((m.faces = m.faces.map((f) => ({ ...f, mat: 'ocean', color: PLANET_MAT.color }))), m);
+      const items = [
+        { name: 'Flat Earth', base: paint(planetDisc(1.25, 0.14, 64)), at: [-3.6, 0, 0] },
+        { name: 'Globe', base: paint(quadSphere([0, 0, 0], 1, 16, PLANET_MAT.color)), at: [0, 0, 0] },
+        { name: 'Cube', base: paint(box({ size: [1.7, 1.7, 1.7], at: [0, 0, 0] })), at: [3.6, 0, 0] },
+      ].map((it) => ({ ...it, spin: 0, fall: null, obj: null }));
+      for (const it of items) {
+        it.obj = { id: uid(it.name), name: it.name, mesh: planetMesh(it) };
+        mine.push(it.obj);
+      }
+      history.length = 0;
+      const el = document.createElement('div');
+      el.id = 'planetPick';
+      el.innerHTML = `<h1>Select your planet <span>base form</span></h1>${items.map((it, i) => `<div class="lab" data-i="${i}">${it.name}</div>`).join('')}`;
+      document.body.append(el);
+      document.body.classList.add('planet');
+      planet = { items, on: 1, chosen: -1, t: 0, el }; // (Tab starts on the Globe, in the middle)
+      const r = stage.getBoundingClientRect();
+      lookFrom([0, 2, 16.5 * Math.max(1, r.height / Math.max(1, r.width))], 0, 7); // (the row, 10 wide, fits across; a tall screen: farther)
+      rebuild();
+      redraw();
+    };
+    const planetUnder = (cx, cy) => {
+      if (!gcam) return -1;
+      const rr = ray(gcam, cx, cy);
+      let best = -1, bt = Infinity;
+      planet.items.forEach((it, i) => {
+        if (it.fall) return;
+        const o = it.at.map((v, k) => rr.origin[k] - v);
+        const b = o[0] * rr.dir[0] + o[1] * rr.dir[1] + o[2] * rr.dir[2];
+        const h = b * b - (o[0] ** 2 + o[1] ** 2 + o[2] ** 2 - 1.35 ** 2);
+        if (h >= 0 && -b - Math.sqrt(h) < bt) ((bt = -b - Math.sqrt(h)), (best = i));
+      });
+      return best;
+    };
+    const planetChoose = (i) => {
+      if (!planet || planet.chosen >= 0 || i < 0) return;
+      planet.chosen = planet.on = i;
+      planet.t = 0;
+      planet.el.classList.add('done');
+      // the other two: off to their own side, up first, then down out of the view, the second a moment later
+      let k = 0;
+      planet.items.forEach((it, j) => {
+        if (j === i) return;
+        const side = Math.sign(it.at[0] - planet.items[i].at[0]) || (k ? 1 : -1);
+        it.fall = { delay: 0.15 + k * 0.42, v: [side * (1.6 + k * 0.9), 4.2 - k * 1.3, (k ? -1 : 1) * 1.4], tumble: 0, tw: side * (2.5 + k * 2) };
+        k++;
+      });
+    };
+    const planetTick = (dt) => {
+      const p = planet;
+      p.t += dt;
+      p.items.forEach((it, j) => {
+        if (j === p.on && !it.fall) it.spin += dt * 0.45; // the one pointed at turns slowly
+        const f = it.fall;
+        if (f && p.t > f.delay) {
+          f.v[1] -= 9.8 * dt;
+          it.at = it.at.map((v, k) => v + f.v[k] * dt);
+          f.tumble += f.tw * dt;
+          it.spin += dt * 1.5;
+        }
+      });
+      // the labels under their shapes
+      if (gcam) for (const lab of p.el.querySelectorAll('.lab')) {
+        const it = p.items[+lab.dataset.i];
+        const q = project(gcam, [it.at[0], it.at[1] - 1.5, it.at[2]]);
+        lab.style.left = `${q.x + drawing.left}px`;
+        lab.style.top = `${q.y + drawing.top}px`;
+        lab.classList.toggle('on', +lab.dataset.i === p.on && p.chosen < 0);
+      }
+      planetApply();
+      // the fallen ones gone (out of the view, or after a while): the chosen one stays, centred, and the tools come
+      if (p.chosen >= 0 && p.items.every((it, j) => j === p.chosen || (it.fall && (it.at[1] < -14 || p.t > 3.2)))) planetDone();
+    };
+    const planetDone = () => {
+      const p = planet;
+      const keep = p.items[p.chosen];
+      for (const it of p.items) if (it !== keep) mine.splice(mine.indexOf(it.obj), 1);
+      keep.obj.mesh = planetMesh({ ...keep, spin: 0 });
+      planet = null;
+      p.el.remove();
+      document.body.classList.remove('planet');
+      history.length = 0;
+      rebuild();
+      clearPin();
+      setPin(frontBall(), 'key'); // the orbit mode (0): round it, in the middle
+      setHud(true);
+      redraw();
+    };
+    // its own input, ahead of everything else while it lasts
+    window.addEventListener('keydown', (e) => {
+      if (!planet) return;
+      if (e.metaKey || e.ctrlKey) return; // (the browser's own)
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (planet.chosen >= 0) return;
+      const n = planet.items.length;
+      if (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const back = e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey);
+        planet.on = (planet.on + (back ? n - 1 : 1)) % n;
+        redraw();
+      } else if (e.key === 'Enter' || e.key === ' ') planetChoose(planet.on);
+    }, true);
+    for (const type of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'click', 'dblclick', 'contextmenu']) {
+      window.addEventListener(type, (e) => {
+        if (!planet) return;
+        if (e.target?.closest?.('#stage') || e.target === document.body || e.target?.closest?.('#planetPick')) {
+          if (type === 'pointermove' || type === 'pointerdown') {
+            const r = stage.getBoundingClientRect();
+            const i = planetUnder(e.clientX - drawing.left, e.clientY - drawing.top);
+            if (i >= 0 && planet.chosen < 0) ((planet.on = i), redraw());
+            if (type === 'pointerdown' && e.button === 0 && r) planetChoose(i);
+          }
+          e.stopImmediatePropagation();
+          if (type !== 'pointermove') e.preventDefault();
+        }
+      }, { capture: true, passive: false });
+    }
+
     // ---- The host page (spider-diorama on Reddit): globalThis.SPIDER_HOST = { commands: [{ names, hint, free, run(arg, api) }],
     // ready: Promise<{ viewOnly, scene }> } (set before this module runs). Its commands join the find box (api: the scene as a
     // file, its object count, a note); `ready` may make this a viewer (?view does too: setViewOnly) and open a scene.
@@ -15985,9 +16158,11 @@
     const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly };
     for (const c of HOST?.commands ?? []) FIND_CMDS.push({ ...c, run: (a) => c.run(a, hostApi) });
     if (viewOnly) setViewOnly(true);
+    if (/[?&]planet\b/.test(location.search) && !viewOnly) startPlanet();
     HOST?.ready?.then(async (r) => {
       if (r?.viewOnly) setViewOnly(true);
       if (r?.scene) await loadScene(r.scene, true);
+      if (r?.intro === 'planet' && !r?.viewOnly) startPlanet();
     }).catch((e) => sceneNote(`host: ${e?.message ?? e}`));
     window.__ready = true;
     workshopNotice('native_editor_ready');
