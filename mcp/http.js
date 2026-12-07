@@ -13,6 +13,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { createScene } from './scene.js';
 import './characters-node.js'; // the modular character library for add_character
 import { skyScene, SKY_TYPES, version } from './engine/index.js';
+import { LEGAL_NOTE, legalResources, readLegal } from './legal.js';
 
 export const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_URL = 200000; // characters: longer links are refused (browsers and chat apps cut them)
@@ -25,6 +26,7 @@ const INSTRUCTIONS = [
   'Models: build_model takes a list of steps (add_box, add_extrusion, add_mesh, transform, instance, extrude_face, move_vertices, boolean, recolor, remove...) and runs them in order, returns a render (SVG text) and the link; continue with from: <the last open_url>. Y is up, the ground is y = 0, faces counter-clockwise seen from outside.',
   'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts, then place many copies in one step with instance { name, source, copies: [{ at, scale, rotate_y, color }] } instead of sending the same mesh again; copies with a uniform scale and no rotate_z are stored once as a prototype, so the link stays small. Per-face colors replace separate cap objects (colour the top faces of a mountain white).',
   'Space: sky_scene makes a scene from a sky catalogue (format 3draft-sky: stars, planets, moons, exoplanets, black holes, galaxies in astronomers\' units; read sky_guide first). find searches the bundled deep sky (the Solar System, 3000 stars, 500 exoplanets, 400 black holes, 1000 galaxies) and links straight to an object. examples lists the bundled scenes.',
+  LEGAL_NOTE,
   ...(HAS_ASSETS ? ['Free models: search_assets finds low-poly CC0 models (Kenney, KayKit, 3DAssets.dev, Grab3D) and Protein Data Bank molecules; an import_asset step among the build_model / open_workshop steps places one (its foot at `at`), the same model again becomes an instance copy. Model what the libraries lack yourself.'] : []),
 ].join(' ');
 
@@ -267,12 +269,18 @@ export const handleMcp = async (msg, ctx) => {
     case 'initialize':
       return answer(id, {
         protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, resources: {} },
         serverInfo: { name: 'spider-paint', title: 'spider-paint', version },
         instructions: INSTRUCTIONS,
       });
     case 'ping':
       return answer(id, {});
+    case 'resources/list':
+      return answer(id, { resources: legalResources() });
+    case 'resources/read': {
+      const r = readLegal(params?.uri);
+      return r ? answer(id, r) : errorOf(id, -32002, 'resource not found');
+    }
     case 'tools/list':
       return answer(id, { tools: tools.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })) });
     case 'tools/call': {

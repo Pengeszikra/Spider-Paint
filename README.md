@@ -256,3 +256,10 @@ HTTP interface:
 **Current boundaries:** one process / one in-memory shared scene, no persistence across restart; no realtime editing link to the full WebGL editor; no multi-user permission or concurrent edit locks; no agent background execution, no pause/resume coordinator; the HTTP MCP endpoint is a local prototype and is not authenticated. Only bind to 127.0.0.1. A host ChatGPT UI may not support embedding this external live viewer. No npm publish is implied by a Git commit.
 
 Architecture and collaboration invariants live in `AGENTS.md`.
+
+## Content responsibility
+
+**We provide the tools. You create the worlds. You are responsible for what you create.**
+(*Mi biztosítjuk az eszközöket. Te teremted a világokat. Te felelsz azért, amit létrehozol.*)
+
+This is a general-purpose 3D creation tool for people and AI agents; the content made with it is its makers' responsibility, not endorsed by the developers. Full text: [DISCLAIMER.md](DISCLAIMER.md) · [magyarul: DISCLAIMER.hu.md](DISCLAIMER.hu.md). It does not change the [LICENSE](LICENSE).

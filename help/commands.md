@@ -36,4 +36,5 @@ While the box is open the scene feels nothing: keys go to the box, a tap outside
 | `/go name` or `/go x y z` | target an object, or fly to a point |
 | `/vehicle starship · car · none` | how the camera moves |
 | `/play`, `/seek seconds`, `/rec` | the story: play / pause, go to a moment; record the moves |
+| `/legal`, `/legal en`, `/legal hu` | The content disclaimer, full screen in the help (without a language: the browser's). |
 | `/help word`, `/keys`, `/ver` | search this help (the found paragraph is marked), the keyboard map, the running version |

@@ -279,7 +279,8 @@ const run = (text) => {
       let place = null, file = 'index.md';
       if (arg) {
         const dir = join(root, 'help');
-        const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '');
+        const at_ = (f) => (/^DISCLAIMER(\.hu)?\.md$/.test(f) ? join(root, f) : join(dir, f));
+        const read = (f) => (existsSync(at_(f)) ? readFileSync(at_(f), 'utf8') : '');
         const q = arg.toLowerCase();
         for (const s of [{ file: 'index.md' }, ...helpSections(read('index.md'))]) {
           const b = helpBlocks(read(s.file)).find((x) => x.text.toLowerCase().includes(q));
@@ -292,8 +293,16 @@ const run = (text) => {
       helpOn = true;
       return draw();
     }
+    case 'legal': {
+      // the content disclaimer, in the help view: /legal en · /legal hu (default: the system's language)
+      helpView ??= createHelpView(root);
+      const hu = arg === 'hu' || (arg !== 'en' && /^hu/i.test(process.env.LANG ?? ''));
+      helpView.open(hu ? 'DISCLAIMER.hu.md' : 'DISCLAIMER.md');
+      helpOn = true;
+      return draw();
+    }
     case 'keys':
-      return note('/l scene · /view front|top|iso… · /spin · /outline · /fit · /zoom n · /ls · /help [word] · /q · a name: turn round that object');
+      return note('/l scene · /view front|top|iso… · /spin · /outline · /fit · /zoom n · /ls · /help [word] · /legal [en|hu] · /q · a name: turn round that object');
     default:
       return note(`no command ${cmd} (/help)`);
   }

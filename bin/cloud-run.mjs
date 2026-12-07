@@ -32,7 +32,7 @@ const types = {
 const publicFiles = new Set([
   'index.html', 'player.html', 'emulator.html', 'sky.html',
   'xr-test.html', 'xr-compare.html', 'workshop.html',
-  'favicon.svg', 'manifest.webmanifest', 'sw.js', 'sky.md',
+  'favicon.svg', 'manifest.webmanifest', 'sw.js', 'sky.md', 'DISCLAIMER.md', 'DISCLAIMER.hu.md',
 ]);
 const publicDirs = new Set(['src', 'engine', 'models', 'media', 'icons', 'app', 'help']);
 async function serveStatic(req, res, url) {

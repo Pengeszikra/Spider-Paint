@@ -21,3 +21,4 @@ A minimal 3D scene builder. Fly through a scene, build with solid prisms, and ed
 - [VR](vr.md)
 - [Games and keys](more.md)
 - [Writing this help](writing.md)
+- [Legal](DISCLAIMER.md)

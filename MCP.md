@@ -24,6 +24,10 @@ Tools:
 
 Links hold the scene in the URL fragment (deflate-raw, base64url), so they never reach a server; very large scenes (over ~200 KB of link) are refused.
 
+## Content responsibility
+
+The tools here are general-purpose 3D creation tools. Content an AI makes with them is not necessarily endorsed or approved by the developers; the user and the AI operator remain responsible for how generated content is used, and applicable laws and the host platform's policies must be respected. The servers say so in their instructions and offer the full text as resources, `legal://disclaimer` (English) and `legal://disclaimer.hu` (Hungarian), read like any MCP resource (no extra tool call); the same text is [DISCLAIMER.md](DISCLAIMER.md) / [DISCLAIMER.hu.md](DISCLAIMER.hu.md). Nothing here overrides the AI host's own safety policies.
+
 ## Set up
 
 From the spider-paint folder:

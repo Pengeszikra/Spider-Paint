@@ -41,7 +41,7 @@ const renameIds = (blocks, name) => {
 
 /** The help as page parts: { css, nav, body, version, commit } */
 export const docsParts = async () => {
-  const read = (f) => readFile(join(root, 'help', f), 'utf8');
+  const read = (f) => readFile(/^DISCLAIMER(\.hu)?\.md$/.test(f) ? join(root, f) : join(root, 'help', f), 'utf8'); // (the disclaimer: beside the program)
   const indexMd = await read('index.md');
   const sections = helpSections(indexMd);
   const names = new Set(sections.map((s) => stem(s.file)));

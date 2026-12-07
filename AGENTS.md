@@ -81,3 +81,7 @@ The editor's UI state is moving into one object, `ui` in `index.html`, made with
 3. Verify user-to-agent and agent-to-user scene synchronization before promising inline interactive use in any host.
 4. No architectural changes or unrequested product concepts by assumption; document proposed interfaces separately. In particular, never proactively build or redesign the UI during workshop integration or testing.
 5. State clearly what was changed, what was validated, and what remains unfinished.
+
+## Content disclaimer — keep it consistent
+
+`DISCLAIMER.md` (English) and `DISCLAIMER.hu.md` (Hungarian) hold the user- and AI-generated content disclaimer, word for word the same in every repository of the 3Draft / Spider family (Spider-Paint, spi3der, spi3derr, spi3desker, 3Draft, 3Drraft, spider-diorama, the Tüskék és Gyökerek site). Change the wording in all of them at once, never in one alone; do not touch the LICENSE for it. Keep both files in the published package (npm `files`, Cargo `include`), the README's "Content responsibility" section and, where the program has commands, `/legal [en|hu]` (it shows the files through the existing help). No startup popups or recurring confirmations.

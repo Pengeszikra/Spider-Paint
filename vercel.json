@@ -10,7 +10,7 @@
   ],
   "functions": {
     "api/mcp.mjs": {
-      "includeFiles": "{index.html,package.json,src/**,engine/**,models/index.json}"
+      "includeFiles": "{index.html,package.json,src/**,engine/**,models/index.json,DISCLAIMER.md,DISCLAIMER.hu.md}"
     }
   }
 }

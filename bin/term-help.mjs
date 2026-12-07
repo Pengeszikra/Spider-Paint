@@ -14,9 +14,11 @@ const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export const createHelpView = (root) => {
   const dir = join(root, 'help');
-  const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : `# ${f}\n\nThis section is not there.`);
+  const at_ = (f) => (/^DISCLAIMER(\.hu)?\.md$/.test(f) ? join(root, f) : join(dir, f)); // (the disclaimer: beside the program)
+  const read = (f) => (existsSync(at_(f)) ? readFileSync(at_(f), 'utf8') : `# ${f}\n\nThis section is not there.`);
   const index = read('index.md');
   const sections = [{ file: 'index.md', title: 'Help' }, ...helpSections(index)];
+  if (sections.some((x) => x.file === 'DISCLAIMER.md')) sections.push({ file: 'DISCLAIMER.hu.md', title: 'Jogi információk' }); // (/legal hu)
   let at = 0, top = 0, width = 0, lines = [], marks = {}, tabs = [], pending = null;
   const layout = (cols) => {
     if (cols === width && lines.length) return;
