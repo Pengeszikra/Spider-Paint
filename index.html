@@ -1138,7 +1138,7 @@
   <script type="module">
     import { PROCEDURALS, EDGE_PROCEDURALS, VOLUME_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     // The arrow keys are W A S D (first of all, before every other key handler): ← A, → D, ↑ W, ↓ S, held or tapped, with the
-    // same Shift / Ctrl. They keep their own job only where they are text or list keys: in a text field, the help, the Enter box's
+    // same Shift / Ctrl (in the edit mode with Shift: flying, not the edit keys). They keep their own job only where they are text or list keys: in a text field, the help, the Enter box's
     // list and the planet choice.
     {
       const ARROW_WASD = { ArrowUp: ['w', 'KeyW'], ArrowDown: ['s', 'KeyS'], ArrowLeft: ['a', 'KeyA'], ArrowRight: ['d', 'KeyD'] };
@@ -1151,8 +1151,13 @@
         if (document.body.classList.contains('planet')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        const key = e.shiftKey ? m[0].toUpperCase() : m[0];
-        (t instanceof Node ? t : document).dispatchEvent(new KeyboardEvent(e.type, { key, code: m[1], shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, bubbles: true, cancelable: true, composed: true }));
+        let edit = false; // (in the edit mode W A S D are edit keys: the arrows fly there with Shift, as the HUD's sticks do)
+        try {
+          edit = Boolean(editing);
+        } catch {}
+        const shift = e.shiftKey || edit;
+        const key = shift ? m[0].toUpperCase() : m[0];
+        (t instanceof Node ? t : document).dispatchEvent(new KeyboardEvent(e.type, { key, code: m[1], shiftKey: shift, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, bubbles: true, cancelable: true, composed: true }));
       };
       window.addEventListener('keydown', asWasd, true);
       window.addEventListener('keyup', asWasd, true);

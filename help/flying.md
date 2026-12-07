@@ -10,7 +10,7 @@ Speed zero
 
 ### Arrow keys
 
-The same as W A S D: ↑ W, ↓ S, ← A, → D (in the help, the Enter box's list and a text field they stay arrows)
+The same as W A S D: ↑ W, ↓ S, ← A, → D; in the edit mode (Q) they fly, as Shift+W A S D does (in the help, the Enter box's list and a text field they stay arrows)
 
 ### T
 
