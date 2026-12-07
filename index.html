@@ -11303,7 +11303,7 @@
       return { yaw: Math.atan2(-d[0], d[2]), pitch: Math.asin(Math.max(-1, Math.min(1, d[1] / dist))), fit: { ...svgCam?.fit, center: b.center, radius: b.radius, dist } };
     };
     // that turntable as an animated GIF (bytes), small enough for a post; null when there is nothing to show
-    const turntableGif = async ({ size = 288, frames = 48, seconds = 6, whole = false } = {}) => {
+    const turntableGif = async ({ size = 288, frames = 96, seconds = 6, whole = false } = {}) => {
       const cam = turntableCam(whole); // (whole: the whole scene from three quarters, wherever the camera is)
       if (!cam) return null;
       return gifOf({ kind: 'turntable', from: 0, to: 360, frames, loop: true, seconds, look: { ...svgLook(), size }, cam });
