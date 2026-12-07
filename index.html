@@ -5339,7 +5339,7 @@
     // Draw: press and drag on an object (the stroke follows its surface) or beside it (on a virtual sphere round the target:
     // not part of the model, its faint circles show where it is); a stroke stays on what it started on, and so does the whole
     // sketch: begun on an object, the next strokes go only on that object (a press beside it draws nothing, makes no sphere);
-    // begun beside, only on the sphere. /clear forgets the sketch (and frees the carrier), /tint sets its colour. On an object
+    // begun beside, only on the sphere; Esc (leaving VV) ends that, /clear forgets the sketch, /tint sets its colour. On an object
     // the lines are hidden where something is in front of them (counted a hair over the surface). Strokes need not meet:
     // ends near each other (within the tolerance, by default 14 pixels where it is drawn) join, overshoots are trimmed.
     // A tap inside a closed region fills it: at once a new object of quads in the current material, raised a little (a solid:
@@ -5349,9 +5349,10 @@
     // /vv tol 0.05 · /vv cell 0.1 · /vv radius 2 · /vv sphere (round the target again) · /vv extrude 0.2 radial · /vv clear
     const VV_TOL_PX = 14;
     const VV_TINT = '#ff922b';
-    const vv = { on: false, shown: true, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null, tint: VV_TINT, prev: false };
-    // a sketch stays on one carrier: the first stroke's (an object, or the virtual sphere when it started beside them); /clear frees it
-    const vvCarrier = () => vv.strokes[0]?.carrier ?? null;
+    const vv = { on: false, shown: true, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null, tint: VV_TINT, prev: false, session: null };
+    // a VV session stays on one carrier: its first stroke's (an object, or the virtual sphere when it started beside them). Leaving
+    // VV (Esc) ends the session: the next one may work on any model, the same or another (the old strokes stay, on theirs)
+    const vvCarrier = () => vv.session;
     const vvSphereNow = () => {
       if (pin) return { center: [...pin.center], radius: pin.radius * 1.05 }; // (the orbit mode's centre: the view turns round it too)
       const o = lockedObject();
@@ -5443,8 +5444,14 @@
     };
     const vvNote = (text) => (vv.said = text); // (VV shows no text on the screen: only the tests read it)
     const vvSet = (on) => {
+      const was = vv.on;
       vv.on = on;
       vv.drawing = null;
+      vv.session = null; // (in or out: a new session, free to start on any model)
+      if (was && !on) {
+        vv.sphere = null; // (the next session's sphere goes round its own target)
+        sceneNote('VV: off (Esc) · the next V V may start on any model');
+      }
       if (on) {
         if (!vv.strokes.length && !pin && !space()) setPin(frontBall(), 'vv'); // an empty VV: the orbit mode round what is in front
         vvNote('VV: draw on an object or round it (on a sphere); a tap inside a closed shape fills it, Enter keeps, Esc drops; V V or /vv: off');
@@ -5512,16 +5519,45 @@
       if (!vv.prev) {
         vv.preview = null;
         const made = create(`vv-${shortId()}`, r.mesh);
+        vvSpend({ ...r, at: u }, tolerance, made);
         vvNote(`VV: ${made?.name ?? 'an object'}, ${r.quads} quads${dense ? ' (3 x denser: the shape needs it)' : ''}${r.region.holes.length ? `, ${r.region.holes.length} hole(s)` : ''} (U undoes it)`);
         return redraw();
       }
-      vv.preview = { mesh: r.mesh, at: u };
+      vv.preview = { mesh: r.mesh, at: u, r: { ...r, at: u }, tolerance };
       vvNote(`VV: ${r.quads} quads${dense ? ' (3 x denser: the shape needs it)' : ''}${r.region.holes.length ? `, ${r.region.holes.length} hole(s)` : ''} (${Math.round(performance.now() - t0)} ms): Enter keeps it, Esc drops it`);
       redraw();
+    };
+    // the strokes the filled shape was made of go (those lying mostly, 60 %, along its outline: a hole's island stays to be filled
+    // on its own); one undo brings back both the strokes and the shape (the object made last)
+    const vvSpend = (r, tolerance, made) => {
+      const loop = r.region?.outer;
+      if (!loop || !r.chart) return;
+      const near = (q) => {
+        let best = Infinity;
+        for (let k = 0; k < loop.length; k++) {
+          const a = loop[k], b = loop[(k + 1) % loop.length];
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+          best = Math.min(best, Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t));
+        }
+        return best;
+      };
+      const carrier = r.at.carrier;
+      const spent = vv.strokes.filter((st) => {
+        if (!vvSame(st.carrier, carrier)) return false;
+        const q = st.pts.map((p) => r.chart.to2(p)).filter(Boolean);
+        return q.length > 1 && q.filter((x) => near(x) < tolerance * 1.5).length >= q.length * 0.6;
+      });
+      if (!spent.length) return;
+      const before = vv.strokes;
+      vv.strokes = vv.strokes.filter((st) => !spent.includes(st));
+      const undoMade = history.pop(); // (the object's own undo, joined to the strokes' one)
+      history.push(() => ((vv.strokes = before), undoMade?.()));
     };
     const vvCommit = () => {
       if (!vv.preview) return false;
       const made = create(`vv-${shortId()}`, vv.preview.mesh);
+      vvSpend(vv.preview.r, vv.preview.tolerance, made);
       vv.preview = null;
       vvNote(`VV: kept as ${made?.name ?? 'an object'} (a plain mesh of quads: Q edits it)`);
       redraw();
@@ -5529,6 +5565,7 @@
     };
     const vvClear = () => {
       vv.sphere = null;
+      vv.session = null;
       vv.strokes = [];
       vv.drawing = null;
       vv.preview = null;
@@ -5590,6 +5627,7 @@
       vvHooks.sample?.(gcam); // (the last point, where it was let go)
       if (d.pts.length < 2) return redraw();
       const stroke = { pts: d.pts, carrier: d.carrier };
+      vv.session ??= d.carrier; // (the session's first stroke picks its carrier)
       vv.strokes = [...vv.strokes, stroke];
       history.push(() => (vv.strokes = vv.strokes.filter((x) => x !== stroke)));
       if (vv.preview) vvFillAt(vv.preview.at); // (the preview follows the sketch)

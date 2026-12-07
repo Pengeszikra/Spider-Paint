@@ -97,11 +97,12 @@ const run = async (mobile) => {
   assert.equal(filled.preview, 0, `no preview (${JSON.stringify(filled)})`);
   assert.equal(filled.objects.length, before.objects.length + 1, `the tap made one object (${JSON.stringify(filled)})`);
   assert.ok(filled.objects.some((n) => n.startsWith('vv-')));
+  assert.equal(filled.strokes, 0, `the filled shape's strokes are gone (${JSON.stringify(filled)})`);
   await page.screenshot({ path: `/tmp/vv-${mobile ? 'mobile' : 'desktop'}-made.png` });
   // the sketch stays on its carrier: begun on the sphere, strokes over the kept patch still go on the sphere
   for (const [a, b, c, d] of square(cx, cy, h / 2)) await drag(a, b, c, d);
   const still = await state();
-  assert.deepEqual(still.carriers.slice(4), ['sphere', 'sphere', 'sphere', 'sphere'], `the sketch stays on the sphere (${JSON.stringify(still)})`);
+  assert.deepEqual(still.carriers, ['sphere', 'sphere', 'sphere', 'sphere'], `the session stays on the sphere (${JSON.stringify(still)})`);
   // /clear forgets it: a new sketch on the kept patch itself (the stroke follows the object: a sphere patch, so its sphere carries the fill)
   await page.keyboard.press('Enter');
   await sleep(150);
@@ -125,15 +126,27 @@ const run = async (mobile) => {
   if (mobile) await hudTap('Enter');
   else await page.keyboard.press('Enter');
   await sleep(300);
-  assert.equal((await state()).objects.length, before.objects.length + 2);
-  // a press beside the object draws nothing now (the sketch is on the object: no sphere is made; the view turns instead)
+  const afterEnter = await state();
+  assert.equal(afterEnter.objects.length, before.objects.length + 2);
+  assert.equal(afterEnter.strokes, 0, 'the kept shape\'s strokes are gone');
+  // a press beside the object draws nothing now (the session is on the object: no sphere is made; the view turns instead)
   await drag(12, 12 + (mobile ? 120 : 0), 60, 60 + (mobile ? 120 : 0));
-  assert.equal((await state()).strokes, 4, 'beside the object: nothing drawn');
+  assert.equal((await state()).strokes, 0, 'beside the object: nothing drawn');
   await page.screenshot({ path: `/tmp/vv-${mobile ? 'mobile' : 'desktop'}-second.png` });
   if (mobile) await hudTap('Escape');
   else await page.keyboard.press('Escape');
   await sleep(200);
   assert.equal((await state()).on, false, 'Esc leaves VV');
+  // a new VV session is free again: it may start on another model (the patch kept last, on top of the first one)
+  if (mobile) (await hudTap('v'), await hudTap('v'));
+  else (await page.keyboard.press('v'), await page.keyboard.press('v'));
+  await sleep(200);
+  await drag(cx - 10, cy - 10, cx + 10, cy + 8);
+  const fresh = await state();
+  assert.deepEqual(fresh.carriers, ['object'], `after Esc a new session may start on any model (${JSON.stringify(fresh)})`);
+  if (mobile) await hudTap('Escape');
+  else await page.keyboard.press('Escape');
+  await sleep(200);
   await page.screenshot({ path: `/tmp/vv-${mobile ? 'mobile' : 'desktop'}-kept.png` });
   assert.deepEqual(errors, []);
   await ctx.close();
