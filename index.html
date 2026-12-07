@@ -629,6 +629,10 @@
     #gameHud.botclosed .fold.bot { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip)); }
     #gameHud .fold.side { right: max(8px, env(safe-area-inset-right, 0px)); top: max(64px, calc(50% - 262px)); width: 22px; height: 40px; }
     #gameHud.swclosed .swatches, #gameHud.swclosed .matedit { display: none !important; }
+    /* the edit buttons (Q: the tool column, 1 2 3, X Y Z) fold away to the left: their switch sits after the modes, top left */
+    #gameHud .fold.tools { display: none; position: static; width: 22px; height: 26px; border-radius: 7px; }
+    #gameHud.editing .fold.tools { display: block; }
+    #gameHud.toolsclosed .etools, #gameHud.toolsclosed .etop { display: none !important; }
     /* the HUD's own material setter (… on the swatches): the current material's colour and surface, beside the swatches */
     #gameHud .matedit { position: absolute; right: calc(max(12px, env(safe-area-inset-right, 0px)) + 48px); top: 50%; transform: translateY(-55%); width: min(240px, calc(100vw - 80px)); max-height: 70vh; overflow-y: auto; pointer-events: auto; padding: 10px; border: 1.5px solid currentColor; border-radius: 12px; background: color-mix(in srgb, #000 45%, transparent); backdrop-filter: blur(6px); display: grid; gap: 6px; font-size: 11px; }
     #gameHud .matedit[hidden] { display: none; }
@@ -1133,6 +1137,26 @@
 
   <script type="module">
     import { PROCEDURALS, EDGE_PROCEDURALS, VOLUME_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
+    // The arrow keys are W A S D (first of all, before every other key handler): ← A, → D, ↑ W, ↓ S, held or tapped, with the
+    // same Shift / Ctrl. They keep their own job only where they are text or list keys: in a text field, the help, the Enter box's
+    // list and the planet choice.
+    {
+      const ARROW_WASD = { ArrowUp: ['w', 'KeyW'], ArrowDown: ['s', 'KeyS'], ArrowLeft: ['a', 'KeyA'], ArrowRight: ['d', 'KeyD'] };
+      const asWasd = (e) => {
+        const m = ARROW_WASD[e.key];
+        if (!m || !e.isTrusted) return;
+        const t = e.target;
+        if (t?.closest?.('input, textarea, select, [contenteditable]')) return;
+        if (document.getElementById('helpPanel')?.hidden === false || document.getElementById('findBox')?.hidden === false) return;
+        if (document.body.classList.contains('planet')) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const key = e.shiftKey ? m[0].toUpperCase() : m[0];
+        (t instanceof Node ? t : document).dispatchEvent(new KeyboardEvent(e.type, { key, code: m[1], shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat, bubbles: true, cancelable: true, composed: true }));
+      };
+      window.addEventListener('keydown', asWasd, true);
+      window.addEventListener('keyup', asWasd, true);
+    }
     import * as storyFormat from './src/spider-build/spider-build-v2.mjs'; // Spider Build v2 story files (.build.json)
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
@@ -10290,7 +10314,7 @@
       <button type="button" class="fold side" title="the materials: in, out">›</button>
       <div class="matedit" hidden aria-label="The material"></div>
       <button type="button" class="fold bot" title="the sticks and the round keys: down, up">▾</button>
-      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
+      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
         <button type="button" data-tool="g" title="move: drag">G<small>move</small></button>
@@ -10507,9 +10531,10 @@
       try {
         on ? localStorage.setItem(`3draft.hud.${cls}`, '1') : localStorage.removeItem(`3draft.hud.${cls}`);
       } catch {}
-      gameHudEl.querySelector(cls === 'botclosed' ? '.fold.bot' : '.fold.side').textContent = cls === 'botclosed' ? (on ? '▴' : '▾') : on ? '‹' : '›';
+      const b = gameHudEl.querySelector({ botclosed: '.fold.bot', swclosed: '.fold.side', toolsclosed: '.fold.tools' }[cls]);
+      b.textContent = { botclosed: on ? '▴' : '▾', swclosed: on ? '‹' : '›', toolsclosed: on ? '›' : '‹' }[cls];
     };
-    for (const cls of ['botclosed', 'swclosed']) {
+    for (const cls of ['botclosed', 'swclosed', 'toolsclosed']) {
       let was = false;
       try {
         was = localStorage.getItem(`3draft.hud.${cls}`) === '1';
@@ -10518,6 +10543,7 @@
     }
     gameHudEl.querySelector('.fold.bot').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('botclosed', !gameHudEl.classList.contains('botclosed'))));
     gameHudEl.querySelector('.fold.side').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('swclosed', !gameHudEl.classList.contains('swclosed'))));
+    gameHudEl.querySelector('.fold.tools').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('toolsclosed', !gameHudEl.classList.contains('toolsclosed'))));
     swatchEl.addEventListener('pointerdown', (e) => {
       const b = e.target.closest('[data-mat]');
       if (!b) return;

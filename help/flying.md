@@ -10,7 +10,7 @@ Speed zero
 
 ### Arrow keys
 
-Rotate the view in steps; drag does the same
+The same as W A S D: ↑ W, ↓ S, ← A, → D (in the help, the Enter box's list and a text field they stay arrows)
 
 ### T
 
@@ -78,7 +78,7 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 The sticks are not keys: they set the speed as far as they are pushed (a little: slow, to the rim: fast) and it goes back to zero when they are let go, as a game controller's stick does.
 
-**In the edit mode (Q)** the HUD is laid out as Blender's touch layout. Along the top: **1 2 3** (points, lines, faces) and **X Y Z** (an axis lock that stays on for the next drags; tap again: off). On the left a tool column: **sel** (a tap picks, a long press adds to the picked ones or takes one away, a drag turns the view), **G** move, **R** turn, **S** size, **E** extrude, **⌃B** bevel, **⌃R** loop cut: an armed tool is done by a drag on the view (the press starts it where the finger is, the lift confirms it). Then the one-tap keys: **4** saw, **6** lathe, **F** fill, **M** mirror (at once across −X; X Y Z: another axis), **⇧X** delete, **A** all. **U** undo and **Q** leave are among the round keys; **5** draw and **N** flip only on the keyboard. On a phone **1 2 3** stand above **X Y Z**. The edit's note line sits above the middle keys.
+**In the edit mode (Q)** the HUD is laid out as Blender's touch layout. Along the top: **1 2 3** (points, lines, faces) and **X Y Z** (an axis lock that stays on for the next drags; tap again: off). On the left a tool column: **sel** (a tap picks, a long press adds to the picked ones or takes one away, a drag turns the view), **G** move, **R** turn, **S** size, **E** extrude, **⌃B** bevel, **⌃R** loop cut: an armed tool is done by a drag on the view (the press starts it where the finger is, the lift confirms it). Then the one-tap keys: **4** saw, **6** lathe, **F** fill, **M** mirror (at once across −X; X Y Z: another axis), **⇧X** delete, **A** all. **U** undo and **Q** leave are among the round keys; **5** draw and **N** flip only on the keyboard. On a phone **1 2 3** stand above **X Y Z**. The small **‹** after the modes (top left) folds these edit buttons away and back, as **›** does the swatches and **▾** the sticks. The edit's note line sits above the middle keys.
 
 ## Fingers (touch screens): off for now
 
