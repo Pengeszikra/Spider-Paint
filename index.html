@@ -3512,6 +3512,7 @@
       };
       const marks = [...skyMarks(), ...(fore.lines?.length ? [{ name: 'fore', color: '#9aa3ad', width: 1, opacity: 0.45, lines: fore.lines }] : []), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
       vvHooks.marks?.(marks, gcam);
+      if (planet) marks.push(planetEdges());
       // four short 45° ticks in the corners round a middle (R px on screen), drawn with the marks
       const ticksAt = (point, px, turn = 0) => {
         const depth = Math.max(vdot(vsub(point, gcam.eye), gcam.f), 1e-9);
@@ -16022,6 +16023,30 @@
           return [rx + it.at[0], ty + it.at[1], tz + it.at[2]];
         }),
       };
+    };
+    // the edges, white, while the choice lasts (a turning Globe or Flat Earth shows only by its lines): the faces' sides once
+    // each, drawn as depth-tested marks; the edges switch (ui.view.edges) is left as it was
+    const planetPairs = new WeakMap(); // base mesh -> its edges as index pairs
+    const planetEdges = () => {
+      const lines = [];
+      for (const it of planet.items) {
+        if (!it.obj) continue;
+        let pairs = planetPairs.get(it.base);
+        if (!pairs) {
+          const seen = new Set();
+          pairs = [];
+          for (const f of it.base.faces)
+            f.v.forEach((a, k) => {
+              const b = f.v[(k + 1) % f.v.length];
+              const key = a < b ? `${a},${b}` : `${b},${a}`;
+              if (!seen.has(key)) (seen.add(key), pairs.push([a, b]));
+            });
+          planetPairs.set(it.base, pairs);
+        }
+        const P = it.obj.mesh.positions;
+        for (const [a, b] of pairs) lines.push([P[a], P[b]]);
+      }
+      return { name: 'planet-edges', color: '#ffffff', width: 1, opacity: 0.75, lines, depth: true };
     };
     const planetApply = () => {
       for (const it of planet.items) if (it.obj) it.obj.mesh = planetMesh(it);
