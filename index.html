@@ -551,6 +551,8 @@
        while it is on). See-through buttons: only their rim and label, in --hudInk, the ink that reads on the sky (showBackdrop). */
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
+    /* the viewer (?view, a daily post): the HUD without its edit parts */
+    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
     body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
     /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
     body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
@@ -5463,6 +5465,7 @@
       redraw();
     };
     vvHooks.v = () => {
+      if (viewOnly) return false;
       const now = performance.now();
       if (now - vv.lastV < 350) {
         vv.lastV = 0;
@@ -5839,6 +5842,7 @@
       rebuild();
     };
     const remove = () => {
+      if (viewOnly) return;
       const o = hitObj();
       if (!o) return;
       erase(o);
@@ -6835,7 +6839,7 @@
     const stroke = new Map();
     // painting by hand (Ctrl / Cmd + click, Alt + Ctrl / Cmd + drag) with the palette open, or with the HUD (its swatches and its
     // material setter are its palette)
-    const paintArmed = () => !paletteEl.hidden || document.body.classList.contains('hud');
+    const paintArmed = () => !viewOnly && (!paletteEl.hidden || document.body.classList.contains('hud'));
     const scrub = () => {
       if (!hit || !paintArmed()) return;
       const obj = owner(hit.face);
@@ -7221,6 +7225,7 @@
       return true;
     };
     const enterEdit = () => {
+      if (viewOnly) return void sceneNote('view only: nothing to edit here');
       let o = hitObj() ?? lockedObject() ?? null;
       if (!o) {
         // nothing under the cursor and no target: a new 1 x 1 x 1 m cube of the selected material in front of the camera, toward
@@ -10579,6 +10584,19 @@
       el.addEventListener('lostpointercapture', off);
     }
     let hudTimer = 0;
+    // A viewer (?view, or the host's daily post): the HUD to look round, without the edit parts (Q, VV, painting, deleting, the
+    // material setter); the classic bars give way to the HUD.
+    let viewOnly = /[?&]view\b/.test(location.search);
+    const setViewOnly = (on) => {
+      viewOnly = on;
+      document.body.classList.toggle('viewonly', on);
+      if (on) {
+        if (editing) leaveEdit();
+        if (vv.on) vvSet(false);
+        setHud(true);
+      }
+      redraw();
+    };
     const setHud = (on) => {
       document.body.classList.toggle('hud', on);
       try {
@@ -15960,6 +15978,17 @@
     draw();
     // Embedded ChatGPT workshop opens in the existing Zen view; Z, Esc or the native exit button restores the editor.
     if (WORKSHOP_EMBED) toggleZen(true);
+    // ---- The host page (spider-diorama on Reddit): globalThis.SPIDER_HOST = { commands: [{ names, hint, free, run(arg, api) }],
+    // ready: Promise<{ viewOnly, scene }> } (set before this module runs). Its commands join the find box (api: the scene as a
+    // file, its object count, a note); `ready` may make this a viewer (?view does too: setViewOnly) and open a scene.
+    const HOST = globalThis.SPIDER_HOST ?? null;
+    const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly };
+    for (const c of HOST?.commands ?? []) FIND_CMDS.push({ ...c, run: (a) => c.run(a, hostApi) });
+    if (viewOnly) setViewOnly(true);
+    HOST?.ready?.then(async (r) => {
+      if (r?.viewOnly) setViewOnly(true);
+      if (r?.scene) await loadScene(r.scene, true);
+    }).catch((e) => sceneNote(`host: ${e?.message ?? e}`));
     window.__ready = true;
     workshopNotice('native_editor_ready');
     // works offline once opened (not in an artifact, nor from a file)
