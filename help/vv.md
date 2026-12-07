@@ -18,9 +18,8 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 
 ## Filling
 
-- A **tap** (a click without a drag) inside a closed region makes a **preview** (green lines): nothing is in the scene yet. A new stroke updates the preview.
-- **Enter** keeps it: a new object `vv-xxxx` in the current material (M or the HUD's swatches), a plain mesh of quads, editable with Q like any other.
-- **Esc** drops the preview; a second Esc leaves VV.
+- A **tap** (a click without a drag) inside a closed region makes a **new object** `vv-xxxx` at once: the region filled with quads in the current material (M or the HUD's swatches), **raised a little** into a solid (a 25th of the sketch; radially on a sphere, along the surface elsewhere). `/vv extrude 0.2` sets the height, `/vv extrude off` keeps it flat, `/vv extrude auto` brings the small height back. **U** undoes it; Q edits it like any other object.
+- `/prev-sketch on`: the tap makes a **preview** first (green lines, nothing in the scene yet; a new stroke updates it), **Enter** keeps it, **Esc** drops it (a second Esc leaves VV). `/prev-sketch off` (the default): straight into the scene.
 - A region with an island inside gets a hole; a tap on the island fills the island.
 - An open shape (a gap wider than the tolerance) is not closed by force: the note says so.
 - When the shape needs it (a narrow part, about three cells across or less, or detail the cells cannot follow) the fill is **3 x denser** (a third of the cell).
@@ -31,9 +30,9 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 | --- | --- |
 | `/vv`, `/vv on`, `/vv off` | on / off |
 | `/vv tol 0.05`, `/vv tol auto` | how near ends join (auto: 14 pixels where you drew) |
-| `/vv cell 0.1`, `/vv cell auto` | the quads' size (auto: a 28th of the sketch, at least 0.6 x the tolerance) |
+| `/vv cell 0.1`, `/vv cell auto` | the quads' size (auto: a 28th of the sketch, at least 0.3 x the tolerance) |
 | `/vv radius 2`, `/vv sphere` | the virtual sphere |
-| `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` | the fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up |
+| `/vv extrude 0.2 normal` · `radial` · `directional` · `/vv extrude off` (flat) · `/vv extrude auto` (a little) | the fill becomes a closed solid: along the surface normals, away from the sphere's centre, or straight up |
 | `/vv clear`, `/clear` | forget the sketch (and free its carrier) |
 | `/tint #hex` · a colour name · a material | the sketch's colour (`/tint`: orange again) |
 | `/sketch on`, `/sketch off` | show or hide the sketch (hidden, it stays and is saved) |

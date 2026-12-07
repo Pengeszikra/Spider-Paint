@@ -93,16 +93,11 @@ const run = async (mobile) => {
   assert.equal(drawn.strokes, 4, `four strokes (${JSON.stringify(drawn)})`);
   await tap(cx, cy);
   const filled = await state();
-  assert.ok(filled.preview > 8, `a preview of quads (${JSON.stringify(filled)})`);
-  await page.screenshot({ path: `/tmp/vv-${mobile ? 'mobile' : 'desktop'}-preview.png` });
-  // Enter keeps it (on a phone: the HUD's enter)
-  if (mobile) await hudTap('Enter');
-  else await page.keyboard.press('Enter');
-  await sleep(300);
-  const kept = await state();
-  assert.equal(kept.objects.length, before.objects.length + 1, 'Enter keeps it as one object');
-  assert.ok(kept.objects.some((n) => n.startsWith('vv-')));
-  assert.equal(kept.preview, 0);
+  // a tap makes the object at once (no preview by default): a raised patch in the current material
+  assert.equal(filled.preview, 0, `no preview (${JSON.stringify(filled)})`);
+  assert.equal(filled.objects.length, before.objects.length + 1, `the tap made one object (${JSON.stringify(filled)})`);
+  assert.ok(filled.objects.some((n) => n.startsWith('vv-')));
+  await page.screenshot({ path: `/tmp/vv-${mobile ? 'mobile' : 'desktop'}-made.png` });
   // the sketch stays on its carrier: begun on the sphere, strokes over the kept patch still go on the sphere
   for (const [a, b, c, d] of square(cx, cy, h / 2)) await drag(a, b, c, d);
   const still = await state();
@@ -118,9 +113,15 @@ const run = async (mobile) => {
   const onObj = await state();
   assert.deepEqual(onObj.carriers, ['object', 'object', 'object', 'object'], `strokes on the object (${JSON.stringify(onObj)})`);
 
+  // /prev-sketch on: a preview first, Enter keeps it
+  await page.keyboard.press('Enter');
+  await sleep(150);
+  await page.keyboard.type('/prev-sketch on');
+  await page.keyboard.press('Enter');
+  await sleep(400);
   await tap(cx, cy);
   const second = await state();
-  assert.ok(second.preview > 4 && second.preview < filled.preview, `a smaller fill on the object (${JSON.stringify(second)})`);
+  assert.ok(second.preview > 4, `a preview on the object (${JSON.stringify(second)})`);
   if (mobile) await hudTap('Enter');
   else await page.keyboard.press('Enter');
   await sleep(300);
@@ -136,7 +137,7 @@ const run = async (mobile) => {
   await page.screenshot({ path: `/tmp/vv-${mobile ? 'mobile' : 'desktop'}-kept.png` });
   assert.deepEqual(errors, []);
   await ctx.close();
-  return { quads: filled.preview, onObject: second.preview };
+  return { onObject: second.preview };
 };
 const out = { desktop: await run(false), mobile: await run(true) };
 console.log(JSON.stringify(out));

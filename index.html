@@ -5342,13 +5342,14 @@
     // begun beside, only on the sphere. /clear forgets the sketch (and frees the carrier), /tint sets its colour. On an object
     // the lines are hidden where something is in front of them (counted a hair over the surface). Strokes need not meet:
     // ends near each other (within the tolerance, by default 14 pixels where it is drawn) join, overshoots are trimmed.
-    // A tap inside a closed region fills it: a preview (green, nothing in the scene yet); Enter keeps it as an object of quads
-    // in the current material, Esc throws it away (a second Esc leaves VV). U undoes the last stroke. The view still turns with
+    // A tap inside a closed region fills it: at once a new object of quads in the current material, raised a little (a solid:
+    // /vv extrude sets the height, /vv extrude off keeps it flat); U undoes it. /prev-sketch on: a preview first (green, nothing
+    // in the scene yet), Enter keeps it, Esc throws it away (a second Esc leaves VV). U undoes the last stroke. The view still turns with
     // Shift + drag (or the right button), the keys and the HUD's sticks fly as always. The sketch is saved with the scene.
     // /vv tol 0.05 · /vv cell 0.1 · /vv radius 2 · /vv sphere (round the target again) · /vv extrude 0.2 radial · /vv clear
     const VV_TOL_PX = 14;
     const VV_TINT = '#ff922b';
-    const vv = { on: false, shown: true, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null, tint: VV_TINT };
+    const vv = { on: false, shown: true, strokes: [], drawing: null, preview: null, sphere: null, tol: null, cell: null, extrude: null, lastV: 0, spiderBefore: null, tint: VV_TINT, prev: false };
     // a sketch stays on one carrier: the first stroke's (an object, or the virtual sphere when it started beside them); /clear frees it
     const vvCarrier = () => vv.strokes[0]?.carrier ?? null;
     const vvSphereNow = () => {
@@ -5365,6 +5366,18 @@
       if (hit && (!want || want.kind === 'object')) {
         const o = owner(hit.face);
         if (o && !o.inst?.sky && (!want || want.id === o.id)) return { point: [...hit.point], normal: [...hit.normal], carrier: { kind: 'object', id: o.id } };
+      }
+      // the sketch's object behind another one (a fill made on it, say): the ray is cast onto the carrier itself
+      if (want?.kind === 'object' && cam && panelPointer) {
+        const o = allObjects().find((x) => x.id === want.id);
+        if (!o) return null;
+        let cast = vvCasts.get(o.mesh);
+        if (!cast) vvCasts.set(o.mesh, (cast = vvRaycast(o.mesh)));
+        const r = ray(cam, panelPointer.x, panelPointer.y);
+        const h = cast(r.origin, r.dir);
+        if (!h) return null;
+        const n = vdot(h.normal, r.dir) > 0 ? h.normal.map((v) => -v) : h.normal;
+        return { point: h.point, normal: n, carrier: { ...want } };
       }
       if (want && want.kind !== 'sphere') return null;
       if (!cam || !panelPointer) return null;
@@ -5385,6 +5398,7 @@
       const n = p.map((v, i) => (v - c[i]) / R);
       return { point: p, normal: n, carrier: { kind: 'sphere', center: [...c], radius: R } };
     };
+    const vvCasts = new WeakMap(); // mesh -> its ray caster (the sketch's object)
     const vvPx = (p) => (gcam ? (gcam.ortho ? 1 : Math.max(1e-9, project(gcam, p).depth)) / gcam.k : 0.01); // one pixel there, in model units
     const vvSame = (a, b) => a.kind === b.kind && (a.kind === 'object' ? a.id === b.id : a.radius === b.radius && a.center.every((x, i) => x === b.center[i]));
     vvHooks.sample = (cam) => {
@@ -5471,9 +5485,11 @@
       const lo = [0, 1, 2].map((i) => Math.min(...all.map((p) => p[i]))), hi = [0, 1, 2].map((i) => Math.max(...all.map((p) => p[i])));
       const extent = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
       const tolerance = vv.tol ?? vvPx(u.point) * VV_TOL_PX;
-      const cell = vv.cell ?? Math.max(tolerance * 0.6, extent / 28); // (the grid: a 28th of the sketch)
+      const cell = vv.cell ?? Math.max(tolerance * 0.3, extent / 28); // (the grid: a 28th of the sketch, a small one too)
       const m = materials[ui.paint.current];
-      const extrude = vv.extrude ? { ...vv.extrude, ...(vv.extrude.mode === 'radial' && surface.kind === 'sphere' ? { center: surface.center } : {}) } : null;
+      // the fill is a solid at once: a little height (a 25th of the sketch; /vv extrude sets it, /vv extrude off: flat), radial on a sphere
+      const ex = vv.extrude === false ? null : vv.extrude ?? { distance: extent / 25, mode: surface.kind === 'sphere' ? 'radial' : 'normal' };
+      const extrude = ex ? { ...ex, ...(ex.mode === 'radial' && surface.kind === 'sphere' ? { center: surface.center } : {}) } : null;
       const t0 = performance.now();
       const fillWith = (c) => vvFill({ surface, strokes, at: u.point, tolerance, cell: c, extrude, style: { mat: m.name, color: m.color } });
       let r = fillWith(cell);
@@ -5492,6 +5508,13 @@
       }
       if (r.error) return ((vv.preview = null), vvNote(`VV: ${r.error}`), redraw());
       if (!r.check.ok) return ((vv.preview = null), vvNote(`VV: the quads failed the check (${r.check.problems[0]}); try /vv cell`), redraw());
+      // straight into the scene as a new object in the current material; /prev-sketch on: a preview first (Enter keeps it)
+      if (!vv.prev) {
+        vv.preview = null;
+        const made = create(`vv-${shortId()}`, r.mesh);
+        vvNote(`VV: ${made?.name ?? 'an object'}, ${r.quads} quads${dense ? ' (3 x denser: the shape needs it)' : ''}${r.region.holes.length ? `, ${r.region.holes.length} hole(s)` : ''} (U undoes it)`);
+        return redraw();
+      }
       vv.preview = { mesh: r.mesh, at: u };
       vvNote(`VV: ${r.quads} quads${dense ? ' (3 x denser: the shape needs it)' : ''}${r.region.holes.length ? `, ${r.region.holes.length} hole(s)` : ''} (${Math.round(performance.now() - t0)} ms): Enter keeps it, Esc drops it`);
       redraw();
@@ -5600,7 +5623,8 @@
       if (k === 'radius') return (num(a) && (vv.sphere = { ...(vv.sphere ?? vvSphereNow()), radius: num(a) }), redraw(), `VV: sphere radius ${vv.sphere?.radius}`);
       if (k === 'sphere') return ((vv.sphere = vvSphereNow()), redraw(), `VV: the sphere round the target (radius ${vv.sphere.radius.toFixed(3)})`);
       if (k === 'extrude') {
-        if (a === 'off' || !a) return ((vv.extrude = null), 'VV: no extrusion');
+        if (a === 'off') return ((vv.extrude = false), 'VV: the fill stays flat');
+        if (!a || a === 'auto') return ((vv.extrude = null), 'VV: the fill gets a little height (a 25th of the sketch)');
         const d = Number(a);
         if (!Number.isFinite(d) || !d) return 'VV: /vv extrude <distance> [radial | normal | directional]';
         vv.extrude = { distance: d, mode: ['radial', 'normal', 'directional'].includes(b) ? b : 'normal', ...(b === 'directional' ? { direction: [0, 1, 0] } : {}) };
@@ -11722,6 +11746,13 @@
           vv.shown = w === 'on' ? true : w === 'off' ? false : !vv.shown;
           redraw();
           return `sketch: ${vv.shown ? 'shown' : 'hidden'}${vv.strokes.length ? ` (${vv.strokes.length} strokes)` : ''}`;
+        } },
+        { names: ['prev-sketch'], hint: 'VV fill: on: a preview first (green lines, Enter keeps it) · off (the default): a tap makes the object at once', free: true, run: (a) => {
+          const w = String(a ?? '').trim();
+          vv.prev = w === 'on' ? true : w === 'off' ? false : !vv.prev;
+          if (!vv.prev) vv.preview = null;
+          redraw();
+          return `VV fill: ${vv.prev ? 'a preview first (Enter keeps it)' : 'straight into the scene'}`;
         } },
         { names: ['clear'], hint: 'forget the VV sketch (all its strokes; the next stroke may start anywhere)', run: () => {
           const n = vv.strokes.length;
