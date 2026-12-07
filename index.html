@@ -1149,6 +1149,9 @@
         if (t?.closest?.('input, textarea, select, [contenteditable]')) return;
         if (document.getElementById('helpPanel')?.hidden === false || document.getElementById('findBox')?.hidden === false) return;
         if (document.body.classList.contains('planet')) return;
+        try {
+          if (xf) return; // (a move, turn, size, bevel under way: its own arrow keys, the nudges and the bevel's segments)
+        } catch {}
         e.preventDefault();
         e.stopImmediatePropagation();
         let edit = false; // (in the edit mode W A S D are edit keys: the arrows fly there with Shift, as the HUD's sticks do)
