@@ -11175,7 +11175,7 @@
     });
     // the frames of a motion: a turntable round the view's middle, or the story's moments (its own camera when the Stories
     // panel's camera is on, as the player shows it)
-    const svgShots = async ({ kind, from, to, frames, loop }, shoot, progress = () => {}) => {
+    const svgShots = async ({ kind, from, to, frames, loop, cam: turn }, shoot, progress = () => {}) => {
       if (kind === 'story') {
         if (!story) throw new Error('no story is loaded (Stories panel)');
         const doc = story.doc;
@@ -11194,10 +11194,11 @@
         }
         return;
       }
-      if (!svgCam || !scene.positions.length) throw new Error('nothing to draw: the view is empty');
+      const c = turn ?? svgCam; // (turn: another turntable than the view's, { yaw, pitch, fit }: the host's post picture)
+      if (!c || !scene.positions.length) throw new Error('nothing to draw: the view is empty');
       const full = loop && Math.abs(to - from) % 360 < 1e-9 && to !== from; // a whole turn: the last frame would be the first again
       for (const [k, deg] of spread(from, to, frames, full).entries()) {
-        await shoot(scene, orbit_({ yaw: svgCam.yaw + (deg * Math.PI) / 180, pitch: svgCam.pitch }), svgCam.fit, paletteMap);
+        await shoot(scene, orbit_({ yaw: c.yaw + (deg * Math.PI) / 180, pitch: c.pitch }), c.fit, paletteMap);
         progress(k + 1);
         await new Promise((r) => setTimeout(r, 0));
       }
@@ -11234,6 +11235,34 @@
       if (!box0) throw new Error('nothing visible in the frames');
       const box = visibleBox(shots, Math.max(6, Math.round(Math.max(box0.w, box0.h) * 0.06)));
       return encodeGif(shots, { box, delay: seconds / shots.length, loop: motion.loop, premultiplied: true });
+    };
+    // The turntable of what the camera shows (the host's post picture, spider-diorama's /daily): from the eye where it is, round
+    // the middle of the objects in view (as 0 orbits a target); none in view: the whole scene from three quarters; empty: null
+    const turntableCam = () => {
+      if (!scene.positions.length || !gcam) return null;
+      const seen = owners.map((w) => w.obj).filter((o) => {
+        const b = bounds(o.mesh);
+        if (!(b.radius >= 0)) return false;
+        const p = project(gcam, b.center);
+        if (p.depth < -b.radius) return false;
+        const rpx = (b.radius * gcam.k) / Math.max(p.depth, 1e-6);
+        return p.x > -rpx && p.x < gcam.size + rpx && p.y > -rpx && p.y < gcam.size + rpx;
+      });
+      if (!seen.length) {
+        const o = overview();
+        return { yaw: Math.PI / 4, pitch: 0.5, fit: { center: o.center, radius: o.radius } };
+      }
+      const b = bounds(merge(nothing, ...seen.map((o) => o.mesh)));
+      const d = gcam.eye.map((e, i) => e - b.center[i]);
+      const dist = Math.hypot(...d) || b.radius * 3 || 1;
+      // orbit's eye direction is [-sin yaw cos pitch, sin pitch, cos yaw cos pitch]
+      return { yaw: Math.atan2(-d[0], d[2]), pitch: Math.asin(Math.max(-1, Math.min(1, d[1] / dist))), fit: { ...svgCam?.fit, center: b.center, radius: b.radius, dist } };
+    };
+    // that turntable as an animated GIF (bytes), small enough for a post; null when there is nothing to show
+    const turntableGif = async ({ size = 288, frames = 24, seconds = 3 } = {}) => {
+      const cam = turntableCam();
+      if (!cam) return null;
+      return gifOf({ kind: 'turntable', from: 0, to: 360, frames, loop: true, seconds, look: { ...svgLook(), size }, cam });
     };
     let svgBusy = false;
     svgEl('svgAnim').addEventListener('click', async () => {
@@ -16219,9 +16248,9 @@
 
     // ---- The host page (spider-diorama on Reddit): globalThis.SPIDER_HOST = { commands: [{ names, hint, free, run(arg, api) }],
     // ready: Promise<{ viewOnly, scene }> } (set before this module runs). Its commands join the find box (api: the scene as a
-    // file, its object count, a note); `ready` may make this a viewer (?view does too: setViewOnly) and open a scene.
+    // file, its object count, a note, gif(): the turntable of what the camera shows as GIF bytes, or null); `ready` may make this a viewer (?view does too: setViewOnly) and open a scene.
     const HOST = globalThis.SPIDER_HOST ?? null;
-    const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly };
+    const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly, gif: (o) => turntableGif(o) };
     for (const c of HOST?.commands ?? []) FIND_CMDS.push({ ...c, run: (a) => c.run(a, hostApi) });
     if (viewOnly) setViewOnly(true);
     if (/[?&]planet\b/.test(location.search) && !viewOnly) startPlanet();
