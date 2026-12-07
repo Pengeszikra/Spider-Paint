@@ -36,6 +36,19 @@ export async function modelsCatalog() {
 
 /** The text of one model by its value ('story:lark-4', 'game:lark', 'lark-4', ...); throws 'unknown_model' when it is not listed. */
 export async function modelText(value, max = 0) {
+  // the project's own models first (models/index.json beside the program: the globe, the deep sky, the LARK-4C stories)
+  try {
+    const { readFile } = await import('node:fs/promises');
+    const own = new URL('../models/', import.meta.url);
+    const mine = (JSON.parse(await readFile(new URL('index.json', own), 'utf8')).scenes ?? []).find((s) => s.value === value);
+    if (mine?.file) {
+      const text = await readFile(new URL(mine.file, own), 'utf8');
+      if (max && text.length > max) throw Error('too_large');
+      return text;
+    }
+  } catch (e) {
+    if (e.message === 'too_large') throw e;
+  }
   const { base, idx } = await modelsCatalog();
   const entry = (idx.scenes ?? []).find((s) => s.value === value);
   if (!entry?.file) throw Error('unknown_model');

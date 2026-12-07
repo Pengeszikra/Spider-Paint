@@ -1,7 +1,7 @@
 {
   "format": "models-index",
   "version": 2,
-  "about": "This project's own models: the globe (the basic test scene) and the deep sky (the universe to try). Every other model comes from the shared library, https://github.com/Pengeszikra/3draft-models (served at https://pengeszikra.github.io/3draft-models/).",
+  "about": "This project's own models: the globe (the basic test scene) and the deep sky (the universe to try), and the two LARK-4C stories (the tests open them). Every other model comes from the shared library, https://github.com/Pengeszikra/3draft-models (served at https://pengeszikra.github.io/3draft-models/).",
   "scenes": [
     {
       "value": "globe",
@@ -12,6 +12,20 @@
       "value": "deepsky",
       "label": "Deep Sky (1000 galaxies, 400 black holes, 3000 stars)",
       "file": "deepsky.3draft"
+    },
+    {
+      "value": "story:lark-4",
+      "label": "Story: LARK–4C lander build (746 steps)",
+      "file": "lark-4-story.3draft",
+      "kind": "story",
+      "group": "stories"
+    },
+    {
+      "value": "story:lark-4c-accident",
+      "label": "Story: LARK–4C / LAST LIGHT",
+      "file": "lark-4c-accident-story.3draft",
+      "kind": "story",
+      "group": "stories"
     }
   ],
   "menu": [
