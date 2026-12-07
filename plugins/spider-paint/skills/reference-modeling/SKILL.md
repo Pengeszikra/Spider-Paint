@@ -1,0 +1,16 @@
+---
+name: reference-modeling
+description: Reconstruct recognizable objects from references with measured proportions and true three-dimensional form.
+---
+# Reference Modeling
+
+## Workflow
+1. Gather permitted reference views, known dimensions and major landmarks; distinguish observed facts from estimates. Calibrate references where possible.
+2. Pick the construction strategy from the object: mirror, revolve, repeated modules, lofted sections or freeform surface.
+3. Block out the major volumes at actual dimensions. Compare widths, heights, depths and relative positions before detailing.
+4. Develop silhouette and depth together. Sample sections along the length; avoid a constant-thickness extrusion when the real object changes profile.
+5. Place details by reference landmarks. Assign materials to the actual surfaces they represent; do not use a photograph as a substitute for geometry.
+6. Review matched orthographic views and independent angles. When calibrated masks exist, optionally measure silhouette intersection-over-union. Set tolerances from the task, record deviations, and do not claim precision without evidence.
+
+## Shared constraints
+Use only the operations this server's tools describe (the steps of build_model / open_workshop / workshop_edit, or the tools of the stdio server); do not invent commands, step names or arguments. Y is up, the ground is y = 0, one unit is one metre unless the brief says otherwise; on a planet or other curved ground, up is away from its centre (place_on with align: normal). Name every object after what it is, group a part that has pieces, model a repeated part once and place it with instance. Preserve existing objects and the user's own edits (read workshop_state before an edit). Appearance comes from faces: a palette material (mat: a built-in one, or the material step with color, metal, rough, alpha, emit, soft) or a plain color per face; no image textures, no UV maps. Look at the result from several directions (the render sheet, list, inspect, sense, pick) and report the checks that could not be made.

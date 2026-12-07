@@ -24,6 +24,10 @@ Tools:
 
 Links hold the scene in the URL fragment (deflate-raw, base64url), so they never reach a server; very large scenes (over ~200 KB of link) are refused.
 
+## Modeling skills
+
+Thirteen modeling skills ([MODELING-SKILLS.md](MODELING-SKILLS.md)) tell an AI how to model a kind of thing well (low-poly, hard-surface, architecture, organic, characters, references, scenes, science, procedural, face materials, topology, scale, and a final geometry check). Every server offers them three ways: the read-only **`modeling_skill`** tool (no name: the list; `{ name }`: the skill; the way for hosts such as Copilot that use tools best), the resources `skill://<name>`, and the prompts `<name>` (argument `brief`; in VS Code Copilot `/mcp.spider-paint.<name>`). The servers' instructions ask the AI to read the fitting one before modeling and to end with `geometry-validation`. They are also skills of the Claude plugin (`plugins/spider-paint/skills/`).
+
 ## Content responsibility
 
 The tools here are general-purpose 3D creation tools. Content an AI makes with them is not necessarily endorsed or approved by the developers; the user and the AI operator remain responsible for how generated content is used, and applicable laws and the host platform's policies must be respected. The servers say so in their instructions and offer the full text as resources, `legal://disclaimer` (English) and `legal://disclaimer.hu` (Hungarian), read like any MCP resource (no extra tool call); the same text is [DISCLAIMER.md](DISCLAIMER.md) / [DISCLAIMER.hu.md](DISCLAIMER.hu.md). Nothing here overrides the AI host's own safety policies.

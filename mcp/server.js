@@ -9,6 +9,7 @@ import { createScene } from './scene.js';
 import './characters-node.js'; // the modular character library for add_character
 import { startLive } from './live.js';
 import { LEGAL_NOTE, legalResources, readLegal } from './legal.js';
+import { SKILL_NOTE, getSkillPrompt, modelingSkillTool, readSkill, skillPrompts, skillResources } from './skills.js';
 import { version } from './engine/index.js';
 
 const SUPPORTED = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -23,6 +24,7 @@ const INSTRUCTIONS = [
   'view_target aims at an object by name, view_camera puts the eye somewhere (light years in a star map), view_vehicle switches starship / car / none, view_air sets the background colour, the fog and the light, view_state reads what it shows.',
   'Name objects after what they are ("seat", "leg_fl") so you can transform, recolor and remove them later.',
   'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts, then place many copies in one call with instance { name, source, copies: [{ at, scale, rotate_y, color }] }; colour faces of one mesh instead of adding separate cap objects.',
+  SKILL_NOTE,
   LEGAL_NOTE,
 ].join(' ');
 
@@ -52,7 +54,7 @@ export const serve = (input = process.stdin, { live = process.env['3DRAFT_LIVE']
           id,
           result: {
             protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
-            capabilities: { tools: {}, resources: {} },
+            capabilities: { tools: {}, resources: {}, prompts: {} },
             serverInfo: { name: 'spider-paint', version },
             instructions: INSTRUCTIONS,
           },
@@ -61,15 +63,28 @@ export const serve = (input = process.stdin, { live = process.env['3DRAFT_LIVE']
       case 'ping':
         return reply({ id, result: {} });
       case 'resources/list':
-        return reply({ id, result: { resources: legalResources() } });
+        return reply({ id, result: { resources: [...legalResources(), ...skillResources()] } });
+      case 'prompts/list':
+        return reply({ id, result: { prompts: skillPrompts() } });
+      case 'prompts/get': {
+        const p = getSkillPrompt(params?.name, params?.arguments);
+        return p ? reply({ id, result: p }) : error(id, -32602, `no prompt: ${params?.name}`);
+      }
       case 'resources/read': {
-        const r = readLegal(params?.uri);
+        const r = readLegal(params?.uri) ?? readSkill(params?.uri);
         return r ? reply({ id, result: r }) : error(id, -32002, 'resource not found');
       }
       case 'tools/list':
-        return reply({ id, result: { tools: scene.list() } });
+        return reply({ id, result: { tools: [...scene.list(), (({ run, ...t }) => t)(modelingSkillTool)] } });
       case 'tools/call': {
         if (typeof params?.name !== 'string') return error(id, -32602, 'tools/call needs a tool name');
+        if (params.name === modelingSkillTool.name) {
+          try {
+            return reply({ id, result: { content: [{ type: 'text', text: modelingSkillTool.run(params.arguments ?? {}).text }] } });
+          } catch (e) {
+            return reply({ id, result: { content: [{ type: 'text', text: e.message }], isError: true } });
+          }
+        }
         const out = scene.call(params.name, params.arguments ?? {});
         return reply({ id, result: { content: [{ type: 'text', text: out.text }], ...(out.isError ? { isError: true } : {}) } });
       }

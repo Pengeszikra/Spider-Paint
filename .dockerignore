@@ -13,3 +13,4 @@ gha-creds-*.json
 # Claude plugin package (not part of the Cloud Run image)
 .claude-plugin
 plugins
+!plugins/spider-paint/skills

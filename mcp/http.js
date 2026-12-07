@@ -14,6 +14,7 @@ import { createScene } from './scene.js';
 import './characters-node.js'; // the modular character library for add_character
 import { skyScene, SKY_TYPES, version } from './engine/index.js';
 import { LEGAL_NOTE, legalResources, readLegal } from './legal.js';
+import { SKILL_NOTE, getSkillPrompt, modelingSkillTool, readSkill, skillPrompts, skillResources } from './skills.js';
 
 export const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_URL = 200000; // characters: longer links are refused (browsers and chat apps cut them)
@@ -26,6 +27,7 @@ const INSTRUCTIONS = [
   'Models: build_model takes a list of steps (add_box, add_extrusion, add_mesh, transform, instance, extrude_face, move_vertices, boolean, recolor, remove...) and runs them in order, returns a render (SVG text) and the link; continue with from: <the last open_url>. Y is up, the ground is y = 0, faces counter-clockwise seen from outside.',
   'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts, then place many copies in one step with instance { name, source, copies: [{ at, scale, rotate_y, color }] } instead of sending the same mesh again; copies with a uniform scale and no rotate_z are stored once as a prototype, so the link stays small. Per-face colors replace separate cap objects (colour the top faces of a mountain white).',
   'Space: sky_scene makes a scene from a sky catalogue (format 3draft-sky: stars, planets, moons, exoplanets, black holes, galaxies in astronomers\' units; read sky_guide first). find searches the bundled deep sky (the Solar System, 3000 stars, 500 exoplanets, 400 black holes, 1000 galaxies) and links straight to an object. examples lists the bundled scenes.',
+  SKILL_NOTE,
   LEGAL_NOTE,
   ...(HAS_ASSETS ? ['Free models: search_assets finds low-poly CC0 models (Kenney, KayKit, 3DAssets.dev, Grab3D) and Protein Data Bank molecules; an import_asset step among the build_model / open_workshop steps places one (its foot at `at`), the same model again becomes an instance copy. Model what the libraries lack yourself.'] : []),
 ].join(' ');
@@ -90,6 +92,7 @@ export const EXAMPLES = [
 
 /** The public tools: { name, description, inputSchema, annotations, run(args, ctx) -> object }. */
 export const publicTools = () => [
+  modelingSkillTool,
   {
     name: 'build_model',
     description: `Build a 3D model: runs the steps in order in a fresh scene (or continuing the scene of a previous open_url, given as from) and returns each step's result, a render (SVG text: a 2x2 sheet of front, side, top and perspective by default) and open_url, a link that opens the model in the spider-paint viewer. Steps: { tool, args }, tool one of ${MODEL_TOOLS.join(', ')}. add_box { name, size: [x, y, z], at: [x, y, z] (the box's middle), mat | color }, add_extrusion { name, polygon: [[x, z]...] (a convex floor outline), height, y (its bottom), mat | color }, add_mesh { name, positions, faces: [{ v: [i...], mat | color }], mat }, add_character { name, character (a ready-made one: dockhand, crew.captain…), seed + kind: human | robot (a random one), spec: { body, head, face, hair, top, bottom, shoes, accessory, skin, hairColor, outfit }, pose: stand | sit | walk, at: [x, y, z] (its feet), yaw (degrees, 0 faces +z), scale, onto } (a modular low-poly human or robot, as the viewer's character panel makes: a group <name> of one instance per module, about 1.91 m to the crown at scale 1), vv_fill { name, strokes: [[[x,y,z]...]...] (boundary lines, need not meet exactly), at (the fill point), on (a carrier object) | sphere { center, radius } (virtual) | plane { point, normal }, tolerance, gap, cell, lift, extrude { mode: directional | normal | radial, distance } } (the region round the fill point filled with quads only, following the carrier; without strokes: the sketch's), sketch { strokes, on (an object) | sphere { center, radius }, clear, tint } (the VV sketch: lines kept in the scene and shown in the viewer, on ONE carrier: the first strokes decide it, clear starts anew; vv_fill fills them later), transform { name, scale, rotate_x, rotate_z, rotate_y (degrees), pivot, move: [dx, dy, dz] }, instance { name, source, at (the copy's foot), scale, rotate_x, rotate_y, rotate_z, mat, mats: { "old material": "new" }, color, colors: { "#old": "#new" }, copies: [{ name?, at, scale, rotate_y, mat, mats, color... }] } (model one tree / needle ring / rock, then place many copies in one step; unedited copies are stored once as a prototype, so the link stays small), place_on { name, onto, at: [x, z] | point (+ normal) | from + dir, align: up | normal, turn, gap } (like the viewer's G G: puts the object's foot, the middle of its bottom, onto the surface found straight down at [x, z], or along the ray; align normal turns its up to the surface), extrude_face { name, face, distance }, move_vertices { name, vertices, by }, boolean { op: union | subtract | intersect, a, b, name }, recolor { name, mat | color, face }, material { name, like, color, metal, rough, alpha (glass), emit (glow), soft } (make or change a palette material; built in: plaster, sand, wood, dark-wood, concrete, slate, grass, brick, steel, gold, glass, copper, ruby-glass, lacquer-blue, lamp). Surfaces: mat names a palette material, so metal, glass and glow come with it; color is a plain colour, remove { name }, list (bounds of every object), pick { x, y, view } (what is at a pixel of the render: object, point, normal, distance), sense { x, y, view | from, dir, exclude, include } (the cursor's feel along a ray from the camera: the first surface and every hit behind it, with distances and whether the ray enters or leaves), sensing { ignore, sense, only, reset } (which objects sense, pick and place_on feel: ignore a wall to place behind it, a box to place into it). place_on also takes a pixel { x, y, view } and exclude / include. group { name, objects, rename } / ungroup { name } (objects that move as one), connect { type: glue | pivot | hinge | rail | spring, a (holds), b (held), at, at_b, contact, edge: [i, j] of b | axis, path, slider, limit, limits: { x, y, z }, rest_length, stiffness, damping, ends, spring_object } (the basic mechanics: a carries b; b moves only as the joint allows), disconnect { name }, joints (their state: angle, position, length), move_joint { name, angle | angles | position } (turn a hinge or pivot, slide a rail, inside the limits). Y is up, the ground is y = 0, faces counter-clockwise seen from outside. A step that fails is reported and the rest still run. Look at the render, then fix with another call (from: the last open_url).`,
@@ -269,16 +272,22 @@ export const handleMcp = async (msg, ctx) => {
     case 'initialize':
       return answer(id, {
         protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
-        capabilities: { tools: {}, resources: {} },
+        capabilities: { tools: {}, resources: {}, prompts: {} },
         serverInfo: { name: 'spider-paint', title: 'spider-paint', version },
         instructions: INSTRUCTIONS,
       });
     case 'ping':
       return answer(id, {});
     case 'resources/list':
-      return answer(id, { resources: legalResources() });
+      return answer(id, { resources: [...legalResources(), ...skillResources()] });
+    case 'prompts/list':
+      return answer(id, { prompts: skillPrompts() });
+    case 'prompts/get': {
+      const p = getSkillPrompt(params?.name, params?.arguments);
+      return p ? answer(id, p) : errorOf(id, -32602, `no prompt: ${params?.name}`);
+    }
     case 'resources/read': {
-      const r = readLegal(params?.uri);
+      const r = readLegal(params?.uri) ?? readSkill(params?.uri);
       return r ? answer(id, r) : errorOf(id, -32002, 'resource not found');
     }
     case 'tools/list':

@@ -17,6 +17,7 @@ const STEP_ENUM=ASSETS?[...WORKSHOP_TOOLS,'import_asset']:WORKSHOP_TOOLS; // (im
 import { startTrace, recordTrace, readTrace, recentTraces, linkTraceSession, instanceInfo, WIDGET_PHASES, safeErrorCode } from './diagnostics.js';
 import { createWorkshopSession, readWorkshopSession, publishWorkshopScene, enqueueWorkshopEdit, rejectWorkshopEdit, workshopSessionExists, workshopSessionCount } from './workshop-session.js';
 import { LEGAL_NOTE, legalResources, readLegal } from './legal.js';
+import { SKILL_NOTE, getSkillPrompt, readSkill, skillPrompts, skillResources } from './skills.js';
 
 // Which UI resources hosts actually read from this process (a host may keep an older cached one).
 const resourceReads=[];
@@ -237,9 +238,11 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
     const { exportSvgTool }=await import('./svg-export.js');
     return answer(id,{tools:[...publicTools().map(withPngRender).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations})),displayTool,storyTool,exportSvgTool,debugTool,widgetEventTool,...sharedTools,...(ASSETS?[ASSETS.searchAssetsTool,ASSETS.importAssetTool]:[]).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations}))]});
   }
-  if(method==='resources/list')return answer(id,{resources:[RESOURCE_URI,...LEGACY_RESOURCE_URIS].map(uri=>({uri,name:'spider-paint 3D Workshop',mimeType:'text/html;profile=mcp-app',description:'Native spider-paint editor and original keyboard controls embedded in the conversation'})).concat(legalResources())});
+  if(method==='prompts/list')return answer(id,{prompts:skillPrompts()});
+  if(method==='prompts/get'){const p=getSkillPrompt(params.name,params.arguments);return p?answer(id,p):err(id,-32602,`no prompt: ${params.name}`);}
+  if(method==='resources/list')return answer(id,{resources:[RESOURCE_URI,...LEGACY_RESOURCE_URIS].map(uri=>({uri,name:'spider-paint 3D Workshop',mimeType:'text/html;profile=mcp-app',description:'Native spider-paint editor and original keyboard controls embedded in the conversation'})).concat(legalResources(),skillResources())});
   if(method==='resources/read'){
-    const legal=readLegal(params?.uri);if(legal)return answer(id,legal);
+    const legal=readLegal(params?.uri)??readSkill(params?.uri);if(legal)return answer(id,legal);
     if(params.uri!==RESOURCE_URI&&!LEGACY_RESOURCE_URIS.includes(params.uri))return err(id,-32002,'resource not found');
     resourceReads.push({uri:params.uri,at:new Date().toISOString()});if(resourceReads.length>10)resourceReads.shift();
     console.log(JSON.stringify({severity:'INFO',component:'spider-paint-mcp',phase:'resource_read',resource:String(params.uri).slice(0,64),payloadBytes:Buffer.byteLength(widgetHTML)}));
@@ -247,9 +250,9 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
   }
   if(method==='initialize')return answer(id,{
     protocolVersion:params.protocolVersion||'2025-06-18',
-    capabilities:{tools:{},resources:{listChanged:false}},
+    capabilities:{tools:{},resources:{listChanged:false},prompts:{listChanged:false}},
     serverInfo:{name:'spider-paint',title:'spider-paint',version},
-    instructions:'spider-paint builds scenes locally inside its MCP Apps widget in the conversation (ChatGPT, Claude and other hosts) and embeds the full native editor from its own origin. open_workshop relays modeling steps, not computed meshes. Model a repeated thing once and place copies with the instance step (source: an object or group; copies: [{ at, scale, rotate_y, color }]). Continue by passing the previous workshop_token as from. The server is the MCP bridge only. '+LEGAL_NOTE+(ASSETS?' Free models: search_assets, then { tool: "import_asset", args: { source, id, name, at } } steps (expanded on the server into plain steps; the same model again becomes an instance copy).':'')
+    instructions:'spider-paint builds scenes locally inside its MCP Apps widget in the conversation (ChatGPT, Claude and other hosts) and embeds the full native editor from its own origin. open_workshop relays modeling steps, not computed meshes. Model a repeated thing once and place copies with the instance step (source: an object or group; copies: [{ at, scale, rotate_y, color }]). Continue by passing the previous workshop_token as from. The server is the MCP bridge only. '+SKILL_NOTE+' '+LEGAL_NOTE+(ASSETS?' Free models: search_assets, then { tool: "import_asset", args: { source, id, name, at } } steps (expanded on the server into plain steps; the same model again becomes an instance copy).':'')
   });
   if(method==='tools/call'&&sharedTools.some(x=>x.name===params.name)){
     const args=params.arguments||{};

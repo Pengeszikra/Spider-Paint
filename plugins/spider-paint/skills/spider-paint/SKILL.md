@@ -38,6 +38,10 @@ Never call the internal widget tools yourself: `workshop_poll`, `workshop_publis
 - Use `place_on` to set an object onto a surface, `connect` + `move_joint` for hinges, rails and pivots, `boolean` for cuts, `inspect` / `list` / `sense` to check results instead of guessing.
 - Work in small batches of steps and check the result between batches.
 
+## Modeling quality
+
+Before modeling more than a box, read the fitting modeling skill (a skill of this plugin, or the `modeling_skill` tool): `low-poly-modeling`, `hard-surface-modeling` (machines, furniture, vehicles), `architectural-modeling`, `organic-modeling` (plants, terrain), `character-modeling`, `reference-modeling` (a real object), `scene-composition`, `scientific-modeling`, `procedural-modeling`, `face-materials`, `mesh-topology`, `scale-and-proportions`; finish with `geometry-validation`. In short: real size and a face budget first, the main masses at true dimensions, shaped forms instead of stacked spheres and boxes, the whole object (back, sides, underside), face materials, instances for repeats, and a look from several views before calling it done.
+
 ## Boundaries
 
 - The editor's own UI and key bindings are the interface. Do not describe, invent or promise extra panels, buttons or shortcuts. If the host blocks something (keyboard focus, a nested frame), state the exact limitation.
