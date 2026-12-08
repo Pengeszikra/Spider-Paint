@@ -74,7 +74,7 @@ Click a swatch to select it. The sliders change **metal**, **rough**, **alpha**,
 
 ## Groups and joints (mechanics)
 
-- **Ctrl+G** groups the objects selected with **B**: from then on **G** (and G G, R, S) on any of them takes the whole group. **Ctrl+Shift+G** ungroups the selection's groups (or the group under the cross). Groups are named group-1, group-2, …; the AI can name them over MCP. They are saved with the scene.
+- **Ctrl+G** groups the objects selected with **B**: from then on **G** (and G G, R, S) on any of them takes the whole group. **Ctrl+Shift+G** ungroups the selection's groups (or the group under the cross). Groups are named group-1, group-2, …; the AI can name them over MCP. They are saved with the scene. G on a group moves it whole without selecting it (no selection boxes, and the next G, R, S are not taken over). A character (a human, a robot) is a group of its own; put into a bigger group it moves with it, and ungrouping gives it back its own group, so it never falls apart.
 - **Joints** join two objects: a *holder* and a *held part*. For now the AI makes them (the MCP `connect` tool); the viewer saves them with the scene and keeps to them. Moving the holder carries what it holds.
   - **glue**: the two move together (G on either takes both).
   - **hinge**: the held part turns round a line (a door round its side). **G** on it turns it round the hinge as you move the pointer round, inside its limit; a click or **Enter** keeps it (one **U** step), **Esc** takes it back.
