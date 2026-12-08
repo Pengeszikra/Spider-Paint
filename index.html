@@ -572,7 +572,7 @@
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
     /* the viewer (?view, a daily post): the HUD without its edit parts */
-    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
+    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], .mid [data-key="X"], .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
     body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
     /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
     body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
@@ -591,12 +591,25 @@
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
     #gameHud { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); }
-    #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 290px; height: 128px; }
+    #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 346px; height: 128px; }
+    #gameHud .mid button[data-shift] { font-size: 11px; letter-spacing: 0; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
     #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
     #gameHud .swatches button.on { background: var(--c); outline: 2px solid currentColor; outline-offset: 3px; }
-    #gameHud .swatches button.more { background: transparent; font-size: 12px; }
+    #gameHud .swatches button.more, #gameHud .swatches button.pip { background: transparent; font-size: 12px; display: grid; place-items: center; }
+    /* the gg gizmo (the HUD): drawn over the view in the HUD's ink with a dark rim; the handles catch the pointer, the rest lets it through */
+    #ggGizmo { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: var(--hudInk, #f2ead3); }
+    #ggGizmo .gg-line { fill: none; stroke: currentColor; stroke-width: 2.2; paint-order: stroke; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
+    #ggGizmo .gg-dash { stroke-dasharray: 7 6; stroke-width: 1.8; }
+    #ggGizmo .gg-fill, #ggGizmo .gg-dot { fill: currentColor; stroke: none; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
+    #ggGizmo .gg-size { pointer-events: all; cursor: ns-resize; }
+    #ggGizmo .gg-line.gg-size { fill: rgba(0, 0, 0, 0.01); }
+    #ggGizmo .gg-hit { fill: none; stroke: transparent; stroke-width: 26; pointer-events: stroke; cursor: grab; }
+    #ggGizmo .gg-hitc { fill: transparent; stroke: none; pointer-events: all; cursor: move; }
+    #ggGizmo .gg-h:hover .gg-line, #ggGizmo .gg-ring:hover { stroke-width: 3.2; }
+    body.zen #ggGizmo { display: none !important; }
+    #gameHud .swatches button.pip.on { background: color-mix(in srgb, currentColor 26%, transparent); }
     #gameHud .mid button { position: absolute; left: var(--x); top: var(--y); width: var(--d, 48px); height: var(--d, 48px); min-width: 0; padding: 0; border-radius: 50%; }
     #gameHud .toprow { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); display: flex; gap: 6px; align-items: center; }
     #gameHud .modes { display: flex; gap: 4px; }
@@ -614,17 +627,18 @@
     @media (max-width: 560px) {
       #gameHud { --stickW: clamp(84px, 24vw, 124px); }
       #gameHud .stick.l { left: 8px; } #gameHud .stick.r { right: 8px; }
-      #gameHud .mid { width: 176px; height: 104px; }
+      #gameHud .mid { width: 176px; height: 150px; }
       #gameHud .mid button { width: 40px !important; height: 40px !important; font-size: 11px; }
       #gameHud .mid button[data-key='u'] { left: 0; top: 4px; } #gameHud .mid button[data-key='q'] { left: 44px; top: 0; }
       #gameHud .mid button[data-key='t'] { left: 90px; top: 4px; } #gameHud .mid button[data-key='Tab'] { left: 136px; top: 10px; }
       #gameHud .mid button[data-key='Escape'] { left: 0; top: 56px; } #gameHud .mid button[data-key='v'] { left: 46px; top: 50px; }
       #gameHud .mid button[data-key='0'] { left: 92px; top: 56px; } #gameHud .mid button[data-key=' '] { left: 136px; top: 62px; }
+      #gameHud .mid button[data-key='m'] { left: 46px; top: 106px; } #gameHud .mid button[data-key='X'] { left: 92px; top: 106px; font-size: 10px; }
     }
     /* the bottom (sticks, round keys) folds down, the swatches fold to the right */
     #gameHud button.fold { position: absolute; min-width: 0; width: 44px; height: 22px; padding: 0; border-radius: 11px; font-size: 12px; opacity: 0.8; }
     #gameHud .fold.bot { left: 50%; transform: translateX(-50%); bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 136px); }
-    @media (max-width: 560px) { #gameHud .fold.bot { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 112px); } }
+    @media (max-width: 560px) { #gameHud .fold.bot { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 158px); } }
     #gameHud.botclosed .stick, #gameHud.botclosed .mid { display: none; }
     #gameHud.botclosed .fold.bot { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip)); }
     #gameHud .fold.side { right: max(8px, env(safe-area-inset-right, 0px)); top: max(64px, calc(50% - 262px)); width: 22px; height: 40px; }
@@ -5238,7 +5252,8 @@
       if (hit) {
         const color = brown();
         const mesh = standOn(scene, hit, { base: LEG.base, color });
-        create(`prism-${shortId()}`, mesh);
+        const made = create(`prism-${shortId()}`, mesh);
+        if (document.body.classList.contains('hud') && !editing) ggOn(made, hit.point, hit.normal); // (the HUD: the gg gizmo on it)
         return redraw();
       }
       if (!pointer || !cam?.at) return;
@@ -6863,6 +6878,7 @@
     const armPick = (on) => {
       picking = on;
       pickBtn.classList.toggle('on', on);
+      document.querySelector('#gameHud .pip')?.classList.toggle('on', on);
       stage.style.cursor = on ? 'copy' : '';
     };
     const pickMaterial = () => {
@@ -6880,6 +6896,7 @@
         syncPalette();
       }
       ui.paint.current = i;
+      if (document.body.classList.contains('hud')) return true; // (the HUD's swatches show it)
       if (paletteEl.hidden) paletteEl.hidden = false;
       showPalette();
       return true;
@@ -6927,6 +6944,12 @@
     // painting by hand (Ctrl / Cmd + click, Alt + Ctrl / Cmd + drag) with the palette open, or with the HUD (its swatches and its
     // material setter are its palette)
     const paintArmed = () => !viewOnly && (!paletteEl.hidden || document.body.classList.contains('hud'));
+    // P mode (the HUD: a material chosen on its swatches, or with its pipette): a click / tap paints the face under it with the current
+    // material, a second one soon after on the same model paints the whole model; a drag still turns the view. Esc, or the same
+    // swatch again, ends it.
+    let paintMode = false;
+    let paintTap = null; // { id, x, y, face }: the press of a P mode tap
+    let lastPTap = { t: 0, obj: null };
     const scrub = () => {
       if (!hit || !paintArmed()) return;
       const obj = owner(hit.face);
@@ -7353,8 +7376,18 @@
       barNote = '';
       bench.pinBefore = pin;
       if (!bench.stay) {
-        goTo({ center: benchLook(), radius: benchRadius(), yaw, pitch });
-        setPin({ center: benchLook(), radius: benchRadius() / 1.4 }, 'edit', false); // the orbit mode round it (the goTo frames it)
+        // the camera stays where it is and keeps looking where it looks (Q in and out moves nothing): the orbit mode's centre is put on
+        // the line of sight, as deep as the edited object, so turning goes round it without a jump
+        const eye = gcam?.eye ? [...gcam.eye] : eyeNow();
+        const away = vsub(eye, fit.center);
+        const len = Math.hypot(...away) || 1;
+        const fwd = away.map((c) => -c / len);
+        const d = Math.max(benchRadius() * 0.5, vdot(vsub(benchLook(), eye), fwd), 0.05);
+        const center = eye.map((c, i) => c + fwd[i] * d);
+        focused = true; // (no backing off: the eye is where it is drawn)
+        backoff = 1;
+        goTo({ pin: eye, center, radius: benchRadius(), dist: d, yaw, pitch });
+        setPin({ center, radius: benchRadius() / 1.4 }, 'edit', false);
       }
       showBar();
       redraw();
@@ -7368,9 +7401,9 @@
       xf = null;
       ui.edit.mode = 'idle';
       bench = null;
-      if (pin?.by === 'edit') pin = b?.pinBefore ?? null; // (the edit's orbit ends with it; one from before comes back)
-      if (b?.fresh) focused = false;
-      if (b && !b.stay) goTo(b.fresh ? { ...overview(), yaw: b.cam.yaw, pitch: b.cam.pitch } : { ...b.cam });
+      // the camera stays as it is now (moved while editing: it stays moved); the edit's orbit ends with it (an orbit from before
+      // comes back only if it would not move the view: its centre is where the edit's was)
+      if (pin?.by === 'edit') pin = b?.pinBefore && Math.hypot(...vsub(b.pinBefore.center, pin.center)) < 1e-6 ? b.pinBefore : null;
       rebuild();
       showBar();
       redraw();
@@ -9403,6 +9436,9 @@
             const mesh = { ...o.mesh, positions: o.mesh.positions.map((q) => turn(vsub(q, foot))) };
             parent.postMessage({ type: 'brush-place', name: o.name.replace(/-[a-z0-9]{4}$/, ''), mesh }, location.origin);
             noteEdit(`${o.name}: place it in the build`);
+          } else if (document.body.classList.contains('hud') && !o.members) {
+            const { foot, n } = footOf(o.mesh, g.point, g.normal);
+            ggOn(o, foot, n); // (the HUD: gg is the gizmo)
           } else placeGrabbed(o, g.point, g.normal);
         }
         else if (e.key === 'ArrowUp' || e.key === 'PageUp') bevelSegments(1);
@@ -9494,6 +9530,22 @@
         // a grab / scale is under way: the left button confirms it, the right one cancels it
         e.preventDefault();
         return e.button === 2 ? xfCancel() : xfConfirm();
+      }
+      if ((paintMode || picking) && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // P mode / the pipette: what is under the pointer (a finger has no hover: found now)
+        e.preventDefault();
+        if (e.pointerType !== 'mouse' && !xrState.session) draw();
+        if (picking) {
+          const got = pickMaterial();
+          armPick(false);
+          if (got && document.body.classList.contains('hud')) hudPaintMode(true); // (the picked material paints on)
+          return void redraw();
+        }
+        paintTap = { id: e.pointerId, x: e.clientX, y: e.clientY, face: hit ? hit.face : -1 };
+        last = { x: e.clientX, y: e.clientY }; // (a drag turns the view as always; only a tap paints)
+        stage.setPointerCapture(e.pointerId);
+        stage.classList.add('drag');
+        return;
       }
       if (e.ctrlKey || e.metaKey || (shiftOn && !editing)) {
         // Ctrl (Cmd on a Mac) + press paints the face, it never starts a rotation; twice quickly paints the whole model (counted here:
@@ -9612,6 +9664,20 @@
     };
     stage.addEventListener('pointerup', release);
     stage.addEventListener('pointercancel', release);
+    // P mode: a tap (not a drag) paints the face it was pressed on; a second tap on the same model soon after: the whole model
+    stage.addEventListener('pointerup', (e) => {
+      const t = paintTap;
+      if (!t || t.id !== e.pointerId) return;
+      paintTap = null;
+      if (!paintMode || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8 || t.face < 0) return;
+      const obj = owner(t.face);
+      if (!obj) return;
+      const now = performance.now();
+      if (now - lastPTap.t < 420 && lastPTap.obj === obj.id) ((lastPTap = { t: 0, obj: null }), paintFaces(obj, null));
+      else ((lastPTap = { t: now, obj: obj.id }), paintFaces(obj, new Set([t.face])));
+      redraw();
+    });
+    stage.addEventListener('pointercancel', () => (paintTap = null));
     stage.addEventListener('pointerleave', (e) => {
       if (last || e.pointerType === 'touch') return; // a finger leaves the screen: the cross stays where it was
       pointer = null;
@@ -9619,6 +9685,7 @@
     });
     stage.addEventListener('dblclick', (e) => {
       if (e.ctrlKey || e.metaKey || (shiftOn && !editing)) return; // (Ctrl + double click is counted in pointerdown)
+      if (paintMode || picking || performance.now() - ggTapT < 600) return; // (P mode counts its own taps; a double tap on a model: the gg gizmo)
       const t = !editing && !xf ? pointedObject() : null;
       if (t?.text !== undefined) return askText({ fix: t, text: t.text }); // a double click on a text model: change its words
       if (space()) return travelTo(); // in a star map the whole-scene framing would throw the ship light years away: target instead
@@ -10316,7 +10383,7 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="enter" data-key="Enter">enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)" style="--x:298px;--y:40px">sh+X</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
@@ -10387,14 +10454,17 @@
       if (xf) m({ grab: 'G', rotate: 'R', scale: 'S', extrude: 'E', bevel: '⌃B', loop: '⌃R', mirror: 'M' }[xf.kind] ?? String(xf.kind)[0].toUpperCase(), '#ff8787', String(xf.kind));
       if (solo) m('/', '#ced4da', 'isolated');
       if (picking) m('I', '#fcc2d7', 'pick');
+      if (paintMode && materials[ui.paint.current]) m('P', materials[ui.paint.current].color, `paint: ${materials[ui.paint.current].name} (Esc, or the swatch again: off)`);
+      if (gg) m('GG', '#ffd8a8', 'the gg gizmo (Esc: off)');
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m('M', '#e9c46a', 'place');
       if (ui.view.frozen) m(';', '#dee2e6', 'frozen');
       if (document.body.classList.contains('zen')) m('Z', '#f8f9fa', 'zen');
-      const key = on.map((x) => x[0]).join(' ');
+      const key = on.map((x) => `${x[0]}${x[1]}`).join(' ');
       if (key === hudModesKey) return;
       hudModesKey = key;
-      hudModesEl.innerHTML = on.map(([l, c, t]) => `<i style="--m:${c}" title="${t}">${l}</i>`).join('');
+      const ink = (c) => (/^#[0-9a-f]{6}$/i.test(c) && [1, 3, 5].reduce((t, k, j) => t + parseInt(c.slice(k, k + 2), 16) * [0.299, 0.587, 0.114][j], 0) < 120 ? '#fff' : '#111'); // (the letter on a dark material)
+      hudModesEl.innerHTML = on.map(([l, c, t]) => `<i style="--m:${c};color:${ink(c)}" title="${hudText(t)}">${l}</i>`).join('');
     };
     const hudEditShow = () => {
       hudModes();
@@ -10420,7 +10490,6 @@
     // paints the whole model (the edited one, or the one under the cross).
     const swatchEl = gameHudEl.querySelector('.swatches');
     let swatchSig = '';
-    let swatchTap = { i: -1, t: 0 };
     const hudPaint = (whole) => {
       const obj = editing ?? (hit ? owner(hit.face) : null);
       if (!obj) return noteObj('aim the cross at a face to paint it');
@@ -10436,14 +10505,29 @@
       if (!faces?.size) return (editing ? noteEdit : noteObj)(editing ? 'pick faces (3) or aim the cross at one' : 'aim the cross at a face to paint it');
       paintFaces(obj, faces);
     };
+    const hudPaintMode = (on) => {
+      paintMode = Boolean(on) && !viewOnly;
+      paintTap = null;
+      stage.style.cursor = paintMode ? 'cell' : picking ? 'copy' : '';
+      hudModes();
+    };
+    // Esc ends P mode and the pipette first (before it does anything else)
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || (!paintMode && !picking)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (picking) armPick(false);
+      hudPaintMode(false);
+    }, true);
     const hudSwatches = () => {
       const shown = materials.slice(0, 7).map((m, i) => i);
       if (ui.paint.current >= 7 && materials[ui.paint.current]) shown.push(ui.paint.current);
       const sig = shown.map((i) => `${i}:${materials[i].name}:${materials[i].color}`).join('|') + `#${ui.paint.current}`;
       if (sig === swatchSig) return;
       swatchSig = sig;
-      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>';
+      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>' + `<button type="button" class="pip${picking ? ' on' : ''}" title="the pipette: tap a face, its material becomes the current one (and paints on, P)" aria-label="pipette"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button>`;
       swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), matEdit(matEditEl.hidden)));
+      swatchEl.querySelector('.pip').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), armPick(!picking), picking && hudPaintMode(false), hudModes()));
       if (!matEditEl.hidden) matEditShow();
     };
     // The HUD's material setter (not the palette): every material to choose, the current one's colour (hue, saturation,
@@ -10485,7 +10569,7 @@
       const b = e.target.closest('button');
       if (!b) return;
       e.preventDefault();
-      if (b.dataset.mi !== undefined) ((ui.paint.current = Number(b.dataset.mi)), (matEditSig = ''), matEditAfter(), matEditShow());
+      if (b.dataset.mi !== undefined) ((ui.paint.current = Number(b.dataset.mi)), hudPaintMode(true), (matEditSig = ''), matEditAfter(), matEditShow());
       else if (b.dataset.me === 'close') matEdit(false);
 
       else if (b.dataset.me === 'new') {
@@ -10558,12 +10642,16 @@
       e.preventDefault();
       e.stopPropagation();
       const i = Number(b.dataset.mat);
-      const now = performance.now();
-      const twice = swatchTap.i === i && now - swatchTap.t < 380;
-      swatchTap = twice ? { i: -1, t: 0 } : { i, t: now };
-      ui.paint.current = i;
+      // a tap chooses the material and turns P mode on (a click / tap on a face paints it); the same swatch again turns it off.
+      // In the edit mode the picked faces take it at once.
+      if (paintMode && ui.paint.current === i) hudPaintMode(false);
+      else {
+        ui.paint.current = i;
+        if (picking) armPick(false);
+        hudPaintMode(true);
+        if (editing && sel.kind === 'face' && sel.items.length) hudPaint(false);
+      }
       if (!paletteEl.hidden) showPalette();
-      hudPaint(twice);
       hudSwatches();
     });
     // A long press (select tool, 1 2 3): adds what is under the finger to the picked ones (as Shift + click): the press picks it alone
@@ -10573,7 +10661,7 @@
     stage.addEventListener('pointerdown', (e) => {
       hudHold && clearTimeout(hudHold.timer);
       hudHold = null;
-      if (!document.body.classList.contains('hud') || !editing || hudTool !== 'select' || xf || e.button || !['vertex', 'edge', 'face'].includes(ui.edit.mode)) return;
+      if (!document.body.classList.contains('hud') || !editing || hudTool !== 'select' || xf || e.button || paintMode || picking || e.ctrlKey || e.metaKey || !['vertex', 'edge', 'face'].includes(ui.edit.mode)) return;
       const hold = { id: e.pointerId, x: e.clientX, y: e.clientY, before: sel, after: null };
       setTimeout(() => (hold.after = sel), 0); // (what the press itself picked, after the view's handler)
       hold.timer = setTimeout(() => {
@@ -10591,7 +10679,7 @@
     stage.addEventListener('pointermove', (e) => hudHold && e.pointerId === hudHold.id && Math.hypot(e.clientX - hudHold.x, e.clientY - hudHold.y) > 10 && (clearTimeout(hudHold.timer), (hudHold = null)), true);
     for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, (e) => hudHold && e.pointerId === hudHold.id && (clearTimeout(hudHold.timer), (hudHold = null)), true);
     stage.addEventListener('pointerdown', (e) => {
-      if (!document.body.classList.contains('hud') || !editing || hudTool === 'select' || xf || hudDrag || e.button) return;
+      if (!document.body.classList.contains('hud') || !editing || hudTool === 'select' || xf || hudDrag || e.button || paintMode || picking || e.ctrlKey || e.metaKey) return; // (P mode, the pipette, Ctrl / Cmd painting: theirs)
       e.stopImmediatePropagation();
       e.preventDefault();
       pointer = { x: e.clientX, y: e.clientY };
@@ -10689,6 +10777,7 @@
         on ? localStorage.setItem('3draft.hud', '1') : localStorage.removeItem('3draft.hud');
       } catch {}
       clearInterval(hudTimer);
+      if (!on) (hudPaintMode(false), ggOff());
       if (on) hudTimer = setInterval(() => (gameHudEl.classList.toggle('space', space()), hudEditShow(), hudSwatches()), 250); // (0, the orbit: only among the stars; Q; the palette)
       if (on) hudSwatches();
       gameHudEl.classList.toggle('space', on && space());
@@ -10697,6 +10786,368 @@
     try {
       if (localStorage.getItem('3draft.hud') === '1') setHud(true);
     } catch {}
+    // ---- The gg gizmo (the HUD): a model standing on a surface, handled with a finger, a pen or the mouse, without keys.
+    //   the ring on the surface round its foot (the origin, the dot): drag along it = rotate round the surface normal
+    //   the four arrows on the ring: drag = move along that line on the surface's plane; the dot itself: drag = slide over the
+    //   surfaces under the pointer (the foot goes there, the up turns to the normal)
+    //   the dashed line up the normal to a small circle: ▲ ▼ = size (a tap: one step, a drag up / down: freely), the circle and its
+    //   four arrows = balance (drag: the model leans round its foot; a tap on an arrow: a few degrees that way)
+    // On with: M (with the HUD) on the prism it puts down, a double tap on a model, G G with the HUD on. Off: Esc, Enter.
+    // Every drag is one undo step (U).
+    let gg = null; // { id, F: the foot, n: the up, u: an axis on the surface (turns with the model) }
+    let ggTapT = 0; // (the double tap that turned it on: the dblclick waits)
+    let ggDrag = null;
+    const ggObj = () => (gg ? allObjects().find((o) => o.id === gg.id) ?? null : null);
+    const vnormz = (v) => {
+      const l = Math.hypot(...v) || 1;
+      return v.map((c) => c / l);
+    };
+    const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const rotAbout = (axis, a) => {
+      const k = vnormz(axis);
+      const cs = Math.cos(a);
+      const sn = Math.sin(a);
+      return (v) => {
+        const cr = vcross(k, v);
+        const d = vdot(k, v) * (1 - cs);
+        return v.map((c, i) => c * cs + cr[i] * sn + k[i] * d);
+      };
+    };
+    const ggPerp = (n, u) => {
+      // u made perpendicular to n (or any perpendicular when u is missing or along n)
+      let p = u ? vsub(u, n.map((c) => c * vdot(u, n))) : null;
+      if (!p || Math.hypot(...p) < 1e-6) {
+        const a = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+        p = vsub(a, n.map((c) => c * vdot(a, n)));
+      }
+      return vnormz(p);
+    };
+    const ggOn = (o, foot, normal) => {
+      if (!o || viewOnly || editing) return;
+      if (picking) armPick(false);
+      if (paintMode) hudPaintMode(false);
+      let F = foot;
+      let n = normal;
+      if (!F || !n) {
+        // no surface given: standing on its lowest point, up is up
+        const P = o.mesh.positions;
+        const lo = [0, 1, 2].map((a) => Math.min(...P.map((q) => q[a])));
+        const hi = [0, 1, 2].map((a) => Math.max(...P.map((q) => q[a])));
+        F = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
+        n = [0, 1, 0];
+      }
+      n = vnormz(n);
+      gg = { id: o.id, F: [...F], n, u: ggPerp(n, null) };
+      ggSvg.style.display = 'block';
+      noteObj(`gg ${o.name ?? ''}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Esc`);
+      hudModes();
+      ggLoop();
+    };
+    const ggOff = () => {
+      if (!gg) return;
+      gg = null;
+      ggDrag = null;
+      ggSvg.style.display = 'none';
+      noteObj('');
+      hudModes();
+    };
+    // the model's size round its foot: how high it reaches along the up, how wide its footprint is
+    let ggMeasure = { mesh: null, F: null, n: null, h: 1, w: 1 };
+    const ggSize = (o) => {
+      const m = ggMeasure;
+      if (m.mesh === o.mesh && m.F === gg.F && m.n === gg.n) return m;
+      let h = 0;
+      let w = 0;
+      for (const q of o.mesh.positions) {
+        const d = vsub(q, gg.F);
+        const up = vdot(d, gg.n);
+        h = Math.max(h, up);
+        w = Math.max(w, Math.hypot(...vsub(d, gg.n.map((c) => c * up))));
+      }
+      return (ggMeasure = { mesh: o.mesh, F: gg.F, n: gg.n, h: Math.max(h, 1e-3), w: Math.max(w, 1e-3) });
+    };
+    const ggFrame = (o) => {
+      const { h, w } = ggSize(o);
+      // never smaller than a finger can hold: the ring at least 46 px round, the top circle at least 90 px above the dot
+      const px = gcam ? (gcam.ortho ? 1 : Math.max(1e-9, project(gcam, gg.F).depth)) / gcam.k : 0;
+      const R = Math.max(w * 1.25, h * 0.3, 46 * px);
+      const top = gg.F.map((c, i) => c + gg.n[i] * Math.max(h + R * 0.45, 90 * px));
+      return { R, top, w: vcross(gg.n, gg.u) };
+    };
+    // the overlay: drawn in screen pixels from the 3D points every frame while it is on; the handles are its elements (built once,
+    // so a drag keeps its pointer while they move)
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const ggSvg = document.createElementNS(SVGNS, 'svg');
+    ggSvg.id = 'ggGizmo';
+    ggSvg.setAttribute('aria-hidden', 'true');
+    ggSvg.style.display = 'none';
+    document.body.append(ggSvg);
+    const ggEl = (tag, attrs, parent = ggSvg) => {
+      const el = document.createElementNS(SVGNS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      parent.append(el);
+      return el;
+    };
+    const G = {
+      shaft: ggEl('path', { class: 'gg-line gg-dash' }),
+      ring: ggEl('path', { class: 'gg-line gg-ring' }),
+      ringHit: ggEl('path', { class: 'gg-hit', 'data-gg': 'rotate' }),
+      arrows: [0, 1, 2, 3].map((k) => {
+        const g = ggEl('g', { class: 'gg-h', 'data-gg': 'move', 'data-k': String(k) });
+        return { g, line: ggEl('path', { class: 'gg-line' }, g), head: ggEl('path', { class: 'gg-fill' }, g), hit: ggEl('path', { class: 'gg-hit' }, g) };
+      }),
+      dot: ggEl('circle', { class: 'gg-dot', r: '7', 'data-gg': 'slide' }),
+      dotHit: ggEl('circle', { class: 'gg-hitc', r: '20', 'data-gg': 'slide' }),
+      tilts: [0, 1, 2, 3].map((k) => {
+        const g = ggEl('g', { class: 'gg-h', 'data-gg': 'tilt', 'data-k': String(k) });
+        return { g, line: ggEl('path', { class: 'gg-line' }, g), head: ggEl('path', { class: 'gg-fill' }, g), hit: ggEl('path', { class: 'gg-hit' }, g) };
+      }),
+      topc: ggEl('circle', { class: 'gg-line gg-top', r: '11' }),
+      topHit: ggEl('circle', { class: 'gg-hitc', r: '22', 'data-gg': 'tilt' }),
+      up: ggEl('path', { class: 'gg-fill gg-size', 'data-gg': 'size', 'data-k': '1' }),
+      down: ggEl('path', { class: 'gg-line gg-size', 'data-gg': 'size', 'data-k': '-1' }),
+    };
+    const ggScreen = (p) => {
+      const q = project(gcam, p);
+      return q && q.depth > 1e-6 ? { x: q.x + drawing.left, y: q.y + drawing.top } : null;
+    };
+    const ggHead = (a, b, size = 13) => {
+      // a triangle at b, pointing from a to b (screen pixels)
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const l = Math.hypot(dx, dy) || 1;
+      const ux = dx / l;
+      const uy = dy / l;
+      const t = { x: b.x + ux * size * 0.9, y: b.y + uy * size * 0.9 };
+      return `M${t.x.toFixed(1)},${t.y.toFixed(1)}L${(b.x - uy * size * 0.6).toFixed(1)},${(b.y + ux * size * 0.6).toFixed(1)}L${(b.x + uy * size * 0.6).toFixed(1)},${(b.y - ux * size * 0.6).toFixed(1)}Z`;
+    };
+    const ggSeg = (a, b) => `M${a.x.toFixed(1)},${a.y.toFixed(1)}L${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+    let ggRaf = 0;
+    const ggLoop = () => {
+      cancelAnimationFrame(ggRaf);
+      const tick = () => {
+        if (!gg) return;
+        ggDraw();
+        ggRaf = requestAnimationFrame(tick);
+      };
+      ggRaf = requestAnimationFrame(tick);
+    };
+    const ggDraw = () => {
+      const o = ggObj();
+      if (!o || editing || !document.body.classList.contains('hud') || viewOnly) return ggOff();
+      if (!gcam) return;
+      const { R, top, w } = ggFrame(o);
+      const at = (p) => ggScreen(p);
+      const F = at(gg.F);
+      const T = at(top);
+      if (!F || !T) return void (ggSvg.style.visibility = 'hidden');
+      ggSvg.style.visibility = 'visible';
+      const onRing = (a, r = R) => gg.F.map((c, i) => c + (gg.u[i] * Math.cos(a) + w[i] * Math.sin(a)) * r);
+      const ring = [];
+      for (let k = 0; k <= 48; k++) ring.push(at(onRing((k / 48) * Math.PI * 2)));
+      const ringD = ring.every(Boolean) ? `M${ring.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}` : '';
+      G.ring.setAttribute('d', ringD);
+      G.ringHit.setAttribute('d', ringD);
+      G.arrows.forEach((ar, k) => {
+        const a = (k * Math.PI) / 2;
+        const p0 = at(onRing(a, R * 1.08));
+        const p1 = at(onRing(a, R * 1.55));
+        if (!p0 || !p1) return ar.g.setAttribute('visibility', 'hidden');
+        ar.g.setAttribute('visibility', 'visible');
+        ar.line.setAttribute('d', ggSeg(p0, p1));
+        ar.head.setAttribute('d', ggHead(p0, p1));
+        ar.hit.setAttribute('d', ggSeg(p0, { x: p1.x + (p1.x - p0.x) * 0.25, y: p1.y + (p1.y - p0.y) * 0.25 }));
+      });
+      G.shaft.setAttribute('d', ggSeg(F, T));
+      for (const el of [G.dot, G.dotHit]) (el.setAttribute('cx', F.x.toFixed(1)), el.setAttribute('cy', F.y.toFixed(1)));
+      for (const el of [G.topc, G.topHit]) (el.setAttribute('cx', T.x.toFixed(1)), el.setAttribute('cy', T.y.toFixed(1)));
+      // the balance arrows: round the top circle, in the plane across the up (as the ring's arrows, smaller)
+      G.tilts.forEach((ar, k) => {
+        const a = (k * Math.PI) / 2;
+        const dir = gg.u.map((c, i) => c * Math.cos(a) + w[i] * Math.sin(a));
+        const s0 = at(top.map((c, i) => c + dir[i] * R * 0.3));
+        const s1 = at(top.map((c, i) => c + dir[i] * R * 0.62));
+        if (!s0 || !s1 || Math.hypot(s1.x - s0.x, s1.y - s0.y) < 3) return ar.g.setAttribute('visibility', 'hidden');
+        ar.g.setAttribute('visibility', 'visible');
+        // (at least clear of the circle on screen)
+        const dx = s1.x - s0.x;
+        const dy = s1.y - s0.y;
+        const l = Math.hypot(dx, dy);
+        const st = { x: T.x + (dx / l) * 16, y: T.y + (dy / l) * 16 };
+        const en = { x: st.x + (dx / l) * Math.max(l, 22), y: st.y + (dy / l) * Math.max(l, 22) };
+        ar.line.setAttribute('d', ggSeg(st, en));
+        ar.head.setAttribute('d', ggHead(st, en, 10));
+        ar.hit.setAttribute('d', ggSeg(st, en));
+      });
+      // size: ▲ and ▼ above the circle, along the up as it shows on screen
+      const up1 = at(top.map((c, i) => c + gg.n[i] * R * 0.5));
+      let sx = 0;
+      let sy = -1;
+      if (up1 && Math.hypot(up1.x - T.x, up1.y - T.y) > 2) {
+        const l = Math.hypot(up1.x - T.x, up1.y - T.y);
+        sx = (up1.x - T.x) / l;
+        sy = (up1.y - T.y) / l;
+      }
+      const tri = (c, dirSign, size = 12) => {
+        const tx = sx * dirSign;
+        const ty = sy * dirSign;
+        const tip = { x: c.x + tx * size, y: c.y + ty * size };
+        return `M${tip.x.toFixed(1)},${tip.y.toFixed(1)}L${(c.x - tx * size * 0.6 - ty * size * 0.75).toFixed(1)},${(c.y - ty * size * 0.6 + tx * size * 0.75).toFixed(1)}L${(c.x - tx * size * 0.6 + ty * size * 0.75).toFixed(1)},${(c.y - ty * size * 0.6 - tx * size * 0.75).toFixed(1)}Z`;
+      };
+      G.down.setAttribute('d', tri({ x: T.x + sx * 36, y: T.y + sy * 36 }, -1));
+      G.up.setAttribute('d', tri({ x: T.x + sx * 68, y: T.y + sy * 68 }, 1));
+    };
+    // where the pointer's ray meets a plane (point p, normal n), or null when it runs along it
+    const ggOnPlane = (e, p, n) => {
+      if (!gcam) return null;
+      const r = ray(gcam, e.clientX - drawing.left, e.clientY - drawing.top);
+      const den = vdot(r.dir, n);
+      if (Math.abs(den) < 1e-4) return null;
+      const t = vdot(vsub(p, r.origin), n) / den;
+      return t > 0 ? r.origin.map((c, i) => c + r.dir[i] * t) : null;
+    };
+    const ggApply = (fn) => {
+      const d = ggDrag;
+      const o = ggObj();
+      if (!d || !o) return;
+      change(o, { ...d.mesh0, positions: d.mesh0.positions.map(fn) });
+      redraw();
+    };
+    ggSvg.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest?.('[data-gg]');
+      const o = ggObj();
+      if (!el || !o || !gg) return;
+      e.preventDefault();
+      e.stopPropagation();
+      ggSvg.setPointerCapture?.(e.pointerId);
+      const kind = el.dataset.gg;
+      const k = Number(el.dataset.k ?? 0);
+      const { R, top, w } = ggFrame(o);
+      const camF = gcam ? vnormz(vsub(top, gcam.eye)) : gg.n;
+      ggDrag = { id: e.pointerId, kind, k, arrow: el.hasAttribute('data-k'), x: e.clientX, y: e.clientY, moved: false, mesh0: o.mesh, F0: [...gg.F], n0: [...gg.n], u0: [...gg.u], w0: w, R, top0: top, camF };
+      if (kind === 'move' || kind === 'rotate' || kind === 'slide') ggDrag.P0 = ggOnPlane(e, gg.F, gg.n);
+      if (kind === 'tilt') ggDrag.P0 = ggOnPlane(e, top, camF);
+      if (kind === 'slide') ggDrag.rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => owner(i)?.id !== gg.id) };
+    });
+    ggSvg.addEventListener('pointermove', (e) => {
+      const d = ggDrag;
+      if (!d || e.pointerId !== d.id) return;
+      e.preventDefault();
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+      d.moved = true;
+      const { F0, n0, u0, w0 } = d;
+      if (d.kind === 'move') {
+        const P = ggOnPlane(e, F0, n0);
+        if (!P || !d.P0) return;
+        const axis = [u0, w0, u0.map((c) => -c), w0.map((c) => -c)][d.k];
+        const s = vdot(vsub(P, d.P0), axis);
+        const off = axis.map((c) => c * s);
+        gg.F = vadd(F0, off);
+        ggApply((q) => vadd(q, off));
+      } else if (d.kind === 'slide') {
+        // over the surfaces under the pointer: the foot goes there and the up turns to that surface's normal; off them: on the plane
+        const h = gcam && pick(d.rest, gcam, e.clientX - drawing.left, e.clientY - drawing.top);
+        if (h) {
+          const n1 = vnormz(h.normal);
+          const turn = turnBetween(n0, n1);
+          gg.F = [...h.point];
+          gg.n = n1;
+          gg.u = ggPerp(n1, turn(u0));
+          ggApply((q) => vadd(h.point, turn(vsub(q, F0))));
+        } else {
+          const P = ggOnPlane(e, F0, n0);
+          if (!P || !d.P0) return;
+          const off = vsub(P, d.P0);
+          gg.F = vadd(F0, off);
+          gg.n = n0;
+          gg.u = u0;
+          ggApply((q) => vadd(q, off));
+        }
+      } else if (d.kind === 'rotate') {
+        const P = ggOnPlane(e, F0, n0);
+        if (!P || !d.P0) return;
+        const ang = (p) => Math.atan2(vdot(vsub(p, F0), w0), vdot(vsub(p, F0), u0));
+        let a = ang(P) - ang(d.P0);
+        const step = Math.PI / 12; // (near a 15° step it snaps to it)
+        if (Math.abs(a - Math.round(a / step) * step) < 0.03) a = Math.round(a / step) * step;
+        const turn = rotAbout(n0, a);
+        gg.u = turn(u0);
+        ggApply((q) => vadd(F0, turn(vsub(q, F0))));
+      } else if (d.kind === 'size') {
+        const f = Math.exp(-(e.clientY - d.y) / 140);
+        ggApply((q) => vadd(F0, vsub(q, F0).map((c) => c * f)));
+      } else if (d.kind === 'tilt') {
+        const P = ggOnPlane(e, d.top0, d.camF);
+        if (!P || !d.P0) return;
+        const n1 = vnormz(vsub(vadd(d.top0, vsub(P, d.P0)), F0));
+        const turn = turnBetween(n0, n1);
+        gg.n = n1;
+        gg.u = ggPerp(n1, turn(u0));
+        ggApply((q) => vadd(F0, turn(vsub(q, F0))));
+      }
+    });
+    const ggUp = (e) => {
+      const d = ggDrag;
+      if (!d || e.pointerId !== d.id) return;
+      ggDrag = null;
+      const o = ggObj();
+      if (!o) return;
+      if (!d.moved && e.type === 'pointerup') {
+        // a tap: ▲ ▼ one size step, a balance arrow a few degrees that way
+        ggDrag = d;
+        if (d.kind === 'size') ggApply((q) => vadd(d.F0, vsub(q, d.F0).map((c) => c * (d.k > 0 ? 1.1 : 1 / 1.1))));
+        else if (d.kind === 'tilt' && d.arrow) {
+          const dir = [d.u0, d.w0, d.u0.map((c) => -c), d.w0.map((c) => -c)][d.k];
+          const n1 = vnormz(vadd(d.n0, dir.map((c) => c * Math.tan((5 * Math.PI) / 180))));
+          const turn = turnBetween(d.n0, n1);
+          gg.n = n1;
+          gg.u = ggPerp(n1, turn(d.u0));
+          ggApply((q) => vadd(d.F0, turn(vsub(q, d.F0))));
+        }
+        ggDrag = null;
+      }
+      const after = ggObj();
+      if (!after || after.mesh === d.mesh0) return;
+      // one undo step: the model and the gizmo's foot / up go back
+      const { mesh0, F0, n0, u0 } = d;
+      const id = o.id;
+      history.push(() => {
+        const x = allObjects().find((q) => q.id === id);
+        if (!x) return;
+        change(x, mesh0);
+        if (gg && gg.id === id) Object.assign(gg, { F: F0, n: n0, u: u0 });
+      });
+    };
+    ggSvg.addEventListener('pointerup', ggUp);
+    ggSvg.addEventListener('pointercancel', ggUp);
+    // Esc / Enter: the gizmo goes (the changes stay)
+    window.addEventListener('keydown', (e) => {
+      if (!gg || (e.key !== 'Escape' && e.key !== 'Enter') || ggDrag) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      ggOff();
+    }, true);
+    // a double tap (a double click) on a model, with the HUD on, outside the edit mode: the gizmo on it, standing on the side
+    // opposite the tapped point
+    let ggTap = null;
+    let ggDown = null;
+    stage.addEventListener('pointerdown', (e) => (ggDown = { x: e.clientX, y: e.clientY }), true);
+    stage.addEventListener('pointerup', (e) => {
+      if (!ggDown || Math.hypot(e.clientX - ggDown.x, e.clientY - ggDown.y) > 8) return void (ggTap = null); // (a drag is no tap)
+      if (!document.body.classList.contains('hud') || editing || xf || paintMode || picking || viewOnly || e.button || placing) return void (ggTap = null);
+      const now = performance.now();
+      const prev = ggTap;
+      ggTap = { t: now, x: e.clientX, y: e.clientY };
+      if (!prev || now - prev.t > 380 || Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 30) return;
+      ggTap = null;
+      pointer = { x: e.clientX, y: e.clientY };
+      if (e.pointerType !== 'mouse' && !xrState.session) draw();
+      const o = hitObj();
+      if (!o || !hit || o.members) return;
+      ggTapT = now;
+      const { foot, n } = footOf(o.mesh, hit.point, hit.normal);
+      ggOn(o, foot, n);
+    });
     // a host page (spider-diorama): the HUD from the start (the classic bars only with /hud off, not offered there)
     if (globalThis.SPIDER_HOST) setHud(true);
     document.documentElement.classList.add('booted');
