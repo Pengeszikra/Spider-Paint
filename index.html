@@ -461,6 +461,7 @@
     #gpuerr, #gpuerr * { -webkit-user-select: text; user-select: text; }
     #textBox { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30; width: min(360px, 80vw); box-sizing: border-box; background: #14160f; color: var(--cream); border: 1px solid var(--cream); border-radius: 8px; padding: 9px 12px; font: 600 14px/1 var(--font-mono); }
     #textBox[hidden] { display: none; }
+    textarea#textBox { resize: none; overflow: hidden; line-height: 1.35; display: block; }
     #findBox { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 40; width: min(420px, calc(100vw - 32px)); }
     #findBox[hidden] { display: none; }
     /* the / inside the input, at its left end: a click (a tap) starts a command; from the input ← at its start gives it the focus,
@@ -867,7 +868,7 @@
   <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K the studio light. Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, Shift+H puts a random human on the surface under the cross; G G (with the HUD: the gg gizmo) handles a model at its origin, Ctrl+D copies it beside itself; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" hidden role="status"><div class="orb" aria-hidden="true"><i></i><b></b><b></b><b></b></div><span>loading…</span><em id="loaderStep"></em><s id="loaderBar"><u></u></s></div><div id="workNote" hidden aria-live="polite"></div></main>
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
-  <input id="textBox" type="text" placeholder="text (Enter: make it, Esc: cancel)" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden>
+  <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
   <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · Shift+W A S D R F fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
 
   <aside id="boolq" hidden aria-label="Boolean operation">
@@ -5515,9 +5516,33 @@
     const vvCasts = new WeakMap(); // mesh -> its ray caster (the sketch's object)
     const vvPx = (p) => (gcam ? (gcam.ortho ? 1 : Math.max(1e-9, project(gcam, p).depth)) / gcam.k : 0.01); // one pixel there, in model units
     const vvSame = (a, b) => a.kind === b.kind && (a.kind === 'object' ? a.id === b.id : a.radius === b.radius && a.center.every((x, i) => x === b.center[i]));
+    // 7 in VV: straight lines (a stroke goes from where it was pressed to where the pointer is, laid on the surface under that line
+    // on the screen) or free hand again
+    const vvAt = (cam, q, carrier) => {
+      const ph = hit, pp = panelPointer;
+      hit = null;
+      panelPointer = q;
+      try {
+        return vvUnder(cam, carrier);
+      } finally {
+        hit = ph;
+        panelPointer = pp;
+      }
+    };
     vvHooks.sample = (cam) => {
       const d = vv.drawing;
       if (!d) return;
+      if (vv.straight && d.p0 && panelPointer) {
+        const a = d.p0, b = panelPointer;
+        const n = Math.max(1, Math.min(64, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 8)));
+        const pts = [d.start.point];
+        for (let k = 1; k <= n; k++) {
+          const u = vvAt(cam, { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, d.carrier);
+          if (u) pts.push(u.point);
+        }
+        d.pts = pts;
+        return;
+      }
       const u = vvUnder(cam, d.carrier);
       if (!u) return;
       const last = d.pts[d.pts.length - 1];
@@ -5719,7 +5744,7 @@
       e.stopImmediatePropagation();
       e.preventDefault();
       stage.setPointerCapture(e.pointerId);
-      vv.drawing = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), carrier: u.carrier, start: u, pts: [u.point] };
+      vv.drawing = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), carrier: u.carrier, start: u, pts: [u.point], p0: panelPointer ? { ...panelPointer } : null };
       redraw();
     }, true);
     stage.addEventListener('pointermove', (e) => {
@@ -5754,6 +5779,19 @@
       if (!vv.on || findHooks.open() || editing || e.repeat) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Enter' && vv.preview) return void (e.preventDefault(), e.stopImmediatePropagation(), vvCommit());
+      if (e.key === '7' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        vv.straight = !vv.straight;
+        sceneNote(vv.straight ? 'VV: straight lines (7: free hand)' : 'VV: free hand (7: straight lines)');
+        return void redraw();
+      }
+      if ((e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // T in VV: a caption (text) where the cross is, as Y does (Shift+Enter in the box: a new line)
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return void startTextHere();
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -9356,11 +9394,22 @@
     let textJob = null;
     const askText = (job) => {
       textJob = job;
-      textBox.placeholder = job.lathe ? 'segments: 4 or more (Enter again = 7)' : 'text (Enter: make it, Esc: cancel)';
+      textBox.placeholder = job.lathe ? 'segments: 4 or more (Enter again = 7)' : 'text (Enter: make it, Shift+Enter: a new line, Esc: cancel)';
       textBox.value = job.text;
       textBox.hidden = false;
+      textFit();
       textBox.focus();
       textBox.select();
+    };
+    // the box grows with its lines (Shift+Enter)
+    const textFit = () => {
+      textBox.rows = Math.min(8, Math.max(1, textBox.value.split('\n').length));
+    };
+    textBox.addEventListener('input', textFit);
+    // the words as a text model: line under line (Shift+Enter in the box), each line 1.6 letter heights below the one before
+    const textLines = (text, frame, style) => {
+      const parts = String(text).split('\n').map((line, i) => (line.trim() ? textMesh(line, { ...frame, origin: frame.origin.map((c, k) => c - frame.up[k] * frame.height * 1.6 * i) }, style) : null)).filter(Boolean);
+      return parts.length === 1 ? parts[0] : merge(...parts);
     };
     const closeText = () => {
       textJob = null;
@@ -9376,7 +9425,8 @@
     };
     const putText = () => {
       const job = textJob;
-      const text = textBox.value.trim();
+      const raw = textBox.value.replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, ''); // (the lines kept, their trailing spaces and the empty ends gone)
+      const text = raw.trim() ? raw : '';
       closeText();
       if (job?.lathe) {
         const n = text === '' ? 7 : Number(text);
@@ -9388,11 +9438,11 @@
       if (job.fix) {
         const o = live(job.fix) ?? job.fix;
         const before = { mesh: o.mesh, text: o.text };
-        change(o, textMesh(text, o.textFrame, { mat: m.name, color: m.color }));
+        change(o, textLines(text, o.textFrame, { mat: m.name, color: m.color }));
         o.text = text;
         history.push(() => has(o) && (change(o, before.mesh), (o.text = before.text)));
       } else {
-        const made = create(`text-${shortId()}`, textMesh(text, job.frame, { mat: m.name, color: m.color }));
+        const made = create(`text-${shortId()}`, textLines(text, job.frame, { mat: m.name, color: m.color }));
         Object.assign(live(made) ?? made, { text, textFrame: job.frame });
       }
       redraw();
@@ -9439,7 +9489,7 @@
     };
     textBox.addEventListener('keydown', (e) => {
       e.stopPropagation(); // typing words is not a command
-      if (e.key === 'Enter') putText();
+      if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), putText()); // (Shift+Enter: a new line, as the box does)
       else if (e.key === 'Escape') closeText();
     });
     const editKey = (e) => {
@@ -10542,6 +10592,7 @@
       else if (orbit && space()) m('0', '#69db7c', 'orbit');
       if (locked) m('T', '#3bc9db', 'target');
       if (vv.on) m('VV', '#ff922b', 'vector sketch');
+      if (vv.on) m(vv.straight ? '7 /' : '7 ~', '#ffc078', vv.straight ? 'straight lines (7: free hand)' : 'free hand (7: straight lines)');
       if (editing) {
         const em = { vertex: ['1', '#74c0fc', 'points'], edge: ['2', '#74c0fc', 'lines'], face: ['3', '#74c0fc', 'faces'], saw: ['4', '#ffa94d', 'saw'], draw: ['5', '#ffd43b', 'sketch'], lathe: ['6', '#e599f7', 'lathe'] }[ui.edit.mode];
         if (em) m(...em);
