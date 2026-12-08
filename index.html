@@ -10092,6 +10092,7 @@
     stage.addEventListener('dblclick', (e) => {
       if (e.ctrlKey || e.metaKey || (shiftOn && !editing)) return; // (Ctrl + double click is counted in pointerdown)
       if (paintMode || picking || performance.now() - ggTapT < 600) return; // (P mode counts its own taps; a double tap on a model: the gg gizmo)
+      if (vv.on) return; // (VV: two taps are the strokes' and the fill's, not the whole-scene framing that would zoom the view)
       const t = !editing && !xf ? pointedObject() : null;
       if (t?.text !== undefined) return askText({ fix: t, text: t.text }); // a double click on a text model: change its words
       if (space()) return travelTo(); // in a star map the whole-scene framing would throw the ship light years away: target instead
