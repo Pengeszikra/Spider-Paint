@@ -603,11 +603,10 @@
     #ggGizmo .gg-line { fill: none; stroke: currentColor; stroke-width: 2.2; paint-order: stroke; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
     #ggGizmo .gg-dash { stroke-dasharray: 7 6; stroke-width: 1.8; }
     #ggGizmo .gg-fill, #ggGizmo .gg-dot { fill: currentColor; stroke: none; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
-    #ggGizmo .gg-size { pointer-events: all; cursor: ns-resize; }
-    #ggGizmo .gg-line.gg-size { fill: rgba(0, 0, 0, 0.01); }
-    #ggGizmo .gg-hit { fill: none; stroke: transparent; stroke-width: 26; pointer-events: stroke; cursor: grab; }
-    #ggGizmo .gg-hitc { fill: transparent; stroke: none; pointer-events: all; cursor: move; }
-    #ggGizmo .gg-h:hover .gg-line, #ggGizmo .gg-ring:hover { stroke-width: 3.2; }
+    #ggGizmo * { pointer-events: none; } /* (the view grabs the handles by nearness: see ggNearest) */
+    #ggGizmo .gg-hit, #ggGizmo .gg-hitc { display: none; }
+    #ggGizmo .hot .gg-line, #ggGizmo .gg-line.hot { stroke-width: 3.6; }
+    #ggGizmo .gg-dot.hot, #ggGizmo .gg-size.hot { transform-box: fill-box; transform-origin: center; transform: scale(1.35); }
     body.zen #ggGizmo { display: none !important; }
     #gameHud .swatches button.pip.on { background: color-mix(in srgb, currentColor 26%, transparent); }
     #gameHud .mid button { position: absolute; left: var(--x); top: var(--y); width: var(--d, 48px); height: var(--d, 48px); min-width: 0; padding: 0; border-radius: 50%; }
@@ -10847,6 +10846,8 @@
       if (!gg) return;
       gg = null;
       ggDrag = null;
+      ggHandles = [];
+      ggHover(null);
       ggSvg.style.display = 'none';
       noteObj('');
       hudModes();
@@ -10948,6 +10949,9 @@
       const ringD = ring.every(Boolean) ? `M${ring.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}` : '';
       G.ring.setAttribute('d', ringD);
       G.ringHit.setAttribute('d', ringD);
+      // the handles as they stand on screen (for the grab by nearness: a finger needs no exact hit), most wanted first
+      const hs = [];
+      ggHandles = hs;
       G.arrows.forEach((ar, k) => {
         const a = (k * Math.PI) / 2;
         const p0 = at(onRing(a, R * 1.08));
@@ -10957,7 +10961,10 @@
         ar.line.setAttribute('d', ggSeg(p0, p1));
         ar.head.setAttribute('d', ggHead(p0, p1));
         ar.hit.setAttribute('d', ggSeg(p0, { x: p1.x + (p1.x - p0.x) * 0.25, y: p1.y + (p1.y - p0.y) * 0.25 }));
+        hs.push({ kind: 'move', k, arrow: true, el: ar.g, rank: 3, pts: [p0, { x: p1.x + (p1.x - p0.x) * 0.3, y: p1.y + (p1.y - p0.y) * 0.3 }] });
       });
+      if (ring.every(Boolean)) hs.push({ kind: 'rotate', k: 0, arrow: false, el: G.ring, rank: 4, pts: ring });
+      hs.push({ kind: 'slide', k: 0, arrow: false, el: G.dot, rank: 2, pts: [F] });
       G.shaft.setAttribute('d', ggSeg(F, T));
       for (const el of [G.dot, G.dotHit]) (el.setAttribute('cx', F.x.toFixed(1)), el.setAttribute('cy', F.y.toFixed(1)));
       for (const el of [G.topc, G.topHit]) (el.setAttribute('cx', T.x.toFixed(1)), el.setAttribute('cy', T.y.toFixed(1)));
@@ -10978,7 +10985,9 @@
         ar.line.setAttribute('d', ggSeg(st, en));
         ar.head.setAttribute('d', ggHead(st, en, 10));
         ar.hit.setAttribute('d', ggSeg(st, en));
+        hs.push({ kind: 'tilt', k, arrow: true, el: ar.g, rank: 1, pts: [st, en] });
       });
+      hs.push({ kind: 'tilt', k: 0, arrow: false, el: G.topc, rank: 1, pts: [T] });
       // size: ▲ and ▼ above the circle, along the up as it shows on screen
       const up1 = at(top.map((c, i) => c + gg.n[i] * R * 0.5));
       let sx = 0;
@@ -10994,8 +11003,10 @@
         const tip = { x: c.x + tx * size, y: c.y + ty * size };
         return `M${tip.x.toFixed(1)},${tip.y.toFixed(1)}L${(c.x - tx * size * 0.6 - ty * size * 0.75).toFixed(1)},${(c.y - ty * size * 0.6 + tx * size * 0.75).toFixed(1)}L${(c.x - tx * size * 0.6 + ty * size * 0.75).toFixed(1)},${(c.y - ty * size * 0.6 - tx * size * 0.75).toFixed(1)}Z`;
       };
-      G.down.setAttribute('d', tri({ x: T.x + sx * 36, y: T.y + sy * 36 }, -1));
-      G.up.setAttribute('d', tri({ x: T.x + sx * 68, y: T.y + sy * 68 }, 1));
+      G.down.setAttribute('d', tri({ x: T.x + sx * 40, y: T.y + sy * 40 }, -1));
+      G.up.setAttribute('d', tri({ x: T.x + sx * 80, y: T.y + sy * 80 }, 1));
+      hs.push({ kind: 'size', k: -1, arrow: true, el: G.down, rank: 0, pts: [{ x: T.x + sx * 40, y: T.y + sy * 40 }] });
+      hs.push({ kind: 'size', k: 1, arrow: true, el: G.up, rank: 0, pts: [{ x: T.x + sx * 80, y: T.y + sy * 80 }] });
     };
     // where the pointer's ray meets a plane (point p, normal n), or null when it runs along it
     const ggOnPlane = (e, p, n) => {
@@ -11006,6 +11017,36 @@
       const t = vdot(vsub(p, r.origin), n) / den;
       return t > 0 ? r.origin.map((c, i) => c + r.dir[i] * t) : null;
     };
+    // the nearest surface along a ray (from `o`, direction `dir`, at most `max` far) among `mesh`'s faces: { point, normal } with the
+    // normal against the ray, or null
+    const ggDown3 = (mesh, o, dir, max) => {
+      let best = null;
+      const P = mesh.positions;
+      for (const f of mesh.faces) {
+        const v = f.v;
+        if (v.length < 3) continue;
+        for (let j = 1; j < v.length - 1; j++) {
+          const a = P[v[0]];
+          const e1 = vsub(P[v[j]], a);
+          const e2 = vsub(P[v[j + 1]], a);
+          const h = vcross(dir, e2);
+          const det = vdot(e1, h);
+          if (Math.abs(det) < 1e-12) continue;
+          const sv = vsub(o, a);
+          const u = vdot(sv, h) / det;
+          if (u < 0 || u > 1) continue;
+          const q = vcross(sv, e1);
+          const w = vdot(dir, q) / det;
+          if (w < 0 || u + w > 1) continue;
+          const t = vdot(e2, q) / det;
+          if (t < 0 || t > max || (best && t >= best.t)) continue;
+          let n = vnormz(vcross(e1, e2));
+          if (vdot(n, dir) > 0) n = n.map((c) => -c);
+          best = { t, point: o.map((c, i) => c + dir[i] * t), normal: n };
+        }
+      }
+      return best;
+    };
     const ggApply = (fn) => {
       const d = ggDrag;
       const o = ggObj();
@@ -11013,23 +11054,50 @@
       change(o, { ...d.mesh0, positions: d.mesh0.positions.map(fn) });
       redraw();
     };
-    ggSvg.addEventListener('pointerdown', (e) => {
-      const el = e.target.closest?.('[data-gg]');
+    // the handle nearest the pointer, if one is near enough (a finger: 52 px, a mouse or pen: 30 px); on a tie the most wanted
+    // (size, then balance, the dot, the arrows, the ring) wins
+    let ggHandles = [];
+    const ggSegDist = (p, a, b) => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+      return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+    };
+    const ggNearest = (e) => {
+      const p = { x: e.clientX, y: e.clientY };
+      const reach = e.pointerType === 'mouse' ? 30 : 52;
+      let best = null;
+      for (const h of ggHandles) {
+        let d = h.pts.length === 1 ? Math.hypot(p.x - h.pts[0].x, p.y - h.pts[0].y) : Infinity;
+        for (let i = 1; i < h.pts.length; i++) d = Math.min(d, ggSegDist(p, h.pts[i - 1], h.pts[i]));
+        if (d > reach) continue;
+        const score = d + h.rank * 6; // (a few pixels of preference)
+        if (!best || score < best.score) best = { ...h, score };
+      }
+      return best;
+    };
+    let ggHot = null;
+    const ggHover = (h) => {
+      if (ggHot === (h?.el ?? null)) return;
+      ggHot?.classList.remove('hot');
+      ggHot = h?.el ?? null;
+      ggHot?.classList.add('hot');
+      stage.style.cursor = h ? (h.kind === 'size' ? 'ns-resize' : 'grab') : paintMode ? 'cell' : picking ? 'copy' : '';
+    };
+    const ggStart = (e, h) => {
       const o = ggObj();
-      if (!el || !o || !gg) return;
-      e.preventDefault();
-      e.stopPropagation();
-      ggSvg.setPointerCapture?.(e.pointerId);
-      const kind = el.dataset.gg;
-      const k = Number(el.dataset.k ?? 0);
+      if (!o || !gg) return;
+      const { kind, k } = h;
       const { R, top, w } = ggFrame(o);
       const camF = gcam ? vnormz(vsub(top, gcam.eye)) : gg.n;
-      ggDrag = { id: e.pointerId, kind, k, arrow: el.hasAttribute('data-k'), x: e.clientX, y: e.clientY, moved: false, mesh0: o.mesh, F0: [...gg.F], n0: [...gg.n], u0: [...gg.u], w0: w, R, top0: top, camF };
+      ggDrag = { id: e.pointerId, kind, k, arrow: h.arrow, x: e.clientX, y: e.clientY, moved: false, mesh0: o.mesh, F0: [...gg.F], n0: [...gg.n], u0: [...gg.u], w0: w, R, top0: top, camF };
       if (kind === 'move' || kind === 'rotate' || kind === 'slide') ggDrag.P0 = ggOnPlane(e, gg.F, gg.n);
       if (kind === 'tilt') ggDrag.P0 = ggOnPlane(e, top, camF);
-      if (kind === 'slide') ggDrag.rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => owner(i)?.id !== gg.id) };
-    });
-    ggSvg.addEventListener('pointermove', (e) => {
+      ggDrag.rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => owner(i)?.id !== gg.id) };
+      ggDrag.reach = Math.max(ggSize(o).h, R) * 1.5; // (how far above and below the foot the surface is looked for)
+    };
+    const ggMove = (e) => {
       const d = ggDrag;
       if (!d || e.pointerId !== d.id) return;
       e.preventDefault();
@@ -11041,9 +11109,22 @@
         if (!P || !d.P0) return;
         const axis = [u0, w0, u0.map((c) => -c), w0.map((c) => -c)][d.k];
         const s = vdot(vsub(P, d.P0), axis);
-        const off = axis.map((c) => c * s);
-        gg.F = vadd(F0, off);
-        ggApply((q) => vadd(q, off));
+        const at = vadd(F0, axis.map((c) => c * s));
+        // on the surface: the foot drops (or climbs) onto what is under it along the up, and the up turns to that surface
+        const h = ggDown3(d.rest, vadd(at, n0.map((c) => c * d.reach)), n0.map((c) => -c), d.reach * 2);
+        if (h) {
+          const turn = turnBetween(n0, h.normal);
+          gg.F = h.point;
+          gg.n = h.normal;
+          gg.u = ggPerp(h.normal, turn(u0));
+          ggApply((q) => vadd(h.point, turn(vsub(q, F0))));
+        } else {
+          const off = vsub(at, F0);
+          gg.F = at;
+          gg.n = n0;
+          gg.u = u0;
+          ggApply((q) => vadd(q, off));
+        }
       } else if (d.kind === 'slide') {
         // over the surfaces under the pointer: the foot goes there and the up turns to that surface's normal; off them: on the plane
         const h = gcam && pick(d.rest, gcam, e.clientX - drawing.left, e.clientY - drawing.top);
@@ -11085,7 +11166,7 @@
         gg.u = ggPerp(n1, turn(u0));
         ggApply((q) => vadd(F0, turn(vsub(q, F0))));
       }
-    });
+    };
     const ggUp = (e) => {
       const d = ggDrag;
       if (!d || e.pointerId !== d.id) return;
@@ -11118,8 +11199,28 @@
         if (gg && gg.id === id) Object.assign(gg, { F: F0, n: n0, u: u0 });
       });
     };
-    ggSvg.addEventListener('pointerup', ggUp);
-    ggSvg.addEventListener('pointercancel', ggUp);
+    // the grab goes to the gizmo before the view sees it (a capturing listener on the view); off the handles the view does as always
+    stage.addEventListener('pointerdown', (e) => {
+      if (!gg || ggDrag || e.button) return;
+      const h = ggNearest(e);
+      if (!h) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      stage.setPointerCapture?.(e.pointerId);
+      ggHover(h);
+      ggStart(e, h);
+    }, true);
+    stage.addEventListener('pointermove', (e) => {
+      if (ggDrag && e.pointerId === ggDrag.id) return void (e.stopImmediatePropagation(), ggMove(e));
+      if (gg && e.pointerType === 'mouse' && !e.buttons) ggHover(ggNearest(e));
+      else if (ggHot && !gg) ggHover(null);
+    }, true);
+    for (const type of ['pointerup', 'pointercancel'])
+      stage.addEventListener(type, (e) => {
+        if (!ggDrag || e.pointerId !== ggDrag.id) return;
+        e.stopImmediatePropagation();
+        ggUp(e);
+      }, true);
     // Esc / Enter: the gizmo goes (the changes stay)
     window.addEventListener('keydown', (e) => {
       if (!gg || (e.key !== 'Escape' && e.key !== 'Enter') || ggDrag) return;
