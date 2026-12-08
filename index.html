@@ -593,6 +593,12 @@
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
     #gameHud { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); }
     #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 400px; height: 128px; }
+    /* driving: the top of a see-through steering wheel above the round keys (it turns with the wheel), so the mode is plain to see */
+    #gameHud .carwheel { display: none; position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 134px); width: 300px; height: 118px; transform: translateX(-50%); overflow: hidden; pointer-events: none; opacity: 0.5; }
+    body.car #gameHud .carwheel { display: block; }
+    #gameHud .carwheel svg { width: 300px; height: 300px; display: block; }
+    #gameHud .carwheel g { transition: transform 0.08s linear; }
+    @media (max-width: 780px) { #gameHud .carwheel { width: 190px; height: 76px; } #gameHud .carwheel svg { width: 190px; height: 190px; } }
     #gameHud .mid button[data-shift] { font-size: 11px; letter-spacing: 0; }
     #gameHud .mid button.vvkey { display: none; font-size: 13px; letter-spacing: 0; }
     body.vv #gameHud .mid button.vvkey { display: block; }
@@ -1798,6 +1804,7 @@
       driveGrp.classList.toggle('on', on);
       document.getElementById('skyGrp')?.classList.toggle('on', vehicle === 'starship');
       wheelRot.setAttribute('transform', `rotate(${(st * CAR_STEER * 57.3 * 3).toFixed(1)})`); // a steering wheel turns ~3x the wheels
+      document.getElementById('hudWheel')?.setAttribute('transform', `rotate(${(st * CAR_STEER * 57.3 * 3).toFixed(1)})`); // (the HUD's see-through wheel too)
       gasBar.classList.toggle('brake', th < 0);
       gasBar.style.height = `${Math.abs(th) * 50}%`;
       const rev = th < 0 && (car?.v ?? 0) <= 0.05;
@@ -10793,6 +10800,7 @@
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">⏎</button></div>
       <button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="xkey" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
+      <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
       <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off" style="--x:352px;--y:78px">gg</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)" style="--x:296px;--y:-16px">/~</button><button type="button" class="bladekey" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away" style="--x:-52px;--y:20px">blade</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>

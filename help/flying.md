@@ -70,7 +70,7 @@ On the ground (not in a star map) the flying pace grows with the height over the
 
 ## Driving on a planet
 
-`/drive-car` (or `/drive`) starts the car on the surface the cross is on (else where the view's middle meets the scene), facing the way you look. It drives on any surface: round the Globe (its up turns with the ground, so it goes round and round the ball, the picture's horizon tilting with it and the view looking down as far as the little planet's horizon dips), over the Flat Earth and the Cube, on the water too; off every surface it falls along its own down until it lands. While driving the top left shows **car** and the speed; **Esc** gets out of the car.
+`/drive-car` (or `/drive`) starts the car on the surface the cross is on (else where the view's middle meets the scene), facing the way you look. It drives on any surface: round the Globe (its up turns with the ground, so it goes round and round the ball, the picture's horizon tilting with it and the view looking down as far as the little planet's horizon dips), over the Flat Earth and the Cube, on the water too; off every surface it falls along its own down until it lands. While driving the top left shows **car** and the speed; **Esc** gets out of the car. In the HUD a see-through steering wheel (its top half) stands above the round keys while you drive, turning as you steer, so you can see at a glance that you are in the car.
 
 ## The HUD (/hud)
 
