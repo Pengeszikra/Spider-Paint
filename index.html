@@ -1909,15 +1909,7 @@
       if (g) {
         car.p = g.point;
         car.fall = 0;
-        // the up: the normals round the wheels averaged (a faceted ball's edges would jolt it), eased in
-        const side = vcross(F, U);
-        let N = [...g.normal];
-        for (const o of [F.map((c) => c * 1.2), F.map((c) => -c * 1.2), side.map((c) => c * 0.9), side.map((c) => -c * 0.9)]) {
-          const h = carGround(car.p.map((c, i) => c + o[i]), U);
-          if (h) N = vadd(N, h.normal);
-        }
-        N = vnormz(N);
-        U = vnormz(U.map((c, i) => c + (N[i] - c) * Math.min(1, dt * 5)));
+        U = vnormz(U.map((c, i) => c + (g.normal[i] - c) * Math.min(1, dt * 5))); // (the up eased in: a faceted ball's edges do not jolt it)
       } else ((car.p = np), (car.fall = Math.min(40, (car.fall ?? 0) + 9.8 * dt))); // (off every surface: it falls, along its own down)
       F = ggPerp(U, F);
       car.up = U;
@@ -7098,8 +7090,25 @@
       if (o.planet || /^(Globe|Flat Earth|Cube)$/.test(o.name ?? '')) return void noteObj(`${o.name}: a planet base is not taken (Shift+M on another model)`);
       const ms = o.group && !o.modular ? allObjects().filter((x) => x.group === o.group) : [o];
       const src = ms.length > 1 ? groupObj(ms) : o;
-      const foot = src.origin?.at ?? baseCentre(src.mesh);
+      // its origin; a model without one gets it now: the middle of its bottom on the side toward the planet's centre (the nearest
+      // planet base; with none, down), its up away from that centre
+      let or = (ms.find((x) => x.origin) ?? {}).origin;
+      if (!or) {
+        const c = bounds(src.mesh).center;
+        const planets = allObjects().filter((x) => x !== o && !ms.includes(x) && (x.planet || /^(Globe|Flat Earth|Cube)$/.test(x.name ?? '')));
+        const pl = planets.map((x) => ({ x, c: bounds(x.mesh).center })).sort((a, b2) => Math.hypot(...vsub(a.c, c)) - Math.hypot(...vsub(b2.c, c)))[0];
+        let up = pl && Math.hypot(...vsub(c, pl.c)) > 1e-6 ? vnormz(vsub(c, pl.c)) : [0, 1, 0];
+        if (pl?.x.name === 'Flat Earth') up = [0, 1, 0]; // (a flat world: down is down)
+        let lo = Infinity;
+        for (const q of src.mesh.positions) lo = Math.min(lo, vdot(vsub(q, c), up));
+        or = { at: c.map((v, i) => v + up[i] * lo), up, x: ggPerp(up, [1, 0, 0]) };
+        for (const x of ms) x.origin = { at: [...or.at], up: [...or.up], x: [...or.x] };
+      }
+      const foot = or.at;
       const b = brushOf(src, foot);
+      // the copy's up is +y (M stands it on the surface's normal from there): a model standing on a ball's side is turned upright
+      const toY = turnBetween(vnormz(or.up), [0, 1, 0]);
+      if (Math.abs(vdot(vnormz(or.up), [0, 1, 0]) - 1) > 1e-9) b.mesh = { ...b.mesh, positions: b.mesh.positions.map(toY) };
       if (ms.length === 1 && !o.modular && o.text === undefined && !o.wire?.length) {
         // one prototype (the model as it stands, its foot at the origin): the copies are instances of it, and so is the model itself
         b.inst = { key: `${b.name}~${shortId()}`, proto: { halo: false, lods: [b.mesh] }, at: [0, 0, 0], scale: 1, rot: [0, 0], level: 0 };
