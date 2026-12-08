@@ -68,6 +68,10 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 On the ground (not in a star map) the flying pace grows with the height over the nearest surface: below about 20 m it is as it always was, higher up in proportion, so a world kilometres across is crossed in seconds and the pace falls off as the ground comes near. The planet choice's bases are 21 m across (the camera then frames the whole of it) (`?planet_m=…` sets another, 1 m to 100 km); a human (Shift+H) is 1.75 m on it.
 
+## Driving on a planet
+
+`/drive-car` (or `/drive`) starts the car on the surface the cross is on (else where the view's middle meets the scene), facing the way you look. It drives on any surface: round the Globe (its up turns with the ground, so it goes round and round the ball, the picture's horizon tilting with it and the view looking down as far as the little planet's horizon dips), over the Flat Earth and the Cube, on the water too; off every surface it falls along its own down until it lands.
+
 ## The HUD (/hud)
 
 `/hud` puts a HUD over the view (`/hud off` takes it away; the browser keeps the choice). It is its own layer: the touch pad and the console are hidden while it is on. Its buttons are see-through, only their rim and label show, in an ink that reads on the background colour.
