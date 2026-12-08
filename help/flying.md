@@ -66,7 +66,7 @@ The Enter box takes commands too: see [Commands](commands.md).
 
 ## Speed on a big ground
 
-On the ground (not in a star map) the flying pace grows with the height over the nearest surface: below about 20 m it is as it always was, higher up in proportion, so a world kilometres across is crossed in seconds and the pace falls off as the ground comes near. The planet choice's bases are their true size: 4.2 km across (`?planet_m=…` sets another, 1 m to 100 km); a human (Shift+H) is 1.75 m on it.
+On the ground (not in a star map) the flying pace grows with the height over the nearest surface: below about 20 m it is as it always was, higher up in proportion, so a world kilometres across is crossed in seconds and the pace falls off as the ground comes near. The planet choice's bases are 42 m across (`?planet_m=…` sets another, 1 m to 100 km); a human (Shift+H) is 1.75 m on it.
 
 ## The HUD (/hud)
 
