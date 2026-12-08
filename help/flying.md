@@ -34,7 +34,7 @@ Let go of the target
 
 ### [ / ő, ] / ú
 
-In a star map: **roll** the starship round its view axis while held ([ left, ] right). Steering, A/D and R/F follow the bank; the reset (double click on empty space in a model, the reset button) levels it
+**Roll** round the view axis while held ([ left, ] right), everywhere: on the ground as well as the starship in a star map; the HUD's right stick sideways does the same. Steering, A/D and R/F follow the bank; the reset (double click on empty space in a model, the reset button) levels it
 
 ### 0 / ö
 

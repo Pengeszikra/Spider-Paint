@@ -1629,6 +1629,7 @@
     const setVehicle = (v) => {
       vehicle = v === 'starship' || v === 'car' ? v : null;
       if (vehicleEl) vehicleEl.value = vehicle ?? '';
+      if (car) roll = 0; // (leaving the car: the horizon level again)
       car = null; // (started at the next frame from where the eye is)
       if (vehicle !== 'starship') {
         orbit = null;
@@ -2422,8 +2423,8 @@
       if (ui.view.frozen) return;
       if (!findBox.hidden) return; // searching (Enter): everything holds still until a target is taken or the box closes
       if (drive()) return stepCar(dt, now);
-      if (!space()) roll = 0;
-      else if (rollKeys.size || rollStick) {
+      if (rollKeys.size || rollStick) {
+        // [ ] and the right stick sideways roll the view, everywhere (on the ground too; the movement follows the banked frame)
         let d = rollStick; // (the HUD's right stick sideways: as much roll as it is pushed)
         for (const k of rollKeys) d += k;
         roll = wrapPitch(roll + d * ROLL_RATE * (xrState.session ? XR_ROLL_SOFT : 1) * dt); // (in the headset gentler: a turning horizon sickens)
@@ -10560,7 +10561,7 @@
         return;
       }
       const fk = !e.ctrlKey && !e.metaKey && !e.altKey && (!editing || e.shiftKey) && FLY_KEYS[e.key.toLowerCase()];
-      const rk = !e.ctrlKey && !e.metaKey && !e.altKey && space() && rollOf(e);
+      const rk = !e.ctrlKey && !e.metaKey && !e.altKey && !editing && rollOf(e); // ([ ] roll: everywhere, not only in a star map)
       if (rk) {
         e.preventDefault();
         rollKeys.add(rk);
@@ -11064,7 +11065,7 @@
       if (which === 'move') (hudLevel('f', y * STICK_LEVEL), hudLevel('r', x * STICK_LEVEL));
       else {
         hudLevel('u', y * STICK_LEVEL);
-        rollStick = space() ? x : 0; // (the roll is the starship's, as [ ] are)
+        rollStick = x; // (the roll, as [ ]: everywhere)
         redraw();
       }
     };
