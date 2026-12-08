@@ -12134,6 +12134,76 @@
       bladeOff();
       noteObj('');
     }, true);
+    // Stand (`..`, two quick dots, or /stand; not while the blade is out: there `.` cuts): the eye comes down onto the surface below
+    // it, at a person's eye height (a planet: toward its centre, standing by its up there, on whatever lies first below, the ground or
+    // a roof; no planet: straight down onto the ground, an /area too), looking ahead level with the surface; the speed stops, the
+    // roll turns the picture's up onto the surface's up (on level ground: no roll), the orbit and the target let go
+    const STAND_EYE = 1.62; // (a 1.75 m person's eyes)
+    const standHere = () => {
+      if (drive()) return 'stand: you are in the car (Esc gets out)';
+      const eye = gcam?.eye ?? eyeNow();
+      const mesh = pickTarget().mesh;
+      if (!mesh.faces.length) return 'stand: nothing to stand on';
+      const planets = allObjects().filter((o) => o.planet && o.mesh.faces.length);
+      let down = [0, -1, 0];
+      if (planets.length) {
+        const near = planets.map((o) => ({ o, b: ballOf(o) })).sort((a, b) => Math.hypot(...vsub(eye, a.b.center)) - a.b.radius - (Math.hypot(...vsub(eye, b.b.center)) - b.b.radius))[0];
+        const to = vsub(near.b.center, eye);
+        if (Math.hypot(...to) > 1e-9) down = vnormz(to);
+      }
+      const h = ggDown3(mesh, eye, down, 1e7);
+      if (!h) return planets.length ? 'stand: no surface toward the planet below the eye' : 'stand: no ground below the eye';
+      const U = vdot(h.normal, down) < 0 ? vnormz(h.normal) : down.map((c) => -c); // (the face's up; a wall hit at a slant: the planet's up)
+      const up = planets.length ? down.map((c) => -c) : U[1] > 0.5 ? [0, 1, 0] : U; // (a person stands by gravity: the planet's up, level ground's up)
+      const F = ggPerp(up, gcam?.f ?? [Math.sin(yaw), 0, -Math.cos(yaw)]);
+      // on a little planet the horizon lies well below level (21 m across: ~30°): the view looks down onto it, as the car does
+      let dip = 0;
+      if (planets.length) {
+        const c = planets.map((o) => ballOf(o).center).sort((a, b) => Math.hypot(...vsub(h.point, a)) - Math.hypot(...vsub(h.point, b)))[0];
+        const R = Math.hypot(...vsub(h.point, c));
+        if (R > STAND_EYE) dip = Math.acos(R / (R + STAND_EYE));
+      }
+      const D = vnormz(F.map((c, i) => c * Math.cos(dip) - up[i] * Math.sin(dip)));
+      if (Math.abs(D[1]) < 0.999) yaw = Math.atan2(D[0], -D[2]);
+      pitch = Math.asin(Math.max(-1, Math.min(1, -D[1])));
+      const Uo = vnormz(vsub(up, D.map((c) => c * vdot(up, D)))); // (the picture's up: the surface's up, square to the view)
+      const cam0 = makeCamera(orbitView({ yaw, pitch, roll: 0 }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST });
+      const a = Math.atan2(vdot(Uo, cam0.r), vdot(Uo, cam0.u));
+      const camA = makeCamera(orbitView({ yaw, pitch, roll: a }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST });
+      roll = Math.abs(a) < 1e-6 ? 0 : vdot(camA.u, Uo) > 0.99 ? a : -a;
+      clearPin();
+      locked = null;
+      orbit = null;
+      travel = null;
+      steer = null;
+      level.f = level.r = level.u = 0;
+      cruise = { f: 0, r: 0, u: 0 };
+      throttle = 1;
+      fly = true;
+      focused = true;
+      backoff = 1;
+      const f = makeCamera(orbit_({ yaw, pitch }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST }).f;
+      const at = h.point.map((c, i) => c + up[i] * STAND_EYE);
+      fit.center = at.map((c, i) => c + f[i] * FLY_DIST);
+      fit.dist = FLY_DIST;
+      redraw();
+      return `stand: on the ${planets.length ? 'planet' : 'ground'}, eyes ${STAND_EYE} m up, looking at the horizon · speed 0 · roll level`;
+    };
+    let dotWait = 0; // (the first . of `..`, waiting for the second)
+    window.addEventListener('keydown', (e) => {
+      if (blade || e.key !== '.' || xf || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable) return;
+      if (!findBox.hidden) return;
+      const now = performance.now();
+      if (now - dotWait < 400) {
+        dotWait = 0;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        sceneNote(standHere());
+        return;
+      }
+      dotWait = now;
+    }, true);
     // `.` cuts (not while a G R S is typed: there it is a decimal point)
     window.addEventListener('keydown', (e) => {
       if (!blade || e.key !== '.' || xf || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -13534,6 +13604,7 @@
           vehicleEl.dispatchEvent(new Event('change'));
           return `vehicle: ${a}`;
         } },
+        { names: ['stand'], hint: 'stand on the planet (or the ground) below you, at eye height: the speed stops, the roll levels (key: . . twice quickly)', run: () => standHere() },
         { names: ['drive-car', 'drive'], hint: 'drive a car on the ground: ← → steer, ↑ gas, ↓ brake then reverse, Space handbrake', run: () => {
           vehicleEl.value = 'car';
           vehicleEl.dispatchEvent(new Event('change'));

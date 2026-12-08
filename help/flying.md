@@ -40,6 +40,10 @@ Let go of the target
 
 **Orbit mode** (outside a star map): like the target mode without a target. The camera turns onto the middle of the objects in front of it (their common bounding ball) and goes round it: A/D R/F swing, W/S nearer and farther, a drag turns over the sphere. It wins over the target: T or Tab still marks a target, but the camera keeps turning round the orbit's centre (on a globe with its labels: round the Earth's middle). Q (edit) starts it round the edited object, an empty VV round what is in front. **Esc** ends it (and the target), 0 again too. In a star map: **orbit**. With a target the ship brakes hard to a stop, the target's ticks turn green, ORBIT blinks for a second, then W/S and A/D R/F move round the target. 0 again: a swing speed is kept and the ship goes into **gravity mode** round the target (it keeps circling; slowing the speed along the orbit, e.g. the opposite A/D, slows it down, and at zero it flies on straight). Without a target: no braking, the nearest object in view becomes the centre and your speed swings you round it. Space ends it
 
+### . . (two quick dots), /stand
+
+**Stand** on the planet (or the ground) below you: the eye comes down onto the surface under it at a person's eye height (1.62 m; on a planet toward its centre, on whatever lies first below: the ground or a roof), looking ahead at the horizon (on a little planet it lies well below level); the speed stops, the roll turns the picture's up onto the surface's up, the orbit and the target let go. Not while the blade is out (there `.` cuts) or in the car.
+
 ### ; (é)
 
 Freeze
