@@ -11204,7 +11204,7 @@
     };
     const ggMove = (e) => {
       const d = ggDrag;
-      if (!d || e.pointerId !== d.id) return;
+      if (!d || e.pointerId !== d.id || d.pending) return;
       e.preventDefault();
       if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
       d.moved = true;
@@ -11268,6 +11268,7 @@
       const d = ggDrag;
       if (!d || e.pointerId !== d.id) return;
       ggDrag = null;
+      if (d.pending) return;
       const o = ggObj();
       if (!o) return;
       if (!d.moved && e.type === 'pointerup') {
@@ -11309,6 +11310,17 @@
       e.stopImmediatePropagation();
       stage.setPointerCapture?.(e.pointerId);
       ggHover(h);
+      if (e.altKey && (h.kind === 'move' || h.kind === 'slide')) {
+        // Alt (Option) + an arrow or the dot: a copy first, on the same spot (a human: another random human), and the drag moves
+        // the copy; the pointer waits for it (a human may need its library)
+        const pending = (ggDrag = { id: e.pointerId, pending: true });
+        ggDuplicate(true).then(() => {
+          if (ggDrag !== pending) return; // (let go already)
+          ggDrag = null;
+          if (gg) ggStart(e, h);
+        });
+        return;
+      }
       ggStart(e, h);
     }, true);
     stage.addEventListener('pointermove', (e) => {
@@ -11368,19 +11380,24 @@
     };
     // Ctrl+D with the gizmo: beside the model (along its ring's first arrow, on the surface there) a copy of it, a human: another
     // random human; the gizmo jumps onto the new one
-    const ggDuplicate = () => {
+    // (here: the copy on the same spot, for Alt + an arrow: the drag then carries it away)
+    const ggDuplicate = async (here = false) => {
       const ms = ggMembers();
       const o = ggObj();
       if (!ms.length || !o) return;
-      const { h, w } = ggSize(o);
-      const at = vadd(gg.F, gg.u.map((c) => c * w * 2.6));
-      const reach = Math.max(h, w) * 1.5;
-      const ids = new Set(gg.ids);
-      const rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => !ids.has(owner(i)?.id)) };
-      const s = ggDown3(rest, vadd(at, gg.n.map((c) => c * reach)), gg.n.map((c) => -c), reach * 2);
-      const foot = s ? s.point : at;
-      const up = s ? s.normal : gg.n;
-      if (ms.some((m) => m.modular)) return void ggHuman(foot, up);
+      let foot = gg.F;
+      let up = gg.n;
+      if (!here) {
+        const { h, w } = ggSize(o);
+        const at = vadd(gg.F, gg.u.map((c) => c * w * 2.6));
+        const reach = Math.max(h, w) * 1.5;
+        const ids = new Set(gg.ids);
+        const rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => !ids.has(owner(i)?.id)) };
+        const s = ggDown3(rest, vadd(at, gg.n.map((c) => c * reach)), gg.n.map((c) => -c), reach * 2);
+        foot = s ? s.point : at;
+        up = s ? s.normal : gg.n;
+      }
+      if (ms.some((m) => m.modular)) return void (await ggHuman(foot, up));
       const F = gg.F;
       const turn = turnBetween(gg.n, up);
       const move = (q) => vadd(foot, turn(vsub(q, F)));
