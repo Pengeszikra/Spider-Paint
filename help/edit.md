@@ -38,7 +38,7 @@ Sketch a line from point to point on the surface, only in the sketch mode (5: un
 
 ### The blade: outside the edit mode
 
-The saw became the **blade**, and it works outside the edit mode: see [the HUD](flying.md) (**4**, the round **blade** and **cut** keys). In the edit mode 4 only says so.
+The saw became the **blade**, and it works outside the edit mode: see [the HUD](flying.md) (**Y Y**, the round **blade** key, which turns into **.** to cut).
 
 ### Alt+N
 
