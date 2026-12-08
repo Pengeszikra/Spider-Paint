@@ -10450,7 +10450,7 @@
         if (!e.repeat) startLathe();
       } else if (e.key === '4' && !e.ctrlKey && !e.metaKey && !e.altKey && !boolPair) {
         e.preventDefault(); // 4: the blade (it was the saw), outside the edit mode; again: away
-        if (!e.repeat) (!blade ? bladeOn() : gg?.ids.includes(blade.id) ? bladeOff() : (ggOn([bladeObj()]), redraw())); // (the gizmo gone with Esc: 4 brings it back)
+        if (!e.repeat) (blade ? bladeOff() : bladeOn()); // (off: it goes; on: it appears where the cursor points at a surface)
       } else if (editing && /^[12345]$/.test(e.key)) {
         e.preventDefault();
         if (e.key === '5' && ui.edit.mode === 'draw' && editing.lines?.length) return void buildSketch(); // 5 again builds what is drawn
@@ -11560,16 +11560,56 @@
     // 4 again, or leaving the edit mode, takes it away. It is no part of the scene (not saved, no undo step of its own).
     let blade = null; // the blade object: { id, name, mesh, temp: true, origin, bladeU, carrier: id, carrierMesh }
     const bladeObj = () => (blade ? allObjects().find((o) => o.id === blade.id) ?? null : null);
-    const bladeMesh = (F, n, u, L, H, T) => {
+    // a simple katana, L long, lying with its edge on the surface: the blade (a slightly curved strip, sharp below, its spine above)
+    // from the guard (tsuba) to the tip along u, the foot (F, the cut's point) on its edge a little before the middle; the grip
+    // (tsuka) behind the guard. Local x along u, y along n (up), z across (w).
+    const katanaMesh = (F, n, u, L) => {
       const w = vcross(u, n);
-      const m = box({ size: [L, H, T], at: F.map((c, i) => c + n[i] * H / 2), axes: [u, n, w], color: '#cfd6dc' });
-      m.faces.forEach((f) => (f.mat = undefined));
-      return m;
+      const P = (x, y, z) => F.map((c, i) => c + u[i] * x + n[i] * y + w[i] * z);
+      const steel = '#d6dce2', spineC = '#aeb6bf';
+      const x0 = -0.3 * L, x1 = 0.5 * L, N = 12;
+      const hb = 0.045 * L, t = 0.011 * L; // the blade's width (edge to spine) and its spine's thickness
+      const positions = [];
+      const faces = [];
+      const st = [];
+      for (let k = 0; k <= N; k++) {
+        const s = k / N;
+        const x = x0 + (x1 - x0) * s;
+        const e = 0.05 * L * s * s; // the curve (sori): the edge rises toward the tip
+        const h = hb * (k === N ? 0.0 : 1 - 0.55 * s ** 6); // (narrowing to the tip)
+        const i = positions.length;
+        positions.push(P(x, e, 0), P(x, e + h, t / 2), P(x, e + h, -t / 2)); // edge, spine front, spine back
+        st.push([i, i + 1, i + 2]);
+      }
+      const face = (v, color) => faces.push({ v, color });
+      for (let k = 0; k < N; k++) {
+        const [e0, f0, b0] = st[k], [e1, f1, b1] = st[k + 1];
+        face([e0, e1, f1, f0], steel);
+        face([e0, b0, b1, e1], steel);
+        face([f0, f1, b1, b0], spineC);
+      }
+      const [ea, fa, ba] = st[0];
+      face([ea, fa, ba], spineC);
+      const blade = { positions, faces };
+      // the faces turned outward (away from the blade's own middle line)
+      const mid = (k) => P(x0 + (x1 - x0) * (k / N), 0.05 * L * (k / N) ** 2 + hb / 2, 0);
+      blade.faces = blade.faces.map((f, j) => {
+        const q = f.v.map((v) => positions[v]);
+        const c = q.reduce((a, p) => a.map((x, i) => x + p[i] / q.length), [0, 0, 0]);
+        const nrm = vcross(vsub(q[1], q[0]), vsub(q[2], q[0]));
+        const k = Math.min(N, Math.max(0, Math.round(((vdot(vsub(c, F), u) - x0) / (x1 - x0)) * N)));
+        const out = j === faces.length - 1 ? u.map((x) => -x) : vsub(c, mid(k));
+        return vdot(nrm, out) < 0 ? { ...f, v: [...f.v].reverse() } : f;
+      });
+      const guard = box({ size: [0.012 * L, 0.11 * L, 0.085 * L], at: P(x0 - 0.006 * L, hb / 2, 0), axes: [u, n, w], color: '#3d3128' });
+      const grip = box({ size: [0.24 * L, 0.04 * L, 0.03 * L], at: P(x0 - 0.012 * L - 0.12 * L, hb / 2 - 0.004 * L, 0), axes: [u, n, w], color: '#2a2a33' });
+      const cap = box({ size: [0.014 * L, 0.046 * L, 0.036 * L], at: P(x0 - 0.252 * L - 0.007 * L, hb / 2 - 0.004 * L, 0), axes: [u, n, w], color: '#8a6a3a' });
+      return merge(blade, guard, grip, cap);
     };
     const bladeOn = () => {
       if (editing || blade || viewOnly) return void (editing && noteEdit('the blade works outside the edit mode: Q out, then 4'));
-      const o = hitObj() ?? lockedObject();
-      if (!o || o.temp) return void noteObj('blade: aim the cross at a model first');
+      const o = hit ? owner(hit.face) : null;
+      if (!o || o.temp) return void noteObj('blade: point the cursor at a surface first (it appears there)');
       if (vv.on) vvSet(false);
       const b = bounds(o.mesh);
       // where it stands: the surface under the cross, or the top of the object
@@ -11583,7 +11623,7 @@
       const f = gcam ? gcam.f : [0, 0, -1];
       const u = ggPerp(n, vcross(n, f)); // (across the view: the plate is seen broadside)
       const L = Math.max(b.radius * 1.6, 0.05);
-      const obj = { id: uid('blade'), name: 'blade', temp: true, pickable: false, mesh: bladeMesh(F, n, u, L, L * 0.35, L * 0.015), origin: { at: [...F], up: [...n] }, bladeU: u };
+      const obj = { id: uid('blade'), name: 'blade', temp: true, pickable: false, mesh: katanaMesh(F, n, u, L), origin: { at: [...F], up: [...n] }, bladeU: u };
       blade = { id: obj.id, carrier: o.id, carrierMesh: o.mesh, L };
       document.body.classList.add('blading');
       mine.push(obj);
