@@ -2,7 +2,7 @@
 
 Put the cross on an object and press **Q**. That object is the active one, and the only one the cross feels: everything else is numb (not picked, not painted, not snapped to) until **Q** ends. Every other object that comes nearer to the eye than the active object's nearest point is drawn only as thin lines, not as a solid, so nothing covers the active object, not even a neighbour beside it; what lies wholly beyond is drawn as usual. The active object itself is drawn as it is. The grid lies under it, its **origin is the middle of its base**, the camera looks at the middle of the whole object, so all of it is in view, and distances are in **metres**. **Q** again leaves; the camera goes back. With nothing under the cross and no target, **Q** makes a new 1 m cube of the selected material; **Q Q** (a quick second Q) makes it a quad sphere instead: 1 m across, each of a cube's six faces a 16 x 16 grid of quads bent onto the sphere (about the globe's detail).
 
-**No selection needed.** A command that finds nothing selected (G, S, R, E, L, M, T, 6 lathe, Ctrl+B bevel, Ctrl+R loop cut) takes what is under the cross, in the select mode that is on: 1 the nearest point, 2 the nearest line, 3 the face under the cross; before 1 / 2 / 3 the face under the cross (and the mode turns to faces). It becomes the selection, so it stays selected after. B before 1 / 2 / 3 boxes faces. Only F (fill a hole) still needs its points or lines selected.
+**No selection needed.** A command that finds nothing selected (G, S, R, E, Ctrl+D, L, M, T, 6 lathe, Ctrl+B bevel, Ctrl+R loop cut) takes what is under the cross, in the select mode that is on: 1 the nearest point, 2 the nearest line, 3 the face under the cross; before 1 / 2 / 3 the face under the cross (and the mode turns to faces). It becomes the selection, so it stays selected after. B before 1 / 2 / 3 boxes faces. Only F (fill a hole) still needs its points or lines selected.
 
 ### 1 / 2 / 3
 
@@ -27,6 +27,10 @@ Rotate: about the middle of the selected points or faces; with a selected **line
 ### E
 
 Extrude and grab at once: a point becomes a line, a line becomes a face, a face is pushed out along its normal; several faces go out together as one region, each point along its own normal (a band of faces round a barrel rises as a hoop)
+
+### Ctrl+D
+
+**Duplicate** the selection (Blender's Shift+D): faces are copied with their own new points and their materials, lines as free lines, points with the faces and lines lying wholly among them; the copy is the new selection and moves at once like G (X Y Z lock, numbers, a click or Enter puts it down, Esc takes the copy back). Nothing selected: what is under the cross.
 
 ### 5
 

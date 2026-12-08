@@ -24,6 +24,8 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 - An open shape (a gap wider than the tolerance) is not closed by force: the note says so.
 - When the shape needs it (a narrow part, about three cells across or less, or detail the cells cannot follow) the fill is **3 x denser** (a third of the cell).
 
+- **The height handle**: the newest VV solid (while VV is on), or the one the gg gizmo is on, shows a cyan vertical slider: a dashed line from the bottom's middle to the top's and a knob with ▲▼ and the height. Drag the knob (grabbed by nearness) toward ▲ or ▼: the top rises or sinks along the extrusion, each top point over its own bottom point (a dome on a globe stays a dome), at least 1 cm; **U** puts it back. A solid edited otherwise (another point count) has no handle any more.
+
 ## Settings (/vv)
 
 ### `/vv`, `/vv on`, `/vv off`

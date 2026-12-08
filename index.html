@@ -643,6 +643,14 @@
     #ggGizmo .hot .gg-line, #ggGizmo .gg-line.hot { stroke-width: 3.6; }
     #ggGizmo .gg-dot.hot, #ggGizmo .gg-size.hot { transform-box: fill-box; transform-origin: center; transform: scale(1.35); }
     body.zen #ggGizmo { display: none !important; }
+    #vvHeight { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #3ee6f0; display: none; }
+    #vvHeight * { pointer-events: none; }
+    #vvHeight .gg-line { fill: none; stroke: currentColor; stroke-width: 2; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
+    #vvHeight .gg-dash { stroke-dasharray: 6 5; }
+    #vvHeight .gg-fill { fill: currentColor; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
+    #vvHeight .vh-knob { fill: rgba(16, 18, 22, 0.55); stroke: currentColor; stroke-width: 2.6; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
+    #vvHeight .vh-knob.hot { stroke-width: 4; }
+    #vvHeight .vh-label { fill: currentColor; font: 600 13px ui-monospace, monospace; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
     #gameHud .swatches button.pip.on { background: color-mix(in srgb, currentColor 26%, transparent); }
     #gameHud .mid button { position: absolute; left: var(--x); top: var(--y); width: var(--d, 48px); height: var(--d, 48px); min-width: 0; padding: 0; border-radius: 50%; }
     #gameHud .toprow { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); display: flex; gap: 6px; align-items: center; }
@@ -5782,11 +5790,12 @@
       if (!vv.prev) {
         vv.preview = null;
         const made = create(`vv-${shortId()}`, r.mesh);
+        vvMark(made, r.mesh, Boolean(extrude));
         vvSpend({ ...r, at: u }, tolerance, made);
         vvNote(`VV: ${made?.name ?? 'an object'}, ${r.quads} quads${dense ? ' (3 x denser: the shape needs it)' : ''}${r.region.holes.length ? `, ${r.region.holes.length} hole(s)` : ''} (U undoes it)`);
         return redraw();
       }
-      vv.preview = { mesh: r.mesh, at: u, r: { ...r, at: u }, tolerance };
+      vv.preview = { mesh: r.mesh, at: u, r: { ...r, at: u }, tolerance, solid: Boolean(extrude) };
       vvNote(`VV: ${r.quads} quads${dense ? ' (3 x denser: the shape needs it)' : ''}${r.region.holes.length ? `, ${r.region.holes.length} hole(s)` : ''} (${Math.round(performance.now() - t0)} ms): Enter keeps it, Esc drops it`);
       redraw();
     };
@@ -5817,9 +5826,20 @@
       const undoMade = history.pop(); // (the object's own undo, joined to the strokes' one)
       history.push(() => ((vv.strokes = before), undoMade?.()));
     };
+    // a VV solid remembers how it was made (the bottom points first, the top ones after, each over its own: extrudePatch), so its
+    // height handle can raise or lower the top later; the newest one gets the handle (see the VV height handle)
+    let vvhTarget = null;
+    const vvMark = (made, mesh, solid) => {
+      if (!made || !solid || mesh.positions.length % 2) return;
+      made.vvx = { n0: mesh.positions.length / 2, nf: mesh.faces.length };
+      const l = live(made);
+      if (l && l !== made) l.vvx = made.vvx; // (a host's copy of it too)
+      vvhTarget = made.id;
+    };
     const vvCommit = () => {
       if (!vv.preview) return false;
       const made = create(`vv-${shortId()}`, vv.preview.mesh);
+      vvMark(made, vv.preview.mesh, vv.preview.solid);
       vvSpend(vv.preview.r, vv.preview.tolerance, made);
       vv.preview = null;
       vvNote(`VV: kept as ${made?.name ?? 'an object'} (a plain mesh of quads: Q edits it)`);
@@ -8596,6 +8616,57 @@
     };
     // E on points and lines: a point is extruded into a line, a line into a face (a four-sided one); then it is a grab at once, so the
     // pointer pulls the new points away. Chains share their new points, so selected neighbours make one strip.
+    // Ctrl+D in edit mode (Blender's Shift+D): the selection doubled, then moved at once like G (a click or Enter puts it down,
+    // Esc takes the copy back). Faces: copied with their own new points (shared among the copied faces), their materials kept.
+    // Lines: copied as free lines. Points: copied, with the faces and lines that lie wholly among them (a free point stays free).
+    // The copy becomes the selection. No selection: what is under the cross (as every edit command).
+    const duplicateSel = () => {
+      if (!(sel.items.length && ['vertex', 'edge', 'face'].includes(sel.kind)) && !cursorItem(['vertex', 'edge', 'face'])) return noteEdit('Ctrl+D duplicates: select points (1), lines (2) or faces (3), or put the cross on one');
+      const sel0 = sel;
+      const orig = editing.mesh;
+      const wire0 = (editing.wire ?? []).map((w) => [...w]);
+      const P = orig.positions.map((q) => [...q]);
+      const copy = new Map();
+      const dup = (i) => copy.get(i) ?? (P.push([...P[i]]), copy.set(i, P.length - 1), P.length - 1);
+      const faces = [...orig.faces];
+      const wire = wire0.map((w) => [...w]);
+      const ek = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
+      let picked = [];
+      let lines = [];
+      if (sel.kind === 'face') picked = [...new Set(sel.items.map((key) => faceAt(key)).filter((fi) => fi >= 0))];
+      else if (sel.kind === 'edge') lines = sel.items.map(([a, b]) => [a, b]);
+      else {
+        const S = new Set(sel.items);
+        picked = orig.faces.map((f, fi) => (f.v.every((v) => S.has(v)) ? fi : -1)).filter((fi) => fi >= 0);
+        const inFaces = new Set();
+        for (const fi of picked) orig.faces[fi].v.forEach((a, k, v) => inFaces.add(ek(a, v[(k + 1) % v.length])));
+        const seen = new Set();
+        const consider = (a, b) => {
+          const key = ek(a, b);
+          if (S.has(a) && S.has(b) && !inFaces.has(key) && !seen.has(key)) (seen.add(key), lines.push([a, b]));
+        };
+        for (const f of orig.faces) f.v.forEach((a, k, v) => consider(a, v[(k + 1) % v.length]));
+        for (const [a, b] of wire0) consider(a, b);
+        for (const v of S) dup(v); // (a point on its own is copied too)
+      }
+      if (!picked.length && !lines.length && !copy.size) return noteEdit('Ctrl+D: nothing to duplicate');
+      const newFaces = [];
+      for (const fi of picked) {
+        const f = orig.faces[fi];
+        newFaces.push(faces.push({ ...f, v: f.v.map(dup) }) - 1);
+      }
+      const newLines = lines.map(([a, b]) => [dup(a), dup(b)]);
+      for (const l of newLines) wire.push(l);
+      editing.mesh = { ...orig, positions: P, faces };
+      editing.wire = wire;
+      rebuild();
+      if (sel.kind === 'face') sel = { kind: 'face', items: newFaces.map((fi) => faceKey(faces[fi])) };
+      else if (sel.kind === 'edge') sel = { kind: 'edge', items: newLines.map(([a, b]) => [a, b].sort((x, y) => x - y)) };
+      else sel = { kind: 'vertex', items: [...copy.values()] };
+      startXf('grab', { orig, wire0 });
+      if (xf) xf.sel0 = sel0; // (Esc: the copy goes, the old selection comes back)
+      noteEdit(`Ctrl+D: ${picked.length ? `${picked.length} face(s)` : ''}${picked.length && newLines.length ? ', ' : ''}${newLines.length ? `${newLines.length} line(s)` : ''}${!picked.length && !newLines.length ? `${copy.size} point(s)` : ''} doubled: move it, click or Enter puts it down, Esc takes it back`);
+    };
     const extrudeLoose = () => {
       const orig = editing.mesh;
       const wire0 = (editing.wire ?? []).map((w) => [...w]);
@@ -9801,6 +9872,11 @@
       if (xf?.place && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault(); // (not the browser's bookmark)
         if (!e.repeat) placeCopy();
+        return true;
+      }
+      if (editing && !xf && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault(); // (not the browser's bookmark)
+        if (!e.repeat) duplicateSel();
         return true;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && !xf && e.code === 'KeyN') {
@@ -11378,6 +11454,140 @@
       return `M${t.x.toFixed(1)},${t.y.toFixed(1)}L${(b.x - uy * size * 0.6).toFixed(1)},${(b.y + ux * size * 0.6).toFixed(1)}L${(b.x + uy * size * 0.6).toFixed(1)},${(b.y - ux * size * 0.6).toFixed(1)}Z`;
     };
     const ggSeg = (a, b) => `M${a.x.toFixed(1)},${a.y.toFixed(1)}L${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+    // The VV height handle: a vertical slider on a VV solid (the newest one while VV is on, or the one the gg gizmo is on): a dashed
+    // line from the bottom's middle up to the top's, a knob there with ▲▼ and the height; dragging the knob (grabbed by nearness)
+    // moves the top along the extrusion (each top point over its own bottom point, so a dome on a globe stays a dome), at least
+    // 1 cm; one undo puts it back. A mesh edited otherwise (another point count) has no handle any more.
+    const vvhSvg = document.createElementNS(SVGNS, 'svg');
+    vvhSvg.id = 'vvHeight';
+    vvhSvg.setAttribute('aria-hidden', 'true');
+    document.body.append(vvhSvg);
+    const VH = {
+      line: ggEl('path', { class: 'gg-line gg-dash' }, vvhSvg),
+      knob: ggEl('circle', { class: 'vh-knob', r: '13' }, vvhSvg),
+      up: ggEl('path', { class: 'gg-fill' }, vvhSvg),
+      down: ggEl('path', { class: 'gg-fill' }, vvhSvg),
+      label: ggEl('text', { class: 'vh-label' }, vvhSvg),
+    };
+    let vvhAt = null; // { x, y } of the knob on screen, while it shows
+    let vvhDrag = null;
+    const vvhObj = () => {
+      const id = gg && gg.ids.length === 1 ? gg.ids[0] : vv.on ? vvhTarget : null;
+      const o = id ? allObjects().find((x) => x.id === id) : null;
+      if (!o?.vvx || isFixed(o)) return null;
+      const { n0, nf } = o.vvx;
+      if (o.mesh.positions.length !== n0 * 2 || o.mesh.faces.length !== nf) return null; // (edited since: no longer the VV solid)
+      return o;
+    };
+    const vvhFrame = (o) => {
+      const P = o.mesh.positions;
+      const n0 = o.vvx.n0;
+      const B = [0, 0, 0];
+      const T = [0, 0, 0];
+      for (let i = 0; i < n0; i++) for (let k = 0; k < 3; k++) ((B[k] += P[i][k] / n0), (T[k] += P[i + n0][k] / n0));
+      const h = Math.hypot(...vsub(P[n0], P[0]));
+      const d = vsub(T, B);
+      const dir = Math.hypot(...d) > 1e-9 ? vnormz(d) : vnormz(vsub(P[n0], P[0]));
+      return { B, T, h, dir };
+    };
+    const vvhDraw = () => {
+      const o = vvhObj();
+      const show = o && gcam && !editing && !viewOnly && !document.body.classList.contains('zen');
+      if (!show) return ((vvhSvg.style.display = 'none'), (vvhAt = null));
+      const { B, T, h, dir } = vvhFrame(o);
+      const b = ggScreen(B);
+      const t = ggScreen(T);
+      if (!b || !t) return ((vvhSvg.style.display = 'none'), (vvhAt = null));
+      vvhSvg.style.display = 'block';
+      // the knob a little above the top (clear of it on screen), along the axis as it shows
+      let sx = t.x - b.x;
+      let sy = t.y - b.y;
+      let l = Math.hypot(sx, sy);
+      if (l < 2) {
+        const u2 = ggScreen(T.map((c, i) => c + dir[i] * Math.max(h, 0.1)));
+        if (u2) ((sx = u2.x - t.x), (sy = u2.y - t.y), (l = Math.hypot(sx, sy)));
+      }
+      if (l < 1e-6) ((sx = 0), (sy = -1), (l = 1));
+      sx /= l;
+      sy /= l;
+      const k = { x: t.x + sx * 34, y: t.y + sy * 34, sx, sy };
+      vvhAt = k;
+      VH.line.setAttribute('d', ggSeg(b, k));
+      VH.knob.setAttribute('cx', k.x.toFixed(1));
+      VH.knob.setAttribute('cy', k.y.toFixed(1));
+      const tri = (c, sgn) => {
+        const tx = sx * sgn;
+        const ty = sy * sgn;
+        const tip = { x: c.x + tx * 9, y: c.y + ty * 9 };
+        return `M${tip.x.toFixed(1)},${tip.y.toFixed(1)}L${(c.x - ty * 6).toFixed(1)},${(c.y + tx * 6).toFixed(1)}L${(c.x + ty * 6).toFixed(1)},${(c.y - tx * 6).toFixed(1)}Z`;
+      };
+      VH.up.setAttribute('d', tri({ x: k.x + sx * 20, y: k.y + sy * 20 }, 1));
+      VH.down.setAttribute('d', tri({ x: k.x - sx * 20, y: k.y - sy * 20 }, -1));
+      VH.label.setAttribute('x', (k.x + 22).toFixed(1));
+      VH.label.setAttribute('y', (k.y + 5).toFixed(1));
+      VH.label.textContent = h >= 1 ? `${h.toFixed(2)} m` : `${Math.round(h * 100)} cm`;
+      VH.knob.classList.toggle('hot', Boolean(vvhDrag));
+    };
+    window.addEventListener('pointerdown', (e) => {
+      if (!vvhAt || vvhDrag || e.button > 0) return;
+      const reach = e.pointerType === 'mouse' ? 26 : 46;
+      if (Math.hypot(e.clientX - vvhAt.x, e.clientY - vvhAt.y) > reach) return;
+      const o = vvhObj();
+      if (!o) return;
+      const f = vvhFrame(o);
+      if (!(f.h > 0)) return;
+      const eps = Math.max(f.h, 0.05);
+      const t = ggScreen(f.T);
+      const a = ggScreen(f.T.map((c, i) => c + f.dir[i] * eps));
+      const side = gcam ? vnormz(vcross(gcam.f, f.dir)) : null;
+      const q = side && ggScreen(f.T.map((c, i) => c + side[i] * eps));
+      if (!t) return;
+      const along = a ? Math.hypot(a.x - t.x, a.y - t.y) / eps : 0;
+      const across = q ? Math.hypot(q.x - t.x, q.y - t.y) / eps : along;
+      const ppm = Math.max(along, across, 1e-6); // (pixels per metre of height: an axis pointing at the eye moves as if it stood across the view)
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      vvhDrag = { id: e.pointerId, o, mesh0: o.mesh, x0: e.clientX, y0: e.clientY, sx: vvhAt.sx, sy: vvhAt.sy, ppm, h0: f.h };
+      try {
+        e.target.setPointerCapture?.(e.pointerId);
+      } catch {}
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      const d = vvhDrag;
+      if (!d || e.pointerId !== d.id) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const h = Math.max(0.01, d.h0 + ((e.clientX - d.x0) * d.sx + (e.clientY - d.y0) * d.sy) / d.ppm);
+      const P = d.mesh0.positions;
+      const n0 = d.o.vvx.n0;
+      const k = h / d.h0;
+      const positions = P.map((p, i) => (i < n0 ? p : P[i - n0].map((c, j) => c + (p[j] - P[i - n0][j]) * k)));
+      const o = allObjects().find((x) => x.id === d.o.id);
+      if (!o) return (vvhDrag = null);
+      changeQuiet(o, { ...d.mesh0, positions });
+      rebuild();
+      redraw();
+      sceneNote(`VV height: ${h >= 1 ? `${h.toFixed(2)} m` : `${Math.round(h * 100)} cm`}`);
+    }, true);
+    const vvhEnd = (e) => {
+      const d = vvhDrag;
+      if (!d || e.pointerId !== d.id) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      vvhDrag = null;
+      const o = allObjects().find((x) => x.id === d.o.id);
+      if (o && o.mesh !== d.mesh0) {
+        const mesh0 = d.mesh0;
+        history.push(() => has(o) && change(o, mesh0));
+      }
+    };
+    window.addEventListener('pointerup', vvhEnd, true);
+    window.addEventListener('pointercancel', vvhEnd, true);
+    const vvhTick = () => {
+      vvhDraw();
+      requestAnimationFrame(vvhTick);
+    };
+    requestAnimationFrame(vvhTick);
     let ggRaf = 0;
     const ggLoop = () => {
       cancelAnimationFrame(ggRaf);
@@ -13826,6 +14036,7 @@
         pose: () => (posing ? { name: posing.name, anim: posing.anim, objects: posing.objs.map((o) => o.name), joints: posing.joints, skinned: skinned(), rigPx: rigPixels(posing.joints), sceneFaces: scene.faces.length } : null),
         hint: () => poseHint,
         meshes: () => allObjects().map((o) => o.mesh),
+        vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
