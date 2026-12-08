@@ -662,7 +662,10 @@
     #gameHud .ukey, #gameHud .xkey { position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--stickW) + 14px); width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; }
     #gameHud .ukey { left: max(10px, env(safe-area-inset-left, 0px)); }
     #gameHud .xkey { right: max(10px, env(safe-area-inset-right, 0px)); font-size: 11px; letter-spacing: 0; }
-    #gameHud.botclosed :is(.ukey, .xkey) { display: none; }
+    #gameHud.botclosed :is(.ukey, .xkey, .dkey) { display: none; }
+    #gameHud .dkey { position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--stickW) + 14px); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font-size: 11px; letter-spacing: 0; }
+    body.hud #gameHud .dkey { width: 38px; height: 38px; right: calc(max(10px, env(safe-area-inset-right, 0px)) + 46px); }
+    body.viewonly #gameHud .dkey { display: none !important; }
     #gameHud .topright .daily { font-size: 12px; letter-spacing: 0; }
     #gameHud .topright .daily[hidden] { display: none; }
     #gameHud .stick.r { right: max(14px, env(safe-area-inset-right, 0px)); }
@@ -10917,7 +10920,7 @@
     const gameHudEl = document.createElement('div');
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">⏎</button></div>
-      <button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="xkey" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button>
+      <button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="xkey" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="dkey" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
       <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off" style="--x:352px;--y:78px">gg</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)" style="--x:296px;--y:-16px">/~</button><button type="button" class="bladekey" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away" style="--x:-52px;--y:20px">blade</button></div>
@@ -11621,8 +11624,17 @@
     };
     window.addEventListener('pointerup', vvhEnd, true);
     window.addEventListener('pointercancel', vvhEnd, true);
+    let dkeyState = '';
     const vvhTick = () => {
       vvhDraw();
+      // the HUD's c+D key: alt while the gizmo is out (lit while held)
+      if (!gg) ggAltSticky = false;
+      const ds = `${gg && !editing ? 'alt' : 'c+D'}|${ggAltSticky}`;
+      if (ds !== dkeyState) {
+        dkeyState = ds;
+        const dk = gameHudEl.querySelector('.dkey');
+        if (dk) ((dk.textContent = ds.split('|')[0]), dk.classList.toggle('on', ggAltSticky));
+      }
       requestAnimationFrame(vvhTick);
     };
     requestAnimationFrame(vvhTick);
@@ -11936,6 +11948,8 @@
         if (gg && gg.ids.join() === key) Object.assign(gg, { F: F0, n: n0, u: u0 });
       });
     };
+    // the HUD's c+D key, with the gizmo out: alt, held for the next drag (a finger has no Alt key)
+    let ggAltSticky = false;
     // the grab goes to the gizmo before the view sees it (a capturing listener on the view); off the handles the view does as always
     stage.addEventListener('pointerdown', (e) => {
       if (!gg || ggDrag || e.button) return;
@@ -11945,7 +11959,8 @@
       e.stopImmediatePropagation();
       stage.setPointerCapture?.(e.pointerId);
       ggHover(h);
-      if (e.altKey && (h.kind === 'move' || h.kind === 'slide')) {
+      if ((e.altKey || ggAltSticky) && (h.kind === 'move' || h.kind === 'slide')) {
+        ggAltSticky = false; // (the HUD's alt: for one drag)
         // Alt (Option) + an arrow or the dot: a copy first, on the same spot (a human: another random human), and the drag moves
         // the copy; the pointer waits for it (a human may need its library)
         const pending = (ggDrag = { id: e.pointerId, pending: true });
@@ -12580,6 +12595,20 @@
       gameHudEl.querySelector('.mid .vvkey').textContent = vv.straight ? '/' : '~';
     });
     // the round gg key: the gizmo on the object under the cross (alone); with the gizmo on: off
+    // c+D: Ctrl+D (the edit mode: the picked points, lines or faces doubled and moving; else the object under the cross copied);
+    // with the gg gizmo out it turns into alt, held for the next drag of an arrow or the dot (that drag moves a copy), again: off
+    gameHudEl.querySelector('.dkey').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (viewOnly) return;
+      if (gg && !editing && !xf) {
+        ggAltSticky = !ggAltSticky;
+        noteObj(ggAltSticky ? 'alt: drag an arrow or the dot of the gizmo: it moves a copy' : 'alt: off');
+        return;
+      }
+      if (editing && !xf) return void duplicateSel();
+      if (!editing) duplicate();
+    });
     gameHudEl.querySelector('.mid .ggkey').addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -14074,6 +14103,7 @@
         pose: () => (posing ? { name: posing.name, anim: posing.anim, objects: posing.objs.map((o) => o.name), joints: posing.joints, skinned: skinned(), rigPx: rigPixels(posing.joints), sceneFaces: scene.faces.length } : null),
         hint: () => poseHint,
         meshes: () => allObjects().map((o) => o.mesh),
+        gizmo: () => gg && { ids: [...gg.ids], alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
         objects: () => allObjects().map((o) => {
