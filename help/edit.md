@@ -36,9 +36,9 @@ Sketch mode: V draws lines on the surface; **Enter** (or 5 again) turns the draw
 
 Sketch a line from point to point on the surface, only in the sketch mode (5: until 5 is pressed V and a drag do not draw; Enter builds it). Or drag it: a press on the object starts a line, it ends where you let go, and the chain goes on from there (a press near its end continues it); a click or tap without a drag is a V
 
-### 4, then V
+### 4, then .
 
-**Saw**: V puts two or three points. Two on one face: a cut square to it. Three: a cut through the triangle. **Enter** cuts the object into closed solids that keep their material
+**Blade** (it was the saw): **4** puts a thin steel plate on the edited object, standing on the face under the cross (across the view), with the gg gizmo on it: the ring turns it round the face's normal, the arrows and the dot move it over the surface, the top circle leans it. **.** (the HUD's **. cut**) sends it down: it cuts the object along the plate's plane and rises back. A closed solid comes out as closed pieces (the cut faces closed, in the current material); an open surface is only cut through: its faces and its lines are split along the plane, nothing is closed. You go on editing the piece under the blade, and the next **.** cuts again. When the object moves (G, the gizmo) the blade goes with it. Esc takes the gizmo off (4 brings it back), 4 again or leaving the edit mode takes the blade away
 
 ### Alt+N
 

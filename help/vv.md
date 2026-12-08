@@ -89,5 +89,5 @@ The sketch (its strokes and what they lie on) is saved with the scene and comes 
 - One patch a tap; a region that folds over more than about 70° on a mesh may leave points on the plane (the note counts them).
 - The quads follow the region, not a flow you choose: no edge loops along the contour beyond the first ring.
 - The strokes are vectors only on screen: there is no pressure or width.
-- **7** (in VV): straight lines or free hand. Straight: a stroke runs from where it was pressed to where the pointer is, laid on the surface under that line (on a ball it bends with it); 7 again: free hand. The mode shows top left (**7 /** or **7 ~**).
+- **7** (in VV; on the HUD the round **/~** key that shows in VV): straight lines or free hand. Straight: a stroke runs from where it was pressed to where the pointer is, laid on the surface under that line (on a ball it bends with it); 7 again: free hand. The mode shows top left (**7 /** or **7 ~**).
 - **T** (in VV, and the HUD's round **t** while VV is on): a caption, as Y: text where the cross is. In the text box **Shift+Enter** starts a new line (Enter makes it).

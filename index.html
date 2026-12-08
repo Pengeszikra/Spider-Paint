@@ -573,7 +573,7 @@
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
     /* the viewer (?view, a daily post): the HUD without its edit parts */
-    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], .mid [data-key="X"], .mid [data-key="H"], .mid .ggkey, .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
+    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], .mid [data-key="X"], .mid [data-key="H"], .mid .ggkey, .mid .vvkey, .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
     body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
     /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
     body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
@@ -594,6 +594,8 @@
     #gameHud { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); }
     #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 400px; height: 128px; }
     #gameHud .mid button[data-shift] { font-size: 11px; letter-spacing: 0; }
+    #gameHud .mid button.vvkey { display: none; font-size: 13px; letter-spacing: 0; }
+    body.vv #gameHud .mid button.vvkey { display: block; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
     #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
@@ -633,7 +635,7 @@
       #gameHud .mid button[data-key='t'] { left: 90px; top: 4px; } #gameHud .mid button[data-key='Tab'] { left: 136px; top: 10px; }
       #gameHud .mid button[data-key='Escape'] { left: 0; top: 56px; } #gameHud .mid button[data-key='v'] { left: 46px; top: 50px; }
       #gameHud .mid button[data-key='0'] { left: 92px; top: 56px; } #gameHud .mid button[data-key=' '] { left: 136px; top: 62px; }
-      #gameHud .mid button[data-key='m'] { left: 46px; top: 106px; } #gameHud .mid button[data-key='X'] { left: 92px; top: 106px; font-size: 10px; } #gameHud .mid button[data-key='H'] { left: 138px; top: 106px; font-size: 10px; } #gameHud .mid button.ggkey { left: 0; top: 106px; }
+      #gameHud .mid button[data-key='m'] { left: 46px; top: 106px; } #gameHud .mid button[data-key='X'] { left: 92px; top: 106px; font-size: 10px; } #gameHud .mid button[data-key='H'] { left: 138px; top: 106px; font-size: 10px; } #gameHud .mid button.ggkey { left: 0; top: 106px; } #gameHud .mid button.vvkey { left: 136px; top: -40px; }
     }
     /* the bottom (sticks, round keys) folds down, the swatches fold to the right */
     #gameHud button.fold { position: absolute; min-width: 0; width: 44px; height: 22px; padding: 0; border-radius: 11px; font-size: 12px; opacity: 0.8; }
@@ -1150,7 +1152,7 @@
   </footer>
 
   <script type="module">
-    import { PROCEDURALS, EDGE_PROCEDURALS, VOLUME_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
+    import { PROCEDURALS, EDGE_PROCEDURALS, VOLUME_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, splitParts, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
     // The arrow keys are W A S D (first of all, before every other key handler): ← A, → D, ↑ W, ↓ S, held or tapped, with the
     // same Shift / Ctrl (in the edit mode with Shift: flying, not the edit keys). They keep their own job only where they are text or list keys: in a text field, the help, the Enter box's
     // list and the planet choice.
@@ -1450,8 +1452,10 @@
     let storySkin = null; // stable bind geometry; only animation matrices change during a cinematic story
     let holdRebuild = 0; // inside asOneStep the scene is merged once at the end, not after every object
     let rebuildWanted = false;
+    let bladeHook = null; // (set by the blade: see bladeFollow)
     const rebuild = () => {
       if (holdRebuild) return void (rebuildWanted = true);
+      bladeHook?.(); // (the blade goes with the edited object)
       rebuilds++;
       let objs = allObjects();
       if (solo && !objs.some((o) => o.id === solo)) solo = null;
@@ -2443,7 +2447,7 @@
       const front = [];
       for (const w of owners) {
         const o = w.obj;
-        if (o.id === editing.id || !o.mesh.positions.length) { parts.push(o.mesh); continue; }
+        if (o.id === editing.id || o.temp || !o.mesh.positions.length) { parts.push(o.mesh); continue; } // (the blade is drawn whole)
         const ball = ballOf(o);
         const d = depth(ball.center);
         let nearest = d - ball.radius;
@@ -5976,10 +5980,10 @@
     // An object's origin ({ at, up }: the point it stands on and its up there; M prisms: where they hit the surface, the gg gizmo
     // sits on it) goes with the object: a change that keeps its points carries it by the affine map the mesh made (4 points of the
     // old mesh spread as far as they go, and where they went); a change with other points leaves it.
-    const originFollow = (obj, mesh) => {
-      const A0 = obj.mesh.positions;
-      const B0 = mesh.positions;
-      if (!obj.origin || A0 === B0 || A0.length !== B0.length || A0.length < 3) return;
+    // The affine map one mesh made of another with the same points (4 points of the old mesh spread as far as they go, and where
+    // they went): { point(p), vec(v) }, or null (other points, a degenerate mesh, or a change that is no affine map: points edited)
+    const affineBetween = (A0, B0) => {
+      if (A0 === B0 || A0.length !== B0.length || A0.length < 3) return null;
       const far = (from) => {
         let best = 0, bd = -1;
         A0.forEach((q, i) => {
@@ -5992,10 +5996,10 @@
       const [i1] = far((q) => Math.hypot(...vsub(q, A0[i0])));
       const e1 = vsub(A0[i1], A0[i0]);
       const l1 = Math.hypot(...e1);
-      if (l1 < 1e-12) return;
+      if (l1 < 1e-12) return null;
       const [i2] = far((q) => Math.hypot(...vcross(e1, vsub(q, A0[i0]))) / l1);
       const nA = vcross(e1, vsub(A0[i2], A0[i0]));
-      if (Math.hypot(...nA) < 1e-18) return;
+      if (Math.hypot(...nA) < 1e-18) return null;
       const [i3, d3] = far((q) => Math.abs(vdot(nA, vsub(q, A0[i0]))));
       const ea = [e1, vsub(A0[i2], A0[i0])];
       const eb = [vsub(B0[i1], B0[i0]), vsub(B0[i2], B0[i0])];
@@ -6010,13 +6014,25 @@
       // M = EB · EA⁻¹ (columns: the edges)
       const [a, b, c] = ea;
       const det = vdot(a, vcross(b, c));
-      if (Math.abs(det) < 1e-18) return;
+      if (Math.abs(det) < 1e-18) return null;
       const inv = [vcross(b, c), vcross(c, a), vcross(a, b)].map((r) => r.map((x) => x / det)); // rows of EA⁻¹
-      const map = (v) => {
+      const vec = (v) => {
         const k = inv.map((r) => vdot(r, v)); // v in the old edges
         return [0, 1, 2].map((i) => eb[0][i] * k[0] + eb[1][i] * k[1] + eb[2][i] * k[2]);
       };
-      obj.origin = { at: vadd(B0[i0], map(vsub(obj.origin.at, A0[i0]))), up: vnormz(map(obj.origin.up)) };
+      const point = (p) => vadd(B0[i0], vec(vsub(p, A0[i0])));
+      // a few points checked: an edit that moved only some of them is no affine map
+      const tol = 1e-6 * Math.max(l1, Math.hypot(...vsub(B0[i1], B0[i0])));
+      const step = Math.max(1, Math.floor(A0.length / 24));
+      for (let i = 0; i < A0.length; i += step) if (Math.hypot(...vsub(point(A0[i]), B0[i])) > tol) return null;
+      return { point, vec };
+    };
+    const originFollow = (obj, mesh) => {
+      if (!obj.origin && !obj.bladeU) return;
+      const aff = affineBetween(obj.mesh.positions, mesh.positions);
+      if (!aff) return;
+      if (obj.origin) obj.origin = { at: aff.point(obj.origin.at), up: vnormz(aff.vec(obj.origin.up)) };
+      if (obj.bladeU) obj.bladeU = vnormz(aff.vec(obj.bladeU));
     };
     // a change without the rebuild (several objects at once: one rebuild after them)
     const changeQuiet = (stale, mesh, wire = stale.wire) => {
@@ -6390,6 +6406,7 @@
           if (o.text !== undefined) Object.assign(live(made) ?? made, { text: o.text, textFrame: o.textFrame && { ...o.textFrame, origin: o.textFrame.origin.map((c, i) => (i === 0 ? c + dx : c)) } });
           if (o.inst) (live(made) ?? made).inst = { ...o.inst, at: [o.inst.at[0] + dx, o.inst.at[1], o.inst.at[2]], level: -1 };
           if (o.pickable === false) (live(made) ?? made).pickable = false;
+          if (Array.isArray(o.wire) && o.wire.length) (live(made) ?? made).wire = o.wire.map((w) => [...w]); // (its lines: saved, and read back)
           if (o.skyLine) (live(made) ?? made).skyLine = o.skyLine;
           if (o.modular) (live(made) ?? made).modular = o.modular; // a member of a modular character (the character panel)
           if (o.asset) (live(made) ?? made).asset = o.asset; // an imported model's source, author and licence (/import)
@@ -6872,7 +6889,11 @@
       }
       document.body.classList.toggle('focusStore', Boolean(store));
     };
+    // a host page (spider-diorama on Reddit): no store at all (no pane, no 7, no /store, no button)
+    const STORE_OFF = Boolean(globalThis.SPIDER_HOST) || /[?&]nostore\b/.test(location.search);
+    if (STORE_OFF) sceneBtn.hidden = true;
     const toggleStore = (on = !document.body.classList.contains('split')) => {
+      if (STORE_OFF) return void (on && sceneNote('the store is off here'));
       if (EMBED) return void parent.postMessage({ type: 'store-toggle' }, location.origin); // 7 in the store closes it
       if (editing && on) leaveEdit();
       if (on && !storeFrame) {
@@ -7520,6 +7541,7 @@
       redraw();
     };
     const leaveEdit = () => {
+      bladeOff();
       const b = bench;
       editing = null;
       sawPts = [];
@@ -10414,6 +10436,9 @@
       } else if (editing && e.key === '6') {
         e.preventDefault();
         if (!e.repeat) startLathe();
+      } else if (editing && e.key === '4') {
+        e.preventDefault(); // 4: the blade (it was the saw); again: away
+        if (!e.repeat) (!blade ? bladeOn() : gg?.ids.includes(blade.id) ? bladeOff() : (ggOn([bladeObj()]), redraw())); // (the gizmo gone with Esc: 4 brings it back)
       } else if (editing && /^[12345]$/.test(e.key)) {
         e.preventDefault();
         if (e.key === '5' && ui.edit.mode === 'draw' && editing.lines?.length) return void buildSketch(); // 5 again builds what is drawn
@@ -10528,7 +10553,7 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="enter" data-key="Enter">enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)" style="--x:298px;--y:40px">sh+X</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off" style="--x:352px;--y:78px">gg</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)" style="--x:298px;--y:40px">sh+X</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off" style="--x:352px;--y:78px">gg</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)" style="--x:296px;--y:-16px">/~</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
@@ -10543,7 +10568,8 @@
         <button type="button" data-tool="e" title="extrude: drag">E<small>extr</small></button>
         <button type="button" data-tool="bevel" title="bevel: drag">⌃B<small>bevel</small></button>
         <button type="button" data-tool="loop" title="loop cut: drag on a line">⌃R<small>loop</small></button>
-        <button type="button" data-key="4" title="saw: 2 or 3 points, then enter">4<small>saw</small></button>
+        <button type="button" data-key="4" title="blade: a steel plate on the object, led by the gizmo; . cuts; 4 again: away">4<small>blade</small></button>
+        <button type="button" data-key="." title="blade: cut (it goes down through the object and back up)">.<small>cut</small></button>
         <button type="button" data-key="6" title="lathe">6<small>lathe</small></button>
         <button type="button" data-key="f" title="fill the hole of the picked points">F<small>fill</small></button>
         <button type="button" data-key="m" title="mirror">M<small>mirr</small></button>
@@ -10594,6 +10620,7 @@
       if (vv.on) m('VV', '#ff922b', 'vector sketch');
       if (vv.on) m(vv.straight ? '7 /' : '7 ~', '#ffc078', vv.straight ? 'straight lines (7: free hand)' : 'free hand (7: straight lines)');
       if (editing) {
+        if (blade) m('4', '#ffa94d', 'blade (. cuts)');
         const em = { vertex: ['1', '#74c0fc', 'points'], edge: ['2', '#74c0fc', 'lines'], face: ['3', '#74c0fc', 'faces'], saw: ['4', '#ffa94d', 'saw'], draw: ['5', '#ffd43b', 'sketch'], lathe: ['6', '#e599f7', 'lathe'] }[ui.edit.mode];
         if (em) m(...em);
       }
@@ -10826,7 +10853,7 @@
     stage.addEventListener('pointermove', (e) => hudHold && e.pointerId === hudHold.id && Math.hypot(e.clientX - hudHold.x, e.clientY - hudHold.y) > 10 && (clearTimeout(hudHold.timer), (hudHold = null)), true);
     for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, (e) => hudHold && e.pointerId === hudHold.id && (clearTimeout(hudHold.timer), (hudHold = null)), true);
     stage.addEventListener('pointerdown', (e) => {
-      if (!document.body.classList.contains('hud') || !editing || hudTool === 'select' || xf || hudDrag || e.button || paintMode || picking || e.ctrlKey || e.metaKey) return; // (P mode, the pipette, Ctrl / Cmd painting: theirs)
+      if (!document.body.classList.contains('hud') || !editing || hudTool === 'select' || xf || hudDrag || e.button || paintMode || picking || e.ctrlKey || e.metaKey || (gg && ggNearest(e))) return; // (P mode, the pipette, Ctrl / Cmd painting: theirs)
       e.stopImmediatePropagation();
       e.preventDefault();
       pointer = { x: e.clientX, y: e.clientY };
@@ -10995,7 +11022,7 @@
     // the gizmo on a model (an object, or a list: its group) at its origin, or at `foot` / `normal` (then that is its origin)
     const ggOn = (target, foot, normal) => {
       const members = (Array.isArray(target) ? target : ggTargetOf(target)).map((o) => live(o) ?? o).filter(Boolean);
-      if (!members.length || viewOnly || editing) return;
+      if (!members.length || viewOnly || (editing && !members.every((o) => o.temp))) return; // (in the edit mode: the blade only)
       if (picking) armPick(false);
       if (paintMode) hudPaintMode(false);
       const or = foot && normal ? { at: [...foot], up: vnormz(normal) } : originOf(members);
@@ -11037,7 +11064,7 @@
       const { h, w } = ggSize(o);
       // never smaller than a finger can hold: the ring at least 46 px round, the top circle at least 90 px above the dot
       const px = gcam ? (gcam.ortho ? 1 : Math.max(1e-9, project(gcam, gg.F).depth)) / gcam.k : 0;
-      const R = Math.max(w * 1.25, h * 0.3, 46 * px);
+      const R = o.temp ? Math.max(h * 0.5, 46 * px) : Math.max(w * 1.25, h * 0.3, 46 * px); // (the blade: a small ring at its foot, not round its length)
       const top = gg.F.map((c, i) => c + gg.n[i] * Math.max(h + R * 0.45, 90 * px));
       return { R, top, w: vcross(gg.n, gg.u) };
     };
@@ -11101,7 +11128,8 @@
     };
     const ggDraw = () => {
       const o = ggObj();
-      if (!o || editing || !document.body.classList.contains('hud') || viewOnly) return ggOff();
+      const forBlade = Boolean(blade && gg.ids.includes(blade.id));
+      if (!o || (editing && !forBlade) || (!document.body.classList.contains('hud') && !forBlade) || viewOnly) return ggOff();
       if (!gcam) return;
       const { R, top, w } = ggFrame(o);
       const at = (p) => ggScreen(p);
@@ -11506,6 +11534,261 @@
       ggOn(copies, foot, up);
       redraw();
     };
+    // ---- The blade (4 in the edit mode; it was the saw): a thin steel plate standing on the edited object, led by the gg gizmo
+    // (the ring turns it, the arrows and the dot move it over the surface, the top circle leans it). `.` sends it down: it cuts
+    // the edited object along its plane (the plane of the plate, through its foot), then rises back. A closed solid is cut into
+    // closed pieces (the cut faces are closed, in the current material); an open surface is only cut through: its faces and its
+    // lines are split along the plane, nothing is closed. The blade stays on the surface when the object moves (it goes with it).
+    // 4 again, or leaving the edit mode, takes it away. It is no part of the scene (not saved, no undo step of its own).
+    let blade = null; // the blade object: { id, name, mesh, temp: true, origin, bladeU, carrier: id, carrierMesh }
+    const bladeObj = () => (blade ? allObjects().find((o) => o.id === blade.id) ?? null : null);
+    const bladeMesh = (F, n, u, L, H, T) => {
+      const w = vcross(u, n);
+      const m = box({ size: [L, H, T], at: F.map((c, i) => c + n[i] * H / 2), axes: [u, n, w], color: '#cfd6dc' });
+      m.faces.forEach((f) => (f.mat = undefined));
+      return m;
+    };
+    const bladeOn = () => {
+      if (!editing || blade) return;
+      const o = editing;
+      const b = bounds(o.mesh);
+      // where it stands: the surface under the cross, or the top of the object
+      let F, n;
+      if (hit && owner(hit.face) === o) ((F = [...hit.point]), (n = vnormz(hit.normal)));
+      else {
+        const top = ggDown3(o.mesh, vadd(b.center, [0, b.radius * 2, 0]), [0, -1, 0], b.radius * 4);
+        F = top ? top.point : vadd(b.center, [0, b.radius, 0]);
+        n = top ? top.normal : [0, 1, 0];
+      }
+      const f = gcam ? gcam.f : [0, 0, -1];
+      const u = ggPerp(n, vcross(n, f)); // (across the view: the plate is seen broadside)
+      const L = Math.max(b.radius * 1.6, 0.05);
+      const obj = { id: uid('blade'), name: 'blade', temp: true, pickable: false, mesh: bladeMesh(F, n, u, L, L * 0.35, L * 0.015), origin: { at: [...F], up: [...n] }, bladeU: u };
+      blade = { id: obj.id, carrier: o.id, carrierMesh: o.mesh, L };
+      mine.push(obj);
+      rebuild();
+      ggOn([obj], F, n);
+      noteEdit('blade: lead it with the gizmo, . cuts (a solid: closed pieces; a surface: cut through) · 4: away');
+      redraw();
+    };
+    const bladeOff = () => {
+      if (!blade) return;
+      const o = bladeObj();
+      if (gg && gg.ids.includes(blade.id)) ggOff();
+      blade = null;
+      if (o) mine.splice(mine.indexOf(o), 1);
+      rebuild();
+      redraw();
+    };
+    // the edited object moved (G, the gizmo, a whole-object change): the blade goes with it, so it stays on its surface
+    const bladeFollow = () => {
+      if (!blade) return;
+      const c = allObjects().find((x) => x.id === blade.carrier);
+      const o = bladeObj();
+      if (!c || !o || c.mesh === blade.carrierMesh) return;
+      const aff = affineBetween(blade.carrierMesh.positions, c.mesh.positions);
+      blade.carrierMesh = c.mesh;
+      if (!aff) return; // (points edited, the object cut: the blade stays where it is)
+      o.mesh = { ...o.mesh, positions: o.mesh.positions.map(aff.point) };
+      o.origin = { at: aff.point(o.origin.at), up: vnormz(aff.vec(o.origin.up)) };
+      o.bladeU = vnormz(aff.vec(o.bladeU));
+      if (gg && gg.ids.includes(o.id)) Object.assign(gg, { F: o.origin.at, n: o.origin.up, u: ggPerp(o.origin.up, aff.vec(gg.u)) });
+    };
+    bladeHook = bladeFollow;
+    // the cut: a closed shell by the saw (closed pieces), an open one split face by face (and its lines), no caps
+    const splitOpen = (mesh, plane) => {
+      const n = vnormz(plane.n);
+      const P = mesh.positions;
+      const eps = 1e-9 * Math.max(bounds(mesh).radius, 1);
+      const d = P.map((p) => vdot(vsub(p, plane.point), n));
+      const pos = P.map((p) => [...p]);
+      const cuts = new Map();
+      const at = (i, j) => {
+        const key = i < j ? `${i},${j}` : `${j},${i}`;
+        let k = cuts.get(key);
+        if (k === undefined) {
+          const t = d[i] / (d[i] - d[j]);
+          pos.push(P[i].map((c, a) => c + (P[j][a] - c) * t));
+          cuts.set(key, (k = pos.length - 1));
+        }
+        return k;
+      };
+      const front = [], back = [];
+      let split = 0;
+      for (const f of mesh.faces) {
+        const ds = f.v.map((i) => d[i]);
+        if (ds.every((x) => x >= -eps)) { front.push(f); continue; }
+        if (ds.every((x) => x <= eps)) { back.push(f); continue; }
+        const fp = [], bp = [];
+        f.v.forEach((i, k) => {
+          const j = f.v[(k + 1) % f.v.length];
+          if (d[i] >= -eps) fp.push(i);
+          if (d[i] <= eps) bp.push(i);
+          if ((d[i] > eps && d[j] < -eps) || (d[i] < -eps && d[j] > eps)) {
+            const x = at(i, j);
+            fp.push(x);
+            bp.push(x);
+          }
+        });
+        if (fp.length >= 3) front.push({ ...f, v: fp });
+        if (bp.length >= 3) back.push({ ...f, v: bp });
+        split++;
+      }
+      return { pos, front, back, split, d, at, eps };
+    };
+    // one side's faces (and line segments as point pairs) as a compact mesh
+    const compactSide = (pos, faces, segs = []) => {
+      const map = new Map();
+      const positions = [];
+      const idx = (i) => {
+        let k = map.get(i);
+        if (k === undefined) (map.set(i, (k = positions.length)), positions.push(pos[i]));
+        return k;
+      };
+      const out = faces.map((f) => ({ ...f, v: f.v.map(idx) }));
+      const wire = segs.map(([a, b]) => [idx(a), idx(b)]);
+      return { mesh: { positions, faces: out }, wire };
+    };
+    const bladeSplit = (obj, plane, style) => {
+      const mesh = obj.mesh;
+      const n = vnormz(plane.n);
+      const sideOf = (m) => (vdot(vsub(bounds(m).center, plane.point), n) >= 0 ? 'front' : 'back');
+      const out = { front: [], back: [] }; // [{ mesh, wire }]
+      let cut = 0;
+      // the closed shells: the saw (closed pieces); the open ones: split faces
+      const parts = mesh.faces.length ? splitParts(mesh) : [];
+      for (const part of parts) {
+        const v = validate(part);
+        if (v.closed && !v.inside_out) {
+          try {
+            const s = saw(part, plane, style);
+            out.front.push(...s.front.map((m) => ({ mesh: m, wire: [] })));
+            out.back.push(...s.back.map((m) => ({ mesh: m, wire: [] })));
+            cut++;
+            continue;
+          } catch (err) {
+            if (/does not go through/.test(String(err.message))) {
+              out[sideOf(part)].push({ mesh: part, wire: [] });
+              continue;
+            }
+            // (the solid cut failed: cut it through as a surface)
+          }
+        }
+        const r = splitOpen(part, plane);
+        if (!r.split) {
+          out[sideOf(part)].push({ mesh: part, wire: [] });
+          continue;
+        }
+        cut++;
+        for (const side of ['front', 'back']) {
+          const faces = side === 'front' ? r.front : r.back;
+          if (!faces.length) continue;
+          const c = compactSide(r.pos, faces);
+          for (const piece of splitParts(c.mesh)) out[side].push({ mesh: piece, wire: [] });
+        }
+      }
+      // the lines (the wire): split where they cross, each half to its side's first piece (or a piece of lines alone)
+      const wire = obj.wire ?? [];
+      if (wire.length) {
+        const r = splitOpen({ positions: mesh.positions, faces: [] }, plane);
+        const segs = { front: [], back: [] };
+        for (const [a, b] of wire) {
+          const da = r.d[a], db = r.d[b];
+          if ((da > r.eps && db < -r.eps) || (da < -r.eps && db > r.eps)) {
+            const x = r.at(a, b);
+            segs[da > 0 ? 'front' : 'back'].push([a, x]);
+            segs[db > 0 ? 'front' : 'back'].push([x, b]);
+            cut++;
+          } else segs[da + db >= 0 ? 'front' : 'back'].push([a, b]);
+        }
+        for (const side of ['front', 'back']) {
+          if (!segs[side].length) continue;
+          const lines = compactSide(r.pos, [], segs[side]);
+          const host = out[side][0];
+          if (host) {
+            const base = host.mesh.positions.length;
+            host.mesh = { ...host.mesh, positions: [...host.mesh.positions, ...lines.mesh.positions] };
+            host.wire = [...host.wire, ...lines.wire.map(([a, b]) => [a + base, b + base])];
+          } else out[side].push(lines);
+        }
+      }
+      if (!cut) throw new Error('the blade does not go through it');
+      return [...out.front, ...out.back];
+    };
+    let bladeBusy = false;
+    const bladeCut = () => {
+      const o = bladeObj();
+      const target = editing;
+      if (!o || !target || bladeBusy) return;
+      const F = o.origin.at, n = o.origin.up, u = o.bladeU;
+      const plane = { point: [...F], n: vnormz(vcross(u, n)) };
+      // how deep it goes: down through the whole object under its foot
+      let depth = 0;
+      for (const q of target.mesh.positions) depth = Math.max(depth, -vdot(vsub(q, F), n));
+      depth = Math.max(depth * 1.05, blade.L * 0.05);
+      const mesh0 = o.mesh;
+      const ms = 220;
+      bladeBusy = true;
+      const t0 = performance.now();
+      let done = false;
+      const step = (now) => {
+        const x = bladeObj();
+        if (!x) return void (bladeBusy = false);
+        const t = Math.min(1, (now - t0) / ms);
+        const k = t < 0.5 ? t * 2 : 2 - t * 2; // down, then up
+        const dn = n.map((c) => -c * depth * Math.sin((k * Math.PI) / 2));
+        x.mesh = { ...mesh0, positions: mesh0.positions.map((q) => vadd(q, dn)) };
+        if (t >= 0.5 && !done) {
+          done = true;
+          try {
+            const m = materials[ui.paint.current];
+            const pieces = bladeSplit(target, plane, { color: m.color, mat: m.name });
+            let made = [];
+            asOneStep(() => {
+              erase(target);
+              history.push(() => has(target) || restore(target));
+              made = pieces.map((p) => {
+                const c = create(`${target.name.startsWith('prism-') ? 'prism' : target.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, p.mesh);
+                const live1 = live(c) ?? c;
+                if (p.wire.length) live1.wire = p.wire;
+                return live1;
+              });
+            });
+            // on in the edit mode with the piece under the blade's foot (the first one else)
+            const under = made.find((p) => ggDown3(p.mesh, vadd(F, n.map((c) => c * blade.L)), n.map((c) => -c), blade.L * 2)) ?? made[0];
+            sawPts = [];
+            sel = emptySel();
+            editing = under;
+            if (bench) ((bench.origin = benchOrigin(editing)), bench.seen.push(editing.id));
+            blade.carrier = under.id;
+            blade.carrierMesh = under.mesh;
+            noteEdit(`blade: cut into ${made.length}; now editing ${editing.name} · . again cuts, 4: away`);
+          } catch (err) {
+            noteEdit(`blade: not cut (${err.message})`);
+          }
+        }
+        rebuild();
+        redraw();
+        if (t < 1) requestAnimationFrame(step);
+        else ((x.mesh = mesh0), rebuild(), redraw(), (bladeBusy = false));
+      };
+      requestAnimationFrame(step);
+    };
+    // `.` cuts (not while a G R S is typed: there it is a decimal point)
+    window.addEventListener('keydown', (e) => {
+      if (!blade || e.key !== '.' || xf || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      bladeCut();
+    }, true);
+    // the round /~ key (shown in VV): straight lines or free hand, as 7
+    gameHudEl.querySelector('.mid .vvkey').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hudPress('7');
+      gameHudEl.querySelector('.mid .vvkey').textContent = vv.straight ? '/' : '~';
+    });
     // the round gg key: the gizmo on the object under the cross (alone); with the gizmo on: off
     gameHudEl.querySelector('.mid .ggkey').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -11853,7 +12136,7 @@
         const { proto: _p, key: _k, level: _l, mesh: _m, ...rest } = now;
         return { ...rest, name: o.name, proto: key };
       };
-      const objects = allObjects().map((o) => {
+      const objects = allObjects().filter((o) => !o.temp).map((o) => {
         const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)) } } : {}) };
         const inst = instOut(o);
         if (inst) return { ...inst, ...extra };
@@ -12814,7 +13097,7 @@
           setHud(!off);
           return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
-        { names: ['store'], hint: 'the store beside the build (7); again: back', run: () => (toggleStore(), document.body.classList.contains('split') ? 'store: open' : 'store: closed') },
+        { names: ['store'], hint: 'the store beside the build (7); again: back', run: () => (STORE_OFF ? 'the store is off here' : (toggleStore(), document.body.classList.contains('split') ? 'store: open' : 'store: closed')) },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
         { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it)', choices: () => materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })), run: (a) => {
           ui.paint.current = Number(a);
@@ -17106,7 +17389,7 @@
       const keep = p.items[p.chosen];
       for (const it of p.items) if (it !== keep) mine.splice(mine.indexOf(it.obj), 1);
       const k = PLANET_M / (PLANET_ACROSS[keep.name] ?? 2);
-      const small = planetMesh({ ...keep, spin: 0 });
+      const small = planetMesh({ ...keep, spin: 0, at: [0, 0, 0], fall: null }); // (in the middle, wherever it stood in the row)
       keep.obj.mesh = { ...small, positions: small.positions.map((q) => q.map((c) => c * k)) };
       fit.center = fit.center.map((c) => c * k);
       fit.radius *= k;
@@ -17163,6 +17446,22 @@
     // file, its object count, a note, gif(): the turntable of what the camera shows as GIF bytes, or null, globe(): an empty scene becomes the globe with
     // random lands); `ready` may make this a viewer (?view does too: setViewOnly) and open a scene.
     const HOST = globalThis.SPIDER_HOST ?? null;
+    // in a host page (a Reddit post) the keys must come here, not to the page round it (there Esc closes the post): every press
+    // on the program (a button of the HUD too, whose presses keep the focus where it was) gives this page and the view the focus
+    if (HOST) {
+      const keepFocus = (e) => {
+        const t = e.target;
+        if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t?.isContentEditable) return;
+        try {
+          window.focus();
+        } catch {}
+        const a = document.activeElement;
+        if (!a || a === document.body || a === document.documentElement || a.closest?.('#gameHud')) stage.focus({ preventScroll: true });
+      };
+      window.addEventListener('pointerdown', keepFocus, true);
+      window.addEventListener('pointerup', keepFocus, true);
+      stage.focus({ preventScroll: true });
+    }
     const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly, gif: (o) => turntableGif(o), globe: () => randomGlobe() };
     for (const c of HOST?.commands ?? []) FIND_CMDS.push({ ...c, run: (a) => c.run(a, hostApi) });
     if (HOST) for (const c of FIND_CMDS) if (c.names[0] === 'hud') c.secret = true; // (it still works typed whole)
