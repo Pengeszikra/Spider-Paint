@@ -572,7 +572,7 @@
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
     /* the viewer (?view, a daily post): the HUD without its edit parts */
-    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], .mid [data-key="X"], .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
+    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], .mid [data-key="X"], .mid [data-key="H"], .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
     body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
     /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
     body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
@@ -591,7 +591,7 @@
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
     #gameHud { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); }
-    #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 346px; height: 128px; }
+    #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 398px; height: 128px; }
     #gameHud .mid button[data-shift] { font-size: 11px; letter-spacing: 0; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
@@ -632,7 +632,7 @@
       #gameHud .mid button[data-key='t'] { left: 90px; top: 4px; } #gameHud .mid button[data-key='Tab'] { left: 136px; top: 10px; }
       #gameHud .mid button[data-key='Escape'] { left: 0; top: 56px; } #gameHud .mid button[data-key='v'] { left: 46px; top: 50px; }
       #gameHud .mid button[data-key='0'] { left: 92px; top: 56px; } #gameHud .mid button[data-key=' '] { left: 136px; top: 62px; }
-      #gameHud .mid button[data-key='m'] { left: 46px; top: 106px; } #gameHud .mid button[data-key='X'] { left: 92px; top: 106px; font-size: 10px; }
+      #gameHud .mid button[data-key='m'] { left: 46px; top: 106px; } #gameHud .mid button[data-key='X'] { left: 92px; top: 106px; font-size: 10px; } #gameHud .mid button[data-key='H'] { left: 138px; top: 106px; font-size: 10px; }
     }
     /* the bottom (sticks, round keys) folds down, the swatches fold to the right */
     #gameHud button.fold { position: absolute; min-width: 0; width: 44px; height: 22px; padding: 0; border-radius: 11px; font-size: 12px; opacity: 0.8; }
@@ -864,7 +864,7 @@
     <p class="build"><span id="fps" title="Frames drawn in the last second (– while nothing moves: a still picture is not redrawn)">–</span> <span id="build" title="Build, YY.MM.DD.NNN">–</span></p>
   </header>
 
-  <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K the studio light. Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, H puts the move gizmo (helper) on the object under the cross with the world axes, the next H switches to the object's own axes, the third takes it off; drag an arrow to move the object; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" hidden role="status"><div class="orb" aria-hidden="true"><i></i><b></b><b></b><b></b></div><span>loading…</span><em id="loaderStep"></em><s id="loaderBar"><u></u></s></div><div id="workNote" hidden aria-live="polite"></div></main>
+  <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K the studio light. Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, Shift+H puts a random human on the surface under the cross; G G (with the HUD: the gg gizmo) handles a model at its origin, Ctrl+D copies it beside itself; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" hidden role="status"><div class="orb" aria-hidden="true"><i></i><b></b><b></b><b></b></div><span>loading…</span><em id="loaderStep"></em><s id="loaderBar"><u></u></s></div><div id="workNote" hidden aria-live="polite"></div></main>
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <input id="textBox" type="text" placeholder="text (Enter: make it, Esc: cancel)" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden>
@@ -5252,7 +5252,8 @@
         const color = brown();
         const mesh = standOn(scene, hit, { base: LEG.base, color });
         const made = create(`prism-${shortId()}`, mesh);
-        if (document.body.classList.contains('hud') && !editing) ggOn(made, hit.point, hit.normal); // (the HUD: the gg gizmo on it)
+        (live(made) ?? made).origin = { at: [...hit.point], up: vnormz(hit.normal) }; // (its origin: where it hit the surface)
+        if (document.body.classList.contains('hud') && !editing) ggOn(made); // (the HUD: the gg gizmo on it)
         return redraw();
       }
       if (!pointer || !cam?.at) return;
@@ -5887,7 +5888,7 @@
     const save = (obj, op) => col && enqueue(op, () => unsaved.delete(obj.id));
     // the stored document of an object; the lines drawn on it ride along
     const textPart = (o) => (o.text !== undefined ? { text: o.text, textFrame: o.textFrame } : {}); // a text model keeps its words and where they stand, so they can be fixed
-    const docOf = (o) => ({ name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.pickable === false ? { pickable: false } : {}), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...(o.group ? { group: o.group } : {}) });
+    const docOf = (o) => ({ name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.pickable === false ? { pickable: false } : {}), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...(o.group ? { group: o.group } : {}), ...(o.origin ? { origin: o.origin } : {}) });
     const shortId = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0'); // prism-{id}
     const uid = (name) => `${name}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const create = (name, mesh) => {
@@ -5901,8 +5902,55 @@
       rebuild();
       return obj;
     };
-    const change = (stale, mesh, wire = stale.wire) => {
+    // An object's origin ({ at, up }: the point it stands on and its up there; M prisms: where they hit the surface, the gg gizmo
+    // sits on it) goes with the object: a change that keeps its points carries it by the affine map the mesh made (4 points of the
+    // old mesh spread as far as they go, and where they went); a change with other points leaves it.
+    const originFollow = (obj, mesh) => {
+      const A0 = obj.mesh.positions;
+      const B0 = mesh.positions;
+      if (!obj.origin || A0 === B0 || A0.length !== B0.length || A0.length < 3) return;
+      const far = (from) => {
+        let best = 0, bd = -1;
+        A0.forEach((q, i) => {
+          const d = from(q);
+          if (d > bd) ((bd = d), (best = i));
+        });
+        return [best, bd];
+      };
+      const i0 = 0;
+      const [i1] = far((q) => Math.hypot(...vsub(q, A0[i0])));
+      const e1 = vsub(A0[i1], A0[i0]);
+      const l1 = Math.hypot(...e1);
+      if (l1 < 1e-12) return;
+      const [i2] = far((q) => Math.hypot(...vcross(e1, vsub(q, A0[i0]))) / l1);
+      const nA = vcross(e1, vsub(A0[i2], A0[i0]));
+      if (Math.hypot(...nA) < 1e-18) return;
+      const [i3, d3] = far((q) => Math.abs(vdot(nA, vsub(q, A0[i0]))));
+      const ea = [e1, vsub(A0[i2], A0[i0])];
+      const eb = [vsub(B0[i1], B0[i0]), vsub(B0[i2], B0[i0])];
+      if (d3 > 1e-9 * Math.hypot(...nA) * l1) ((ea[2] = vsub(A0[i3], A0[i0])), (eb[2] = vsub(B0[i3], B0[i0])));
+      else {
+        // flat: the normal is the third edge (its length kept in proportion)
+        const nB = vcross(eb[0], eb[1]);
+        const k = Math.sqrt(Math.hypot(...nB) / Math.hypot(...nA)) || 1;
+        ea[2] = vnormz(nA).map((c) => c * l1);
+        eb[2] = vnormz(nB).map((c) => c * l1 * k);
+      }
+      // M = EB · EA⁻¹ (columns: the edges)
+      const [a, b, c] = ea;
+      const det = vdot(a, vcross(b, c));
+      if (Math.abs(det) < 1e-18) return;
+      const inv = [vcross(b, c), vcross(c, a), vcross(a, b)].map((r) => r.map((x) => x / det)); // rows of EA⁻¹
+      const map = (v) => {
+        const k = inv.map((r) => vdot(r, v)); // v in the old edges
+        return [0, 1, 2].map((i) => eb[0][i] * k[0] + eb[1][i] * k[1] + eb[2][i] * k[2]);
+      };
+      obj.origin = { at: vadd(B0[i0], map(vsub(obj.origin.at, A0[i0]))), up: vnormz(map(obj.origin.up)) };
+    };
+    // a change without the rebuild (several objects at once: one rebuild after them)
+    const changeQuiet = (stale, mesh, wire = stale.wire) => {
       const obj = live(stale) ?? stale;
+      originFollow(obj, mesh);
       if (obj.inst) {
         const next = fitInst(obj.inst, mesh); // moved, turned about y or sized: still an instance; edited: an ordinary object
         if (next) obj.inst = next;
@@ -5916,6 +5964,9 @@
       obj.mesh = mesh;
       obj.wire = wire;
       if (obj.host) save(obj, () => col.doc(obj.id).set(docOf(obj)));
+    };
+    const change = (stale, mesh, wire = stale.wire) => {
+      changeQuiet(stale, mesh, wire);
       rebuild();
     };
     const remove = () => {
@@ -6242,7 +6293,7 @@
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
       loaderStep(`building ${raw.length} objects`);
       await new Promise((r) => requestAnimationFrame(() => r()));
-      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
+      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.origin ? { origin: o.origin } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
       // a scene may bring its own materials; the ones the palette lacks are added (and saved with a db)
       for (const m of extra ?? []) {
         if (materials.some((x) => x.name === m.name)) continue;
@@ -6271,6 +6322,7 @@
           if (o.skyLine) (live(made) ?? made).skyLine = o.skyLine;
           if (o.modular) (live(made) ?? made).modular = o.modular; // a member of a modular character (the character panel)
           if (o.asset) (live(made) ?? made).asset = o.asset; // an imported model's source, author and licence (/import)
+          if (Array.isArray(o.origin?.at) && Array.isArray(o.origin?.up)) (live(made) ?? made).origin = { at: [o.origin.at[0] + dx, o.origin.at[1], o.origin.at[2]], up: [...o.origin.up] }; // (its origin: where it stands)
         }),
       );
       // the joints: by the names of the objects just made
@@ -7227,6 +7279,11 @@
     const vsub = (a, b) => a.map((c, i) => c - b[i]);
     const vadd = (a, b) => a.map((c, i) => c + b[i]);
     const vdot = (a, b) => a.reduce((t, c, i) => t + c * b[i], 0);
+    const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const vnormz = (v) => {
+      const l = Math.hypot(...v) || 1;
+      return v.map((c) => c / l);
+    };
     // where the pointer ray meets the plane through p0 that faces the camera: free drawing in the air, vertex dragging
     // where the pointer's ray meets the plane through p0 (the plane facing the eye, or the one with the normal n: a surface a placed
     // model slides on; seen almost edge on, that falls back to the plane facing the eye)
@@ -9083,7 +9140,8 @@
       return { foot, n };
     };
     const placeGrabbed = (o, point, normal) => {
-      const { foot, n } = footOf(o.mesh, point, normal);
+      const own = (o.members ?? [o]).map((x) => live(x) ?? x).find((x) => x?.origin)?.origin; // (the model's origin, when it has one)
+      const { foot, n } = own ? { foot: [...own.at], n: vnormz(own.up) } : footOf(o.mesh, point, normal);
       startPlace(o, { foot, n, dist: Math.max(0.05, Math.hypot(...vsub(point, gcam.eye))) });
     };
     // the state the operation in progress leaves behind (where the foot went, which way is up now)
@@ -9215,6 +9273,7 @@
       redraw();
     };
     const duplicate = () => {
+      if (gg && !editing && !xf) return void ggDuplicate(); // (the gizmo's model: a copy beside it, the gizmo jumps onto it)
       const src = editing ?? pointedObject();
       if (!src) return;
       if (editing) leaveEdit();
@@ -9435,10 +9494,8 @@
             const mesh = { ...o.mesh, positions: o.mesh.positions.map((q) => turn(vsub(q, foot))) };
             parent.postMessage({ type: 'brush-place', name: o.name.replace(/-[a-z0-9]{4}$/, ''), mesh }, location.origin);
             noteEdit(`${o.name}: place it in the build`);
-          } else if (document.body.classList.contains('hud') && !o.members) {
-            const { foot, n } = footOf(o.mesh, g.point, g.normal);
-            ggOn(o, foot, n); // (the HUD: gg is the gizmo)
-          } else placeGrabbed(o, g.point, g.normal);
+          } else if (document.body.classList.contains('hud')) ggOn(o.members ?? o); // (the HUD: gg is the gizmo, on the model's origin)
+          else placeGrabbed(o, g.point, g.normal);
         }
         else if (e.key === 'ArrowUp' || e.key === 'PageUp') bevelSegments(1);
         else if (e.key === 'ArrowDown' || e.key === 'PageDown') bevelSegments(-1);
@@ -9731,6 +9788,7 @@
       light: { run: () => turnLight() },
       target: { run: () => travelTo(), once: true },
       gizmo: { run: () => toggleGizmo(), once: true },
+      human: { run: (e) => e.shiftKey && !editing && !viewOnly && ggHumanHere(), once: true },
       clean: { run: () => (ui.view.edges = !ui.view.edges) },
       undo: { run: () => undo() },
       delete: { run: () => remove() },
@@ -9739,7 +9797,7 @@
       orbit: { run: () => toggleOrbit(), once: true, plain: true },
       find: { run: () => openFind(), once: true, plain: true },
     };
-    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'studio', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'gizmo', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
+    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'studio', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
     const bindKey = (key, action) => (action ? (KEYMAP[key] = action) : delete KEYMAP[key]);
 
     // ---- Games (format '3draft-game', examples/*.game.json): a universe scene loaded as usual (the starship flies through it)
@@ -10382,7 +10440,7 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="enter" data-key="Enter">enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)" style="--x:298px;--y:40px">sh+X</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)" style="--x:298px;--y:40px">sh+X</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
@@ -10791,17 +10849,26 @@
     //   surfaces under the pointer (the foot goes there, the up turns to the normal)
     //   the dashed line up the normal to a small circle: ▲ ▼ = size (a tap: one step, a drag up / down: freely), the circle and its
     //   four arrows = balance (drag: the model leans round its foot; a tap on an arrow: a few degrees that way)
-    // On with: M (with the HUD) on the prism it puts down, a double tap on a model, G G with the HUD on. Off: Esc, Enter.
-    // Every drag is one undo step (U).
-    let gg = null; // { id, F: the foot, n: the up, u: an axis on the surface (turns with the model) }
+    // On with: M (with the HUD) on the prism it puts down, Shift+H on the random human it puts down, a double tap on a model, G G
+    // with the HUD on; Ctrl+D: a copy beside it (a human: another random human) and the gizmo jumps onto it. Off: Esc, Enter.
+    // It sits on the model's origin (obj.origin: { at, up }, kept with the model); a model without one gets it at the middle of its
+    // bottom, up being up. A group (a character, a Ctrl+G group) is handled as one. Every drag is one undo step (U).
+    let gg = null; // { ids, name, F: the foot, n: the up, u: an axis on the surface (turns with the model) }
     let ggTapT = 0; // (the double tap that turned it on: the dblclick waits)
     let ggDrag = null;
-    const ggObj = () => (gg ? allObjects().find((o) => o.id === gg.id) ?? null : null);
-    const vnormz = (v) => {
-      const l = Math.hypot(...v) || 1;
-      return v.map((c) => c / l);
+    const ggMembers = () => (gg ? gg.ids.map((id) => allObjects().find((o) => o.id === id)).filter(Boolean) : []);
+    let ggGroupMemo = { meshes: [], obj: null };
+    const ggObj = () => {
+      const ms = ggMembers();
+      if (!ms.length) return null;
+      if (ms.length === 1) return ms[0];
+      const m = ggGroupMemo;
+      if (m.obj && m.meshes.length === ms.length && ms.every((o, i) => o.mesh === m.meshes[i])) return m.obj;
+      ggGroupMemo = { meshes: ms.map((o) => o.mesh), obj: { id: 'gg', name: gg.name, mesh: merge(...ms.map((o) => o.mesh)), members: ms } };
+      return ggGroupMemo.obj;
     };
-    const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    // what the gizmo takes for a model: its group (a character, a Ctrl+G group) or itself
+    const ggTargetOf = (o) => (o?.group ? allObjects().filter((x) => x.group === o.group) : o ? [o] : []);
     const rotAbout = (axis, a) => {
       const k = vnormz(axis);
       const cs = Math.cos(a);
@@ -10821,24 +10888,32 @@
       }
       return vnormz(p);
     };
-    const ggOn = (o, foot, normal) => {
-      if (!o || viewOnly || editing) return;
+    // the origin of a model (or of its group): its own, or the middle of its bottom with up up (and kept from then on)
+    const originOf = (members) => {
+      const own = members.find((o) => o.origin)?.origin;
+      if (own) return { at: [...own.at], up: vnormz(own.up) };
+      const P = members.flatMap((o) => o.mesh.positions);
+      if (!P.length) return { at: [0, 0, 0], up: [0, 1, 0] };
+      const lo = [0, 1, 2].map((a) => Math.min(...P.map((q) => q[a])));
+      const hi = [0, 1, 2].map((a) => Math.max(...P.map((q) => q[a])));
+      return { at: [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], up: [0, 1, 0] };
+    };
+    const ggSetOrigin = (members, F, n) => {
+      for (const o of members) o.origin = { at: [...F], up: [...n] };
+    };
+    // the gizmo on a model (an object, or a list: its group) at its origin, or at `foot` / `normal` (then that is its origin)
+    const ggOn = (target, foot, normal) => {
+      const members = (Array.isArray(target) ? target : ggTargetOf(target)).map((o) => live(o) ?? o).filter(Boolean);
+      if (!members.length || viewOnly || editing) return;
       if (picking) armPick(false);
       if (paintMode) hudPaintMode(false);
-      let F = foot;
-      let n = normal;
-      if (!F || !n) {
-        // no surface given: standing on its lowest point, up is up
-        const P = o.mesh.positions;
-        const lo = [0, 1, 2].map((a) => Math.min(...P.map((q) => q[a])));
-        const hi = [0, 1, 2].map((a) => Math.max(...P.map((q) => q[a])));
-        F = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
-        n = [0, 1, 0];
-      }
-      n = vnormz(n);
-      gg = { id: o.id, F: [...F], n, u: ggPerp(n, null) };
+      const or = foot && normal ? { at: [...foot], up: vnormz(normal) } : originOf(members);
+      ggSetOrigin(members, or.at, or.up);
+      const name = members[0].group ?? members[0].name ?? '';
+      gg = { ids: members.map((o) => o.id), name, F: or.at, n: or.up, u: ggPerp(or.up, gg && gg.u) };
+      ggGroupMemo = { meshes: [], obj: null };
       ggSvg.style.display = 'block';
-      noteObj(`gg ${o.name ?? ''}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Esc`);
+      noteObj(`gg ${name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · Esc`);
       hudModes();
       ggLoop();
     };
@@ -11073,9 +11148,14 @@
     };
     const ggApply = (fn) => {
       const d = ggDrag;
-      const o = ggObj();
-      if (!d || !o) return;
-      change(o, { ...d.mesh0, positions: d.mesh0.positions.map(fn) });
+      if (!d || !gg) return;
+      const byId = new Map(ggMembers().map((o) => [o.id, o]));
+      for (const [id, m0] of d.meshes0) {
+        const o = byId.get(id);
+        if (o) changeQuiet(o, { ...m0, positions: m0.positions.map(fn) });
+      }
+      ggSetOrigin([...byId.values()], gg.F, gg.n);
+      rebuild();
       redraw();
     };
     // the handle nearest the pointer, if one is near enough (a finger: 52 px, a mouse or pen: 30 px); on a tie the most wanted
@@ -11115,10 +11195,11 @@
       const { kind, k } = h;
       const { R, top, w } = ggFrame(o);
       const camF = gcam ? vnormz(vsub(top, gcam.eye)) : gg.n;
-      ggDrag = { id: e.pointerId, kind, k, arrow: h.arrow, x: e.clientX, y: e.clientY, moved: false, mesh0: o.mesh, F0: [...gg.F], n0: [...gg.n], u0: [...gg.u], w0: w, R, top0: top, camF };
+      ggDrag = { id: e.pointerId, kind, k, arrow: h.arrow, x: e.clientX, y: e.clientY, moved: false, mesh0: o.mesh, meshes0: ggMembers().map((m) => [m.id, m.mesh]), F0: [...gg.F], n0: [...gg.n], u0: [...gg.u], w0: w, R, top0: top, camF };
       if (kind === 'move' || kind === 'rotate' || kind === 'slide') ggDrag.P0 = ggOnPlane(e, gg.F, gg.n);
       if (kind === 'tilt') ggDrag.P0 = ggOnPlane(e, top, camF);
-      ggDrag.rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => owner(i)?.id !== gg.id) };
+      const ids = new Set(gg.ids);
+      ggDrag.rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => !ids.has(owner(i)?.id)) };
       ggDrag.reach = Math.max(ggSize(o).h, R) * 1.5; // (how far above and below the foot the surface is looked for)
     };
     const ggMove = (e) => {
@@ -11203,16 +11284,20 @@
         }
         ggDrag = null;
       }
-      const after = ggObj();
-      if (!after || after.mesh === d.mesh0) return;
-      // one undo step: the model and the gizmo's foot / up go back
-      const { mesh0, F0, n0, u0 } = d;
-      const id = o.id;
+      const now = new Map(ggMembers().map((x) => [x.id, x]));
+      if (!d.meshes0.some(([id, m0]) => now.get(id) && now.get(id).mesh !== m0)) return;
+      // one undo step: the model (every member) and the gizmo's foot / up go back
+      const { meshes0, F0, n0, u0 } = d;
+      const key = gg.ids.join();
       history.push(() => {
-        const x = allObjects().find((q) => q.id === id);
-        if (!x) return;
-        change(x, mesh0);
-        if (gg && gg.id === id) Object.assign(gg, { F: F0, n: n0, u: u0 });
+        const back = [];
+        for (const [id, m0] of meshes0) {
+          const x = allObjects().find((q) => q.id === id);
+          if (x) (changeQuiet(x, m0), back.push(x));
+        }
+        ggSetOrigin(back, F0, n0);
+        rebuild();
+        if (gg && gg.ids.join() === key) Object.assign(gg, { F: F0, n: n0, u: u0 });
       });
     };
     // the grab goes to the gizmo before the view sees it (a capturing listener on the view); off the handles the view does as always
@@ -11244,6 +11329,75 @@
       e.stopImmediatePropagation();
       ggOff();
     }, true);
+    // a random human (a modular character, never a robot) standing at `foot` on a surface whose up is `up`, facing the eye; the gizmo
+    // goes on it (one undo step)
+    const ggHuman = async (foot, up = [0, 1, 0]) => {
+      try {
+        await mcReady();
+      } catch (e) {
+        return noteObj(`characters: ${e.message}`);
+      }
+      const spec = mc.compose.randomSelection(mc.lib, Math.random, false);
+      const eye = eyeNow();
+      const face = Math.atan2(eye[0] - foot[0], eye[2] - foot[2]);
+      const group = `human-${shortId()}`;
+      const n = vnormz(up);
+      const members = asOneStep(() => {
+        const ms = mcCreate(spec, group, { at: foot, yaw: face, scale: 1 });
+        if (vdot(n, [0, 1, 0]) < 0.9999) {
+          const turn = turnBetween([0, 1, 0], n); // (on a wall, a slope: it stands out of it)
+          for (const m of ms) changeQuiet(m, { ...m.mesh, positions: m.mesh.positions.map((q) => vadd(foot, turn(vsub(q, foot)))) });
+        }
+        return ms;
+      });
+      rebuild();
+      if (document.body.classList.contains('hud')) ggOn(members, foot, n);
+      else ggSetOrigin(members, foot, n);
+      redraw();
+      return members;
+    };
+    // Shift+H: on the surface under the cross, or in front of the camera over empty space
+    const ggHumanHere = () => {
+      if (hit) return ggHuman([...hit.point], hit.normal);
+      let foot = [...fit.center];
+      if (cam?.at) {
+        const { origin, dir } = ray(cam, cam.at.x, cam.at.y);
+        foot = origin.map((c, i) => c + dir[i] * orbitDist(fit.radius) * 0.6);
+      }
+      return ggHuman(foot, [0, 1, 0]);
+    };
+    // Ctrl+D with the gizmo: beside the model (along its ring's first arrow, on the surface there) a copy of it, a human: another
+    // random human; the gizmo jumps onto the new one
+    const ggDuplicate = () => {
+      const ms = ggMembers();
+      const o = ggObj();
+      if (!ms.length || !o) return;
+      const { h, w } = ggSize(o);
+      const at = vadd(gg.F, gg.u.map((c) => c * w * 2.6));
+      const reach = Math.max(h, w) * 1.5;
+      const ids = new Set(gg.ids);
+      const rest = { positions: scene.positions, faces: scene.faces.filter((_, i) => !ids.has(owner(i)?.id)) };
+      const s = ggDown3(rest, vadd(at, gg.n.map((c) => c * reach)), gg.n.map((c) => -c), reach * 2);
+      const foot = s ? s.point : at;
+      const up = s ? s.normal : gg.n;
+      if (ms.some((m) => m.modular)) return void ggHuman(foot, up);
+      const F = gg.F;
+      const turn = turnBetween(gg.n, up);
+      const move = (q) => vadd(foot, turn(vsub(q, F)));
+      const group = ms[0].group ? `${ms[0].group.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}` : null;
+      const copies = asOneStep(() =>
+        ms.map((m) => {
+          const c = create(`${m.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m.mesh, positions: m.mesh.positions.map(move), faces: m.mesh.faces.map((f) => ({ ...f, v: [...f.v] })) });
+          const made = live(c) ?? c;
+          if (group) made.group = group;
+          if (m.wire?.length) made.wire = structuredClone(m.wire);
+          return made;
+        }),
+      );
+      rebuild();
+      ggOn(copies, foot, up);
+      redraw();
+    };
     // a double tap (a double click) on a model, with the HUD on, outside the edit mode: the gizmo on it, standing on the side
     // opposite the tapped point
     let ggTap = null;
@@ -11260,10 +11414,9 @@
       pointer = { x: e.clientX, y: e.clientY };
       if (e.pointerType !== 'mouse' && !xrState.session) draw();
       const o = hitObj();
-      if (!o || !hit || o.members) return;
+      if (!o || o.members) return;
       ggTapT = now;
-      const { foot, n } = footOf(o.mesh, hit.point, hit.normal);
-      ggOn(o, foot, n);
+      ggOn(o); // (on its origin)
     });
     // a host page (spider-diorama): the HUD from the start (the classic bars only with /hud off, not offered there)
     if (globalThis.SPIDER_HOST) setHud(true);
@@ -11390,7 +11543,7 @@
       g: { cap: 'G', sub: 'grab', cat: 'red', text: 'Grab the target (T) or the object under the cross with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels. Ctrl+D first makes a copy and grabs that.', edit: 'Grab: moves the selection with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels.' },
       9: { cap: '9', sub: 'gpu', cat: 'teal', text: 'Switch between the SVG view and the WebGPU view.' },
       j: { cap: 'J', sub: 'pose', cat: 'red', text: 'Pose mode on the figure under the cross (or the target): 1 rest, 2 T, 3 wave, 4 sit, 5 phone, 6 walk, 7 run; Enter keeps the pose (one U takes it back), J or Esc leaves and the figure goes back as it was.' },
-      h: { cap: 'H', sub: 'gizmo', cat: 'red', text: 'Move gizmo on the object under the cross: 1st H world axes, 2nd H its own axes, 3rd H off. Drag an arrow to move it.' },
+      h: { cap: 'H', sub: 'human', cat: 'red', text: 'Shift+H: a random human on the surface under the cross (in front of the camera over empty space), with the gg gizmo on it (with the HUD); Ctrl+D then puts another random human beside it.' },
       ';': { cap: ';', sub: 'freeze', title: '; (é on a Hungarian keyboard)', cat: 'teal', text: 'Freeze: everything that moves stands still (flying, orbiting, dragging the view), so the cursor can work. The speed is kept; the key again carries on with it.' },
       k: { cap: 'K', sub: 'studio', cat: 'teal', text: 'Studio light: key, fill and rim light that follow the camera.' },
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
@@ -11581,7 +11734,7 @@
         return { ...rest, name: o.name, proto: key };
       };
       const objects = allObjects().map((o) => {
-        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}) };
+        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)) } } : {}) };
         const inst = instOut(o);
         if (inst) return { ...inst, ...extra };
         return { name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...extra };
