@@ -64,6 +64,10 @@ With a **target**, W A S D R F move the camera round and towards the target inst
 
 The Enter box takes commands too: see [Commands](commands.md).
 
+## Speed on a big ground
+
+On the ground (not in a star map) the flying pace grows with the height over the nearest surface: below about 20 m it is as it always was, higher up in proportion, so a world kilometres across is crossed in seconds and the pace falls off as the ground comes near. The planet choice's bases are their true size: 4.2 km across (`?planet_m=…` sets another, 1 m to 100 km); a human (Shift+H) is 1.75 m on it.
+
 ## The HUD (/hud)
 
 `/hud` puts a HUD over the view (`/hud off` takes it away; the browser keeps the choice). It is its own layer: the touch pad and the console are hidden while it is on. Its buttons are see-through, only their rim and label show, in an ink that reads on the background colour.

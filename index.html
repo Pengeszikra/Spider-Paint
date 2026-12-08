@@ -1987,7 +1987,40 @@
       fit.center = eye.map((c, i) => c + f[i] * d);
       fit.dist = d;
     };
-    const unitNow = () => UNIT * (space() ? spaceScale : 1);
+    // On the ground (not a star map) the pace grows with the height over the nearest surface: below GROUND_REF metres it is as it
+    // always was (a room, a table), above it in proportion (a 4 km world crossed in seconds, slowing down as the ground comes near,
+    // as in a map program). The height is measured to the objects' bounding boxes (never more than the true height: it only errs slow).
+    const GROUND_REF = 20;
+    let groundMemo = { key: '', s: 1 };
+    const groundScale = () => {
+      if (space() || drive() || game) return 1;
+      const e = eyeNow();
+      const key = `${e[0]}|${e[1]}|${e[2]}|${owners.length}`;
+      if (key === groundMemo.key) return groundMemo.s;
+      let d = Infinity;
+      for (const o of allObjects()) {
+        if (o.pickable === false || !o.mesh.positions.length) continue;
+        const b = groundBox(o.mesh);
+        const q = [0, 1, 2].map((k) => Math.max(b.lo[k] - e[k], 0, e[k] - b.hi[k]));
+        d = Math.min(d, Math.hypot(...q));
+        if (d === 0) break;
+      }
+      const s = Number.isFinite(d) ? Math.min(1e4, Math.max(1, d / GROUND_REF)) : 1;
+      groundMemo = { key, s };
+      return s;
+    };
+    const boxMemo = new WeakMap();
+    const groundBox = (mesh) => {
+      let b = boxMemo.get(mesh);
+      if (!b) {
+        const lo = [Infinity, Infinity, Infinity];
+        const hi = [-Infinity, -Infinity, -Infinity];
+        for (const q of mesh.positions) for (let k = 0; k < 3; k++) ((lo[k] = Math.min(lo[k], q[k])), (hi[k] = Math.max(hi[k], q[k])));
+        boxMemo.set(mesh, (b = { lo, hi }));
+      }
+      return b;
+    };
+    const unitNow = () => UNIT * (space() ? spaceScale : groundScale());
     const shipVelocity = () => {
       const { forward, right, up } = shipBasis();
       const U = unitNow();
@@ -17009,18 +17042,34 @@
       // the fallen ones gone (out of the view, or after a while): the chosen one stays, centred, and the tools come
       if (p.chosen >= 0 && p.items.every((it, j) => j === p.chosen || (it.fall && (it.at[1] < -14 || p.t > 3.2)))) planetDone();
     };
+    // The chosen base at its true size (brute force: one mesh, no tiles): PLANET_M metres across, the Globe a quad sphere, the Flat
+    // Earth a disc, the Cube a cube; the camera is scaled with it, so the picture does not jump, only the world under it grew.
+    // ?planet_m=… sets another size (1 m … 100 km) for trying.
+    const PLANET_M = (() => {
+      const v = Number(new URLSearchParams(location.search).get('planet_m'));
+      return Number.isFinite(v) && v >= 1 && v <= 1e5 ? v : 4200;
+    })();
+    const PLANET_ACROSS = { Globe: 2, 'Flat Earth': 2.5, Cube: 1.7 }; // (the choice's sizes across, in its own units)
     const planetDone = () => {
       const p = planet;
       const keep = p.items[p.chosen];
       for (const it of p.items) if (it !== keep) mine.splice(mine.indexOf(it.obj), 1);
-      keep.obj.mesh = planetMesh({ ...keep, spin: 0 });
+      const k = PLANET_M / (PLANET_ACROSS[keep.name] ?? 2);
+      const small = planetMesh({ ...keep, spin: 0 });
+      keep.obj.mesh = { ...small, positions: small.positions.map((q) => q.map((c) => c * k)) };
+      fit.center = fit.center.map((c) => c * k);
+      fit.radius *= k;
+      if (fit.dist !== undefined) fit.dist *= k;
+      travel = null;
       planet = null;
       p.el.remove();
       document.body.classList.remove('planet');
       history.length = 0;
       rebuild();
       clearPin();
-      setPin(frontBall(), 'key'); // the orbit mode (0): round it, in the middle
+      // the orbit mode (0): round it, in the middle; its ball as big as the base's middle (not its bounding ball: a cube's corners
+      // would keep the camera where it is), so W comes down to its surface
+      setPin({ center: [0, 0, 0], radius: PLANET_M / 2 }, 'key');
       setHud(true);
       redraw();
     };
