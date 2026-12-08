@@ -17042,12 +17042,12 @@
       // the fallen ones gone (out of the view, or after a while): the chosen one stays, centred, and the tools come
       if (p.chosen >= 0 && p.items.every((it, j) => j === p.chosen || (it.fall && (it.at[1] < -14 || p.t > 3.2)))) planetDone();
     };
-    // The chosen base at its true size (brute force: one mesh, no tiles): PLANET_M metres across (42 m: a 4.2 km one made a human hopelessly small to work with), the Globe a quad sphere, the Flat
+    // The chosen base at its true size (brute force: one mesh, no tiles): PLANET_M metres across (21 m: a 4.2 km one made a human hopelessly small to work with), the Globe a quad sphere, the Flat
     // Earth a disc, the Cube a cube; the camera is scaled with it, so the picture does not jump, only the world under it grew.
     // ?planet_m=… sets another size (1 m … 100 km) for trying.
     const PLANET_M = (() => {
       const v = Number(new URLSearchParams(location.search).get('planet_m'));
-      return Number.isFinite(v) && v >= 1 && v <= 1e5 ? v : 42;
+      return Number.isFinite(v) && v >= 1 && v <= 1e5 ? v : 21;
     })();
     const PLANET_ACROSS = { Globe: 2, 'Flat Earth': 2.5, Cube: 1.7 }; // (the choice's sizes across, in its own units)
     const planetDone = () => {
@@ -17069,7 +17069,11 @@
       clearPin();
       // the orbit mode (0): round it, in the middle; its ball as big as the base's middle (not its bounding ball: a cube's corners
       // would keep the camera where it is), so W comes down to its surface
-      setPin({ center: [0, 0, 0], radius: PLANET_M / 2 }, 'key');
+      setPin({ center: [0, 0, 0], radius: PLANET_M / 2 }, 'key', false);
+      // then the camera comes in until the whole base fills the view (keeping the way it looks)
+      focused = true;
+      const ov = overview();
+      goTo({ center: ov.center, radius: ov.radius * 1.9, yaw, pitch }); // (room round it: the HUD's keys and sticks sit over the view's edges)
       setHud(true);
       redraw();
     };
