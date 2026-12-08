@@ -17875,6 +17875,32 @@
     }
     const hostApi = { scene: (name = 'scene') => sceneFile(name, { plain: true }), objects: () => allObjects().length, note: (t) => sceneNote(t), viewOnly: () => viewOnly, gif: (o) => turntableGif(o), globe: () => randomGlobe() };
     for (const c of HOST?.commands ?? []) FIND_CMDS.push({ ...c, run: (a) => c.run(a, hostApi) });
+    // Spider-Diorama outside Reddit (?diorama: the HUD, the planet choice): /daily cannot post, so it makes the same card the
+    // Reddit post gets, the turntable of what the camera shows (an empty scene: the globe with random lands), and downloads it
+    const DIORAMA = !HOST && /[?&]diorama\b/.test(location.search);
+    if (DIORAMA) {
+      setHud(true);
+      FIND_CMDS.push({
+        names: ['daily'],
+        free: true,
+        hint: 'Spider-Diorama: the turntable of this world as an animated GIF (on Reddit /daily posts it to the subreddit) · /daily <title>',
+        run: async (a) => {
+          let whole = false;
+          if (!allObjects().length) ((await randomGlobe()), (whole = true));
+          sceneNote('daily: drawing the turntable…');
+          const bytes = await turntableGif({ size: 480, frames: 96, seconds: 6, whole });
+          if (!bytes) return 'daily: nothing in view to turn round';
+          const name = (String(a ?? '').trim() || 'spider-diorama').toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'spider-diorama';
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+          const el = Object.assign(document.createElement('a'), { href: url, download: `${name}.gif` });
+          document.body.append(el);
+          el.click();
+          el.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          return `daily: ${name}.gif downloaded (on Reddit, /daily posts your world to r/spider_diorama_dev)`;
+        },
+      });
+    }
     if (HOST) for (const c of FIND_CMDS) if (c.names[0] === 'hud') c.secret = true; // (it still works typed whole)
     // the HUD's /daily key (when the host page has the command): the command box opens with /daily typed, a title may follow
     {
@@ -17894,7 +17920,7 @@
       }
     }
     if (viewOnly) setViewOnly(true);
-    if (/[?&]planet\b/.test(location.search) && !viewOnly) startPlanet();
+    if (/[?&](planet|diorama)\b/.test(location.search) && !viewOnly) startPlanet();
     HOST?.ready?.then(async (r) => {
       if (r?.viewOnly) setViewOnly(true);
       if (r?.scene) await loadScene(r.scene, true);
