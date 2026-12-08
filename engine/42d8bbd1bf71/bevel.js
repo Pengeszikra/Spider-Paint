@@ -79,22 +79,29 @@ export const bevel = (mesh, lines, width, segments = 1) => {
     // the corner of every face at every beveled point sits on the offset lines: P = v + w / sin * (b_i u_(i+1) + b_(i+1) u_i)
     const geo = new Map();
     let limit = Infinity;
-    for (const [v, { ns }] of fans) {
+    for (const [v, { ns, fs }] of fans) {
         const k = ns.length;
         const u = ns.map((n) => norm(sub(P0[n], P0[v])));
         const l = ns.map((n) => len(sub(P0[n], P0[v])));
         const b = ns.map((n) => (isB(v, n) ? 1 : 0));
-        const sin = ns.map((_, i) => len(cross(u[i], u[(i + 1) % k])));
+        // the sine of each face's corner angle, signed by the face's own normal: a reflex (concave) corner has a negative one, so its
+        // corner point (where the offset lines meet) lands on the right side of the line, not mirrored out of the face
+        const sin = ns.map((_, i) => {
+            const c = cross(u[(i + 1) % k], u[i]);
+            const n = norm(newell(F[fs[i]].v.map((x) => P0[x])));
+            const s = len(c);
+            return dot(c, n) < 0 ? -s : s;
+        });
         for (let i = 0; i < k; i++) {
             const j = (i + 1) % k;
             if (!b[i] && !b[j])
                 continue;
-            if (sin[i] < 1e-3)
+            if (Math.abs(sin[i]) < 1e-3)
                 throw new Error('a line ends where a face goes straight on: bevel from another line');
             if (b[i])
-                limit = Math.min(limit, 0.45 * sin[i] * l[j]);
+                limit = Math.min(limit, 0.45 * Math.abs(sin[i]) * l[j]);
             if (b[j])
-                limit = Math.min(limit, 0.45 * sin[i] * l[i]);
+                limit = Math.min(limit, 0.45 * Math.abs(sin[i]) * l[i]);
         }
         geo.set(v, { u, sin, b, l });
     }
@@ -164,6 +171,7 @@ export const bevel = (mesh, lines, width, segments = 1) => {
     }
     // the corner patches, and the one face that takes a corner in (a point with a single untouched face is cut off)
     const replace = new Map(); // "face,v" -> the points that stand where v was
+    const patches = []; // { loop, from, v }: turned and added after the other faces (their edges say which way a patch goes round)
     for (const [v, { ns, fs }] of fans) {
         const { b } = geo.get(v);
         const k = ns.length;
@@ -183,32 +191,9 @@ export const bevel = (mesh, lines, width, segments = 1) => {
             replace.set(`${fs[untouched[0]]},${v}`, around.reverse());
             continue;
         }
-        const want = fs.reduce((t, f) => add(t, faceNormal(f)), [0, 0, 0]);
         if (new Set(loop).size < 3)
             continue;
-        const nrm = norm(newell(loop.map((i) => P[i])));
-        let convex = true;
-        for (let i = 0; i < loop.length; i++) {
-            const p = P[loop[i]];
-            const q = P[loop[(i + 1) % loop.length]];
-            const r = P[loop[(i + 2) % loop.length]];
-            if (dot(cross(sub(q, p), sub(r, q)), nrm) < -1e-9 * scaleOf * scaleOf)
-                convex = false;
-        }
-        const from = fs[0];
-        if (convex)
-            addFace(loop, want, from);
-        else {
-            // the whole ring is turned the right way once: a sliver triangle has no reliable normal of its own
-            const ccw = dot(newell(loop.map((i) => P[i])), want) < 0 ? [...loop].reverse() : loop;
-            const hub = ccw.includes(v) ? ccw.indexOf(v) : 0;
-            const f = F[from];
-            for (let i = 1; i + 1 < ccw.length; i++) {
-                const t = [ccw[hub], ccw[(hub + i) % ccw.length], ccw[(hub + i + 1) % ccw.length]];
-                if (new Set(t).size === 3)
-                    out.push({ v: t, ...(f.color ? { color: f.color } : {}), ...(f.mat ? { mat: f.mat } : {}) });
-            }
-        }
+        patches.push({ loop, from: fs[0], v, want: fs.reduce((t, f) => add(t, faceNormal(f)), [0, 0, 0]) });
     }
     // the old faces, with their corners at beveled points replaced
     const dist = (p, v) => len(sub(P[p], P0[v]));
@@ -242,6 +227,86 @@ export const bevel = (mesh, lines, width, segments = 1) => {
         }
         return { ...f, v: list.filter((p, i) => p !== list[(i + 1) % list.length]) };
     });
+    // the patches: each goes round the other way to the faces it borders (a shared line runs once each way); only when no line
+    // tells (nothing borders it yet) the average normal of the faces round the point decides
+    const directed = new Set();
+    for (const f of [...faces, ...out])
+        f.v.forEach((a, k) => directed.add(`${a},${f.v[(k + 1) % f.v.length]}`));
+    for (const { loop, from, v, want } of patches) {
+        let vote = 0;
+        loop.forEach((a, k) => {
+            const b2 = loop[(k + 1) % loop.length];
+            if (directed.has(`${a},${b2}`))
+                vote -= 1; // (that way is taken: this one must go the other)
+            if (directed.has(`${b2},${a}`))
+                vote += 1;
+        });
+        const ccw = vote < 0 || (vote === 0 && dot(newell(loop.map((i) => P[i])), want) < 0) ? [...loop].reverse() : loop;
+        // a patch with no area (the bevelled line runs on where two faces lie flat, so the ring is a straight run through the point):
+        // its points join the face across its longest side instead (the strip gets the point the unbevelled line still needs)
+        if (len(newell(ccw.map((i) => P[i]))) < 1e-9 * scaleOf * scaleOf) {
+            let best = -1;
+            let bestLen = -1;
+            ccw.forEach((a, k) => {
+                const d = len(sub(P[ccw[(k + 1) % ccw.length]], P[a]));
+                if (d > bestLen) {
+                    bestLen = d;
+                    best = k;
+                }
+            });
+            const a = ccw[best];
+            const b2 = ccw[(best + 1) % ccw.length];
+            const chain = [];
+            for (let k = 2; k < ccw.length; k++)
+                chain.push(ccw[(best + k) % ccw.length]);
+            const host = [...faces, ...out].find((f) => f.v.some((x, k) => x === b2 && f.v[(k + 1) % f.v.length] === a));
+            if (host) {
+                const k = host.v.indexOf(b2);
+                host.v.splice(k + 1, 0, ...chain);
+                ccw.forEach((x, k2) => directed.add(`${x},${ccw[(k2 + 1) % ccw.length]}`));
+                continue;
+            }
+        }
+        const nrm = norm(newell(ccw.map((i) => P[i])));
+        let convex = true;
+        for (let i = 0; i < ccw.length; i++) {
+            const p = P[ccw[i]];
+            const q = P[ccw[(i + 1) % ccw.length]];
+            const r = P[ccw[(i + 2) % ccw.length]];
+            if (dot(cross(sub(q, p), sub(r, q)), nrm) < -1e-9 * scaleOf * scaleOf)
+                convex = false;
+        }
+        // a ring that does not lie in one plane (5+ lines at a point, some of them flat) is cut into triangles: picking needs flat faces
+        const c0 = P[ccw[0]];
+        if (ccw.some((i) => Math.abs(dot(sub(P[i], c0), nrm)) > 1e-6 * scaleOf))
+            convex = false;
+        const f = F[from];
+        const style = { ...(f.color ? { color: f.color } : {}), ...(f.mat ? { mat: f.mat } : {}) };
+        if (convex)
+            out.push({ v: ccw, ...style });
+        else if (ccw.includes(v)) {
+            // the point itself stays (an unbevelled line goes on from it): a fan from it
+            const hub = ccw.indexOf(v);
+            for (let i = 1; i + 1 < ccw.length; i++) {
+                const t = [ccw[hub], ccw[(hub + i) % ccw.length], ccw[(hub + i + 1) % ccw.length]];
+                if (new Set(t).size === 3)
+                    out.push({ v: t, ...style });
+            }
+        }
+        else {
+            // a fan from a pole in the middle of the ring (a fan from one of its own points folds through the strips where convex and
+            // concave lines meet); with segments the pole is lifted toward the old corner so the patch rounds like the profiles
+            const mid = ccw.reduce((t, i) => add(t, P[i]), [0, 0, 0]).map((c) => c / ccw.length);
+            const lift = segments > 1 ? 0.3 : 0;
+            const hub = pt(add(mid, scale(sub(P0[v], mid), lift)));
+            for (let i = 0; i < ccw.length; i++) {
+                const t = [hub, ccw[i], ccw[(i + 1) % ccw.length]];
+                if (new Set(t).size === 3)
+                    out.push({ v: t, ...style });
+            }
+        }
+        ccw.forEach((a, k) => directed.add(`${a},${ccw[(k + 1) % ccw.length]}`));
+    }
     // drop the points nothing uses any more
     const all = [...faces, ...out];
     const used = new Set();
