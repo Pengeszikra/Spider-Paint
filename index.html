@@ -11047,6 +11047,30 @@
       }
       return best;
     };
+    // The surface for a foot that would go to `at` (on the plane it stood on): what is under it along the up (a step up or down);
+    // past the edge of what it stood on: round the edge, onto the side, as far down as it went past it (the way stays as long as
+    // the drag); null: no surface near.
+    const ggSurf = (d, at) => {
+      const { F0, n0 } = d;
+      const down = n0.map((c) => -c);
+      const h = ggDown3(d.rest, vadd(at, n0.map((c) => c * d.reach)), down, d.reach * 2);
+      if (h) {
+        const drop = vdot(vsub(at, h.point), n0); // (how far down from the plane it went)
+        if (drop < d.reach * 0.35 || !d.edge) {
+          d.edge = { point: h.point }; // (the last spot found on a top: the edge is past it)
+          return h;
+        }
+      }
+      if (!d.edge) d.edge = { point: F0 };
+      // round the edge: from the last spot on the top, out along the plane, then down the side by the distance gone past it
+      const out = vsub(at, d.edge.point);
+      const flat = vsub(out, n0.map((c) => c * vdot(out, n0)));
+      const o = Math.hypot(...flat);
+      if (o < 1e-6) return h;
+      const dir = flat.map((c) => c / o);
+      const wrap = ggDown3(d.rest, vsub(at, n0.map((c) => c * o)), dir.map((c) => -c), o * 2 + d.reach);
+      return wrap ?? h;
+    };
     const ggApply = (fn) => {
       const d = ggDrag;
       const o = ggObj();
@@ -11104,45 +11128,37 @@
       if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
       d.moved = true;
       const { F0, n0, u0, w0 } = d;
+      // the model stands with its foot on `h` ({ point, normal }), or, with no surface, is only shifted to `at` on the plane
+      const ggStand = (h, at) => {
+        if (h) {
+          const turn = turnBetween(n0, h.normal);
+          gg.F = [...h.point];
+          gg.n = h.normal;
+          gg.u = ggPerp(h.normal, turn(u0));
+          return ggApply((q) => vadd(h.point, turn(vsub(q, F0))));
+        }
+        const off = vsub(at, F0);
+        gg.F = at;
+        gg.n = n0;
+        gg.u = u0;
+        ggApply((q) => vadd(q, off));
+      };
       if (d.kind === 'move') {
         const P = ggOnPlane(e, F0, n0);
         if (!P || !d.P0) return;
         const axis = [u0, w0, u0.map((c) => -c), w0.map((c) => -c)][d.k];
         const s = vdot(vsub(P, d.P0), axis);
-        const at = vadd(F0, axis.map((c) => c * s));
-        // on the surface: the foot drops (or climbs) onto what is under it along the up, and the up turns to that surface
-        const h = ggDown3(d.rest, vadd(at, n0.map((c) => c * d.reach)), n0.map((c) => -c), d.reach * 2);
-        if (h) {
-          const turn = turnBetween(n0, h.normal);
-          gg.F = h.point;
-          gg.n = h.normal;
-          gg.u = ggPerp(h.normal, turn(u0));
-          ggApply((q) => vadd(h.point, turn(vsub(q, F0))));
-        } else {
-          const off = vsub(at, F0);
-          gg.F = at;
-          gg.n = n0;
-          gg.u = u0;
-          ggApply((q) => vadd(q, off));
-        }
+        ggStand(ggSurf(d, vadd(F0, axis.map((c) => c * s))), vadd(F0, axis.map((c) => c * s)));
       } else if (d.kind === 'slide') {
-        // over the surfaces under the pointer: the foot goes there and the up turns to that surface's normal; off them: on the plane
+        // over the surfaces under the pointer: the foot goes there and the up turns to that surface's normal; off them: along the
+        // surfaces from where it was (round an edge onto the side), or on the plane
         const h = gcam && pick(d.rest, gcam, e.clientX - drawing.left, e.clientY - drawing.top);
-        if (h) {
-          const n1 = vnormz(h.normal);
-          const turn = turnBetween(n0, n1);
-          gg.F = [...h.point];
-          gg.n = n1;
-          gg.u = ggPerp(n1, turn(u0));
-          ggApply((q) => vadd(h.point, turn(vsub(q, F0))));
-        } else {
+        if (h) ggStand({ point: h.point, normal: vnormz(h.normal) });
+        else {
           const P = ggOnPlane(e, F0, n0);
           if (!P || !d.P0) return;
-          const off = vsub(P, d.P0);
-          gg.F = vadd(F0, off);
-          gg.n = n0;
-          gg.u = u0;
-          ggApply((q) => vadd(q, off));
+          const at = vadd(F0, vsub(P, d.P0));
+          ggStand(ggSurf(d, at), at);
         }
       } else if (d.kind === 'rotate') {
         const P = ggOnPlane(e, F0, n0);
