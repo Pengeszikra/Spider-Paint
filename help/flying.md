@@ -42,7 +42,7 @@ Let go of the target
 
 ### . . (two quick dots), /stand
 
-**Stand** on the planet (or the ground) below you: the eye comes down onto the surface under it at a person's eye height (1.62 m; on a planet toward its centre, on whatever lies first below: the ground or a roof), looking ahead at the horizon (on a little planet it lies well below level); the speed stops, the roll turns the picture's up onto the surface's up, the orbit and the target let go. Not while the blade is out (there `.` cuts) or in the car.
+**Stand** on the planet (or the ground) below you: the eye comes down onto the surface under it at a person's eye height (1.62 m; on a planet toward its centre, on whatever lies first below: the ground or a roof), looking ahead at the horizon (on a little planet it lies well below level); the speed stops, the roll turns the picture's up onto the surface's up, the orbit and the target let go. It turns on the **walk mode**: the feet stay on the ground (round a planet too), **W A S D** or the arrows (the HUD's left stick) walk at a steady 1.4 m/s, **Shift** runs (4.2 m/s), with no speeding up like the car; steps up to 0.6 m are climbed, higher edges are fallen off; a drag looks round, the horizon stays level; **walk** shows top left. **Esc** stops walking (the eye stays), so do the orbit, a target, the edit mode and the car. Not while the blade is out (there `.` cuts) or in the car.
 
 ### ; (é)
 

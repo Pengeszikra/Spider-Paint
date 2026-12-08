@@ -61,6 +61,27 @@ await page.keyboard.down('r'); await sleep(400); await page.keyboard.up('r');
 await sleep(800);
 await check('after flying and rolling');
 await page.screenshot({ path: '/tmp/stand-after.png' });
+// it walks on: W at a steady pace over the ground (1.4 m/s; a slow software GPU here gets fewer, capped frames: slower, still steady), the eyes kept at 1.62 m, Esc stops the walk
+const pos = async () => (await page.evaluate(() => globalThis.__3draft.flight().walk));
+const w0 = await pos();
+assert.ok(w0, 'standing turns the walk on');
+await page.keyboard.down('w');
+await sleep(1000);
+const w1 = await pos();
+await sleep(1000);
+const w2 = await pos();
+await page.keyboard.up('w');
+await sleep(300);
+const arc = (a, b) => 10.5 * Math.acos(Math.max(-1, Math.min(1, a.p.reduce((t, c, i) => t + c * b.p[i], 0) / (Math.hypot(...a.p) * Math.hypot(...b.p)))));
+const d1 = arc(w0, w1), d2 = arc(w1, w2);
+const eyeR = Math.hypot(...(await state()).eye);
+console.log('walked', d1.toFixed(2), d2.toFixed(2), 'm per second; eye from the centre', eyeR.toFixed(3));
+assert.ok(d1 > 0.5 && d1 < 2.2 && Math.abs(d1 - d2) < 0.5, `a steady walking pace (${d1}, ${d2})`);
+assert.ok(Math.abs(eyeR - 12.12) < 0.2, `the eyes stay 1.62 m over the ground (${eyeR})`);
+await page.screenshot({ path: '/tmp/stand-walked.png' });
+await page.keyboard.press('Escape');
+await sleep(300);
+assert.equal(await pos(), null, 'Esc ends the walk');
 // the command does the same
 await page.keyboard.press('Enter'); await sleep(150); await page.keyboard.type('/stand'); await page.keyboard.press('Enter'); await sleep(800);
 const s2 = await state();

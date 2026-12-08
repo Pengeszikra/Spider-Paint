@@ -1684,6 +1684,7 @@
     const CAR_SLOW = 10 / 3.6; // m/s
     const steerGain = () => (car && car.v < CAR_SLOW ? 2 : 1);
     let car = null; // { p, heading, v, steer, throttle, steerAt, touchHold, lookYaw, lookPitch }
+    let walk = null; // the walk mode (stand, . . or /stand): { p: the feet, up, fall } (see stepWalk)
     // The keyboard, as racing games do it (a key is all or nothing, so the car smooths it): ← → (A D) turn the wheel towards
     // full lock in CAR_KEY_STEER s and let it come back to the middle in CAR_KEY_RETURN s when let go (a counter-steer, the other
     // key while turned, goes twice as fast); ↑ (W) is the gas; ↓ (S) brakes, and from a stop it reverses (up to CAR_REV_TOP);
@@ -2443,6 +2444,7 @@
       if (ui.view.frozen) return;
       if (!findBox.hidden) return; // searching (Enter): everything holds still until a target is taken or the box closes
       if (drive()) return stepCar(dt, now);
+      if (walk) return stepWalk(dt);
       if (rollKeys.size || rollStick) {
         // [ ] and the right stick sideways roll the view, everywhere (on the ground too; the movement follows the banked frame)
         let d = rollStick; // (the HUD's right stick sideways: as much roll as it is pushed)
@@ -10866,6 +10868,7 @@
       if (pin && !space()) m('0', '#69db7c', 'orbit');
       else if (orbit && space()) m('0', '#69db7c', 'orbit');
       if (locked) m('T', '#3bc9db', 'target');
+      if (walk) m(walkKeys.has('run') ? 'run' : 'walk', '#ffd43b', 'walking on the ground (W A S D, Shift runs; Esc stops)');
       if (vv.on) m('VV', '#ff922b', 'vector sketch');
       if (vv.on) m(vv.straight ? '7 /' : '7 ~', '#ffc078', vv.straight ? 'straight lines (7: free hand)' : 'free hand (7: straight lines)');
       if (editing) {
@@ -12139,6 +12142,120 @@
     // a roof; no planet: straight down onto the ground, an /area too), looking ahead level with the surface; the speed stops, the
     // roll turns the picture's up onto the surface's up (on level ground: no roll), the orbit and the target let go
     const STAND_EYE = 1.62; // (a 1.75 m person's eyes)
+    const WALK_SPEED = 1.4; // m/s, a steady pace (no speeding up like the car's)
+    const RUN_SPEED = 4.2; // with Shift
+    const WALK_STEP = 0.6; // the highest step the feet climb at once
+    // how far below level the horizon lies from the eyes over this ground point (0 off a planet)
+    const standDip = (point, planets) => {
+      if (!planets.length) return 0;
+      const c = planets.map((o) => ballOf(o).center).sort((a, b) => Math.hypot(...vsub(point, a)) - Math.hypot(...vsub(point, b)))[0];
+      const R = Math.hypot(...vsub(point, c));
+      return R > STAND_EYE ? Math.acos(R / (R + STAND_EYE)) : 0;
+    };
+    // the camera at the eyes over the feet, looking along D, the picture's up the ground's up (square to the view)
+    const standCam = (feet, D, up) => {
+      if (Math.abs(D[1]) < 0.999) yaw = Math.atan2(D[0], -D[2]);
+      pitch = Math.asin(Math.max(-1, Math.min(1, -D[1])));
+      const Uo = vnormz(vsub(up, D.map((c) => c * vdot(up, D))));
+      const cam0 = makeCamera(orbitView({ yaw, pitch, roll: 0 }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST });
+      const a = Math.atan2(vdot(Uo, cam0.r), vdot(Uo, cam0.u));
+      const camA = makeCamera(orbitView({ yaw, pitch, roll: a }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST });
+      roll = Math.abs(a) < 1e-6 ? 0 : vdot(camA.u, Uo) > 0.99 ? a : -a;
+      const f = makeCamera(orbit_({ yaw, pitch }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST }).f;
+      const at = feet.map((c, i) => c + up[i] * STAND_EYE);
+      fit.center = at.map((c, i) => c + f[i] * FLY_DIST);
+      fit.dist = FLY_DIST;
+    };
+    // gravity's down at a point: toward the nearest planet's centre, else straight down
+    const walkDown = (p) => {
+      const planets = allObjects().filter((o) => o.planet && o.mesh.faces.length);
+      if (!planets.length) return [0, -1, 0];
+      const c = planets.map((o) => ballOf(o)).sort((a, b) => Math.hypot(...vsub(p, a.center)) - a.radius - (Math.hypot(...vsub(p, b.center)) - b.radius))[0].center;
+      const to = vsub(c, p);
+      return Math.hypot(...to) > 1e-9 ? vnormz(to) : [0, -1, 0];
+    };
+    // The walk mode: the feet stay on the ground, at a steady pace (W A S D or the arrows, the HUD's left stick; Shift: run), up and
+    // over steps up to WALK_STEP, falling off higher edges; the view turns with a drag (it is carried round a planet with the feet,
+    // the horizon kept level). Esc ends it (the eye stays), and so do the orbit, a target, the edit mode and the car.
+    const walkKeys = new Set();
+    const STAND_KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyR: '-', KeyF: '-' };
+    const walkEnd = (note) => {
+      if (!walk) return;
+      walk = null;
+      walkKeys.clear();
+      level.f = level.r = level.u = 0;
+      if (note) sceneNote(note);
+      redraw();
+    };
+    const stepWalk = (dt) => {
+      if (pin || locked || editing || drive() || space()) return walkEnd();
+      const mesh = pickTarget().mesh;
+      if (!mesh.faces.length) return walkEnd();
+      const w = walk;
+      const D0 = makeCamera(orbit_({ yaw, pitch }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST }).f; // (the view now: yaw and pitch, a drag turns them)
+      const fwd = ggPerp(w.up, D0);
+      const right = vnormz(vcross(fwd, w.up));
+      const stick = (v) => Math.max(-1, Math.min(1, v / STICK_LEVEL));
+      let kf = (walkKeys.has('f') ? 1 : 0) - (walkKeys.has('b') ? 1 : 0) + stick(level.f);
+      let kr = (walkKeys.has('r') ? 1 : 0) - (walkKeys.has('l') ? 1 : 0) + stick(level.r);
+      level.u = 0; // (the right stick's lift: nothing to lift while walking)
+      const n = Math.hypot(kf, kr);
+      if (n > 1) ((kf /= n), (kr /= n));
+      const speed = walkKeys.has('run') ? RUN_SPEED : WALK_SPEED;
+      let p = w.p.map((c, i) => c + (fwd[i] * kf + right[i] * kr) * speed * dt);
+      let down = walkDown(p);
+      const h = ggDown3(mesh, p.map((c, i) => c - down[i] * WALK_STEP), down, WALK_STEP * 2);
+      if (h && !w.fall) p = h.point;
+      else {
+        // no ground under the feet (an edge, or off a roof): falling until a surface is met
+        const far = ggDown3(mesh, p.map((c, i) => c - down[i] * WALK_STEP), down, 1e6);
+        if (!far) {
+          if (!w.fall) p = w.p; // (nothing below at all: the feet stay where they were)
+        } else {
+          w.fall = (w.fall || 0) + 9.81 * dt;
+          const drop = w.fall * dt;
+          if (far.t - WALK_STEP <= drop) ((p = far.point), (w.fall = 0));
+          else p = p.map((c, i) => c + down[i] * drop);
+        }
+      }
+      down = walkDown(p);
+      const up = down.map((c) => -c);
+      // the view carried with the feet: the turn that takes the old up to the new one turns the view too
+      let D = D0;
+      const c = Math.max(-1, Math.min(1, vdot(w.up, up)));
+      const ax = vcross(w.up, up);
+      if (c < 1 - 1e-12 && Math.hypot(...ax) > 1e-12) D = vnormz(rotAbout(ax, Math.acos(c))(D0));
+      if (Math.abs(vdot(D, up)) > 0.995) D = vnormz(D.map((x, i) => x + fwd[i] * 0.1)); // (not straight up or down: the heading stays known)
+      const moved = Math.hypot(...vsub(p, w.p)) > 1e-9;
+      w.p = p;
+      w.up = up;
+      standCam(p, D, up);
+      if (moved || n || w.fall) redraw();
+    };
+    window.addEventListener('keydown', (e) => {
+      if (!walk || e.key !== 'Escape') return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (!findBox.hidden) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      walkEnd('walk: off (the eye stays here)');
+    }, true);
+    const standKey = (down) => (e) => {
+      if (e.key === 'Shift') return void (down ? walkKeys.add('run') : walkKeys.delete('run'));
+      if (!walk || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      const k = STAND_KEYS[e.code];
+      if (!k) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (k !== '-') down ? walkKeys.add(k) : walkKeys.delete(k);
+      if (e.shiftKey) walkKeys.add('run');
+      else walkKeys.delete('run');
+      redraw();
+    };
+    window.addEventListener('keydown', standKey(true), true);
+    window.addEventListener('keyup', standKey(false), true);
+    window.addEventListener('blur', () => walkKeys.clear());
     const standHere = () => {
       if (drive()) return 'stand: you are in the car (Esc gets out)';
       const eye = gcam?.eye ?? eyeNow();
@@ -12157,20 +12274,8 @@
       const up = planets.length ? down.map((c) => -c) : U[1] > 0.5 ? [0, 1, 0] : U; // (a person stands by gravity: the planet's up, level ground's up)
       const F = ggPerp(up, gcam?.f ?? [Math.sin(yaw), 0, -Math.cos(yaw)]);
       // on a little planet the horizon lies well below level (21 m across: ~30°): the view looks down onto it, as the car does
-      let dip = 0;
-      if (planets.length) {
-        const c = planets.map((o) => ballOf(o).center).sort((a, b) => Math.hypot(...vsub(h.point, a)) - Math.hypot(...vsub(h.point, b)))[0];
-        const R = Math.hypot(...vsub(h.point, c));
-        if (R > STAND_EYE) dip = Math.acos(R / (R + STAND_EYE));
-      }
+      const dip = standDip(h.point, planets);
       const D = vnormz(F.map((c, i) => c * Math.cos(dip) - up[i] * Math.sin(dip)));
-      if (Math.abs(D[1]) < 0.999) yaw = Math.atan2(D[0], -D[2]);
-      pitch = Math.asin(Math.max(-1, Math.min(1, -D[1])));
-      const Uo = vnormz(vsub(up, D.map((c) => c * vdot(up, D)))); // (the picture's up: the surface's up, square to the view)
-      const cam0 = makeCamera(orbitView({ yaw, pitch, roll: 0 }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST });
-      const a = Math.atan2(vdot(Uo, cam0.r), vdot(Uo, cam0.u));
-      const camA = makeCamera(orbitView({ yaw, pitch, roll: a }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST });
-      roll = Math.abs(a) < 1e-6 ? 0 : vdot(camA.u, Uo) > 0.99 ? a : -a;
       clearPin();
       locked = null;
       orbit = null;
@@ -12182,12 +12287,11 @@
       fly = true;
       focused = true;
       backoff = 1;
-      const f = makeCamera(orbit_({ yaw, pitch }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: FLY_DIST }).f;
-      const at = h.point.map((c, i) => c + up[i] * STAND_EYE);
-      fit.center = at.map((c, i) => c + f[i] * FLY_DIST);
-      fit.dist = FLY_DIST;
+      standCam(h.point, D, up);
+      walk = { p: [...h.point], up, fall: 0 }; // and walking on: W A S D (Shift: run), the view turns with a drag, Esc stops
+      walkKeys.clear();
       redraw();
-      return `stand: on the ${planets.length ? 'planet' : 'ground'}, eyes ${STAND_EYE} m up, looking at the horizon · speed 0 · roll level`;
+      return `walk: on the ${planets.length ? 'planet' : 'ground'}, eyes ${STAND_EYE} m up · W A S D walk, Shift runs, drag looks round · Esc stops`;
     };
     let dotWait = 0; // (the first . of `..`, waiting for the second)
     window.addEventListener('keydown', (e) => {
@@ -13694,7 +13798,7 @@
         ship: () => ({ P: xrState.ws?.dash?.P ?? null, kbOn: Boolean(xrState.ws?.kbOn), kb: xrState.ws?.kb?.keys.map((k) => ({ key: k.key, lx: k.lx, ly: k.ly })) ?? null, search: xrState.ws?.searchText ?? null, hint: xrState.ws?.searchHint ?? null, zoom: skyZoom(), dashC: xrState.ws?.dashPose?.c ?? null, held: Boolean(xrState.ws?.dash?.held), marks: xrTargetLines([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1.6, 0, 1]).length / 14, back: xrState.ws?.st?.right.g?.back ?? null, rfist: xrState.ws?.st?.right.g?.fist ?? null, pilot: xrState.pilot, on: Boolean(xrState.ws?.shipOn), note: xrState.ws?.shipNote ?? null, dash: xrState.ws?.dash?.keys.map((k) => ({ key: k.key, at: k.at, z: xrState.ws.dash.P.z, down: k.down })) ?? null, ray: Boolean(xrState.ws?.shipRay), hit: xrState.ws?.shipRay?.hit?.obj?.name ?? null, mesh: game?.cabin ? game.cabin.reduce((n, o) => n + o.mesh.faces.length, 0) : 0, gpu: Boolean(xrShip.gpu) }),
         swing: (a = 0, b = 0) => { const o = lockedObject(); if (!o) return null; const c = ballOf(o).center, d0 = Math.hypot(...vsub(eyeNow(), c)); swingRound(o, a, b); const e = eyeNow(), d1 = Math.hypot(...vsub(e, c)), f = shipBasis().forward, u = v3.unit(vsub(c, e)); return { name: o.name, d0, d1, aimDot: v3.dot(f, u) }; }, // (a test hook)
         heading: (y = yaw, p = pitch, r = roll) => ((yaw = y), (pitch = p), (roll = r), { yaw, pitch, roll }), // (a test hook: point the ship)
-        flight: () => ({ roll: +roll.toFixed(4), vehicle, car: car && { p: car.p, heading: car.heading, v: car.v, steer: car.steer, throttle: car.throttle }, orbit: orbit?.phase ?? null, gravity: gravity && { name: gravity.name }, cruise: { ...cruise }, space: space(), fly, throttle: +throttle.toFixed(4), speed: +(Math.hypot(pace(level.f), pace(level.r), pace(level.u)) * UNIT * throttle).toFixed(3), level: { ...level }, steer: steer && { ...steer }, eye: eyeNow(), fov: +(fovNow * 180 / Math.PI).toFixed(1), yaw, pitch }),
+        flight: () => ({ roll: +roll.toFixed(4), vehicle, walk: walk && { p: walk.p, up: walk.up, fall: walk.fall }, car: car && { p: car.p, heading: car.heading, v: car.v, steer: car.steer, throttle: car.throttle }, orbit: orbit?.phase ?? null, gravity: gravity && { name: gravity.name }, cruise: { ...cruise }, space: space(), fly, throttle: +throttle.toFixed(4), speed: +(Math.hypot(pace(level.f), pace(level.r), pace(level.u)) * UNIT * throttle).toFixed(3), level: { ...level }, steer: steer && { ...steer }, eye: eyeNow(), fov: +(fovNow * 180 / Math.PI).toFixed(1), yaw, pitch }),
         aim: () => (aim ? { name: aim.obj.name, px: +aim.px.toFixed(1), depth: aim.depth } : null), under: () => hitObj()?.name ?? null, locked: () => lockedObject()?.name ?? null,
         picker: () => ({ ready: picker.ready, failed: picker.failed, busy: Boolean(picker.busy), ver: picker.ver, picks: picker.picks, ms: +picker.ms.toFixed(2), sceneMs: +picker.sceneMs.toFixed(1), restarts: picker.restarts, errors: [...picker.errors] }),
         sky: () => ({ live: liveSky.set.size, points: liveSky.n, cached: galaxyCache.size, cachedPoints, traced: traced.size, cloud: cloud?.n ?? 0, ms: +drawMs.toFixed(1), rebuilds, faces: scene.faces.length }),
