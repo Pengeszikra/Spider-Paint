@@ -24,6 +24,8 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 - An open shape (a gap wider than the tolerance) is not closed by force: the note says so.
 - When the shape needs it (a narrow part, about three cells across or less, or detail the cells cannot follow) the fill is **3 x denser** (a third of the cell).
 
+- **.** (the dot key) fills too: the closed region under the pointer (on a touch screen, under the cross), as a tap there. In VV the dot is VV's own: no stand (`. .`), no blade.
+- The fill is worked out in a **web worker**, off the page: a region it cannot find no longer stalls the program; after 8 seconds it is given up with a note (close the outline, or tap inside a smaller region). Where a page cannot start workers it runs on the page as before.
 - **The height handle**: the newest VV solid (while VV is on), or the one the gg gizmo is on, shows a cyan vertical slider: a dashed line from the bottom's middle to the top's and a knob with ▲▼ and the height. Drag the knob (grabbed by nearness) toward ▲ or ▼: the top rises or sinks along the extrusion, each top point over its own bottom point (a dome on a globe stays a dome), at least 1 cm; **U** puts it back. A solid edited otherwise (another point count) has no handle any more.
 
 ## Settings (/vv)

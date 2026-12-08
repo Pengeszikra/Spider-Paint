@@ -1239,7 +1239,7 @@
     import { toHtml, codeCss } from './src/md/markdown.js';
     document.head.append(Object.assign(document.createElement('style'), { textContent: codeCss('#helpDoc pre') })); // (the code colours: one palette with the terminal)
     import { helpSections, helpBlocks } from './src/md/help.js';
-    import { vvFill, sphereOf as vvSphereOf, meshRaycast as vvRaycast } from './src/vv/vv.mjs';
+    import { vvFill, vvFillJob, sphereOf as vvSphereOf, meshRaycast as vvRaycast } from './src/vv/vv.mjs';
     import { zignal, batch, plain } from './src/state.js'; // the UI state: zignal (from flogon-galaxy), seen in batches
 
     // ---- the UI state: one object for what the switches say. Every write to it is seen (zignal), and the page follows it once
@@ -5752,9 +5752,60 @@
       if (!o) return null;
       const f = vvSphereOf(o.mesh); // (a sphere: filled on the true sphere; a box, whose corners lie on one too, is a mesh)
       if (f) return { kind: 'sphere', center: f.center, radius: f.radius };
-      return { kind: 'mesh', raycast: vvRaycast(o.mesh), toward: u.normal };
+      return { kind: 'mesh', raycast: vvRaycast(o.mesh), toward: u.normal, mesh: o.mesh };
     };
-    const vvFillAt = (u) => {
+    // The fill runs in a web worker (src/vv/vv-worker.mjs): a region it cannot find no longer stalls the page, and after VV_JOB_MS
+    // it is given up (the worker ended, a fresh one next time). A newer fill ends an older one still running. Where a page cannot
+    // start workers (a policy forbids them), the fill runs on the page as before.
+    const VV_JOB_MS = 8000;
+    let vvWorker = null;
+    let vvWorkerBroken = false;
+    let vvJobId = 0;
+    let vvJobOpen = null; // the running job's finish (a newer one ends it)
+    const vvRunJob = (job) => new Promise((resolve) => {
+      vvJobOpen?.({ stale: true }, true);
+      if (!vvWorkerBroken && !vvWorker) {
+        try {
+          vvWorker = new Worker(new URL('./src/vv/vv-worker.mjs', import.meta.url), { type: 'module' });
+        } catch {
+          vvWorkerBroken = true;
+        }
+      }
+      if (vvWorkerBroken || !vvWorker) return resolve(vvFillJob(job));
+      const w = vvWorker;
+      const id = ++vvJobId;
+      let done = false;
+      const finish = (r, kill = false) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        w.removeEventListener('message', onMsg);
+        w.removeEventListener('error', onErr);
+        if (vvJobOpen === finish) vvJobOpen = null;
+        if (kill) {
+          try {
+            w.terminate();
+          } catch {}
+          if (vvWorker === w) vvWorker = null;
+        }
+        resolve(r);
+      };
+      const onMsg = (e) => {
+        if (e.data?.id === id) finish(e.data.result);
+      };
+      const onErr = (e) => {
+        e.preventDefault?.();
+        vvWorkerBroken = true; // (the worker could not start here: on the page from now on)
+        finish(vvFillJob(job), true);
+      };
+      const timer = setTimeout(() => finish({ error: 'the fill searched too long and was stopped: close the outline, or tap inside a smaller region, and try again' }, true), VV_JOB_MS);
+      w.addEventListener('message', onMsg);
+      w.addEventListener('error', onErr);
+      vvJobOpen = finish;
+      w.postMessage({ id, job });
+    });
+    let vvFillSeq = 0;
+    const vvFillAt = async (u) => {
       const strokes = vv.strokes.filter((st) => vvSame(st.carrier, u.carrier)).map((st) => st.pts);
       if (!strokes.length) return vvNote('VV: no strokes on this surface yet');
       const surface = vvSurface(u);
@@ -5769,23 +5820,16 @@
       const ex = vv.extrude === false ? null : vv.extrude ?? { distance: extent / 25, mode: surface.kind === 'sphere' ? 'radial' : 'normal' };
       const extrude = ex ? { ...ex, ...(ex.mode === 'radial' && surface.kind === 'sphere' ? { center: surface.center } : {}) } : null;
       const t0 = performance.now();
-      const fillWith = (c) => vvFill({ surface, strokes, at: u.point, tolerance, cell: c, extrude, style: { mat: m.name, color: m.color } });
-      let r = fillWith(cell);
-      // a shape that needs it gets 3 x the density (a third of the cell): when the coarse cells cannot follow it (an error or a
-      // failed check) or the region is narrow, under about three cells across
-      const narrow = (reg) => {
-        const loops = [reg.outer, ...reg.holes];
-        const area = Math.abs(loops.reduce((t, l, i) => t + (i ? -1 : 1) * Math.abs(l.reduce((a, p, k) => a + p[0] * l[(k + 1) % l.length][1] - l[(k + 1) % l.length][0] * p[1], 0) / 2), 0));
-        const perim = loops.reduce((t, l) => t + l.reduce((a, p, k) => a + Math.hypot(l[(k + 1) % l.length][0] - p[0], l[(k + 1) % l.length][1] - p[1]), 0), 0);
-        return perim > 0 && (2 * area) / perim < cell * 1.5; // (2A/P: the half width of a strip, a square's inner radius)
-      };
-      let dense = false;
-      if ((r.error && !/no closed contour|off the carrier|no strokes/.test(r.error)) || (!r.error && (!r.check.ok || narrow(r.region)))) {
-        const fine = fillWith(cell / 3);
-        if (!fine.error && fine.check.ok) ((r = fine), (dense = true));
-      }
+      const src = vv.strokes.filter((st) => vvSame(st.carrier, u.carrier)); // (the strokes, by the index the job names the spent ones)
+      const job = { surface: surface.kind === 'mesh' ? { kind: 'mesh', mesh: surface.mesh, toward: surface.toward ?? null } : surface, strokes, at: u.point, tolerance, cell, extrude, style: { mat: m.name, color: m.color } };
+      const ticket = ++vvFillSeq;
+      const slow = setTimeout(() => ticket === vvFillSeq && vvNote('VV: filling…'), 250);
+      const r = await vvRunJob(job);
+      clearTimeout(slow);
+      if (r.stale || ticket !== vvFillSeq || !vv.on) return; // (a newer fill, or VV was left meanwhile)
+      r.src = src;
+      const dense = r.dense;
       if (r.error) return ((vv.preview = null), vvNote(`VV: ${r.error}`), redraw());
-      if (!r.check.ok) return ((vv.preview = null), vvNote(`VV: the quads failed the check (${r.check.problems[0]}); try /vv cell`), redraw());
       // straight into the scene as a new object in the current material; /prev-sketch on: a preview first (Enter keeps it)
       if (!vv.prev) {
         vv.preview = null;
@@ -5802,24 +5846,8 @@
     // the strokes the filled shape was made of go (those lying mostly, 60 %, along its outline: a hole's island stays to be filled
     // on its own); one undo brings back both the strokes and the shape (the object made last)
     const vvSpend = (r, tolerance, made) => {
-      const loop = r.region?.outer;
-      if (!loop || !r.chart) return;
-      const near = (q) => {
-        let best = Infinity;
-        for (let k = 0; k < loop.length; k++) {
-          const a = loop[k], b = loop[(k + 1) % loop.length];
-          const dx = b[0] - a[0], dy = b[1] - a[1];
-          const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-          best = Math.min(best, Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t));
-        }
-        return best;
-      };
-      const carrier = r.at.carrier;
-      const spent = vv.strokes.filter((st) => {
-        if (!vvSame(st.carrier, carrier)) return false;
-        const q = st.pts.map((p) => r.chart.to2(p)).filter(Boolean);
-        return q.length > 1 && q.filter((x) => near(x) < tolerance * 1.5).length >= q.length * 0.6;
-      });
+      if (!r?.spent || !r.src) return;
+      const spent = r.spent.map((k) => r.src[k]).filter(Boolean);
       if (!spent.length) return;
       const before = vv.strokes;
       vv.strokes = vv.strokes.filter((st) => !spent.includes(st));
@@ -5919,7 +5947,7 @@
     stage.addEventListener('pointerup', vvUp, true);
     stage.addEventListener('pointercancel', vvUp, true);
     // another function (a key that is not VV's own, the flying, the view or undo) ends VV first, then does what it does
-    const VV_KEEP = new Set(['v', 'V', '7', 't', 'T', 'Escape', 'Enter', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'w', 'a', 's', 'd', 'r', 'f', 'W', 'A', 'S', 'D', 'R', 'F', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', '[', ']', 'ő', 'ú', 'Ő', 'Ú', 'u', 'U', 'Backspace', '0', 'ö', 'z', 'Z', 'Tab', ';', 'é', 'l', 'L', 'k', 'K', 'n', 'N', 'c', 'C', '9', 'e', 'E', '?']);
+    const VV_KEEP = new Set(['v', 'V', '7', 't', 'T', 'Escape', 'Enter', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'w', 'a', 's', 'd', 'r', 'f', 'W', 'A', 'S', 'D', 'R', 'F', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', '[', ']', 'ő', 'ú', 'Ő', 'Ú', 'u', 'U', 'Backspace', '0', 'ö', 'z', 'Z', 'Tab', ';', 'é', 'l', 'L', 'k', 'K', 'n', 'N', 'c', 'C', '9', 'e', 'E', '?', '.']);
     window.addEventListener('keydown', (e) => {
       if (!vv.on || e.ctrlKey || e.metaKey || VV_KEEP.has(e.key) || findHooks.open()) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -5930,6 +5958,16 @@
       if (!vv.on || findHooks.open() || editing || e.repeat) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Enter' && vv.preview) return void (e.preventDefault(), e.stopImmediatePropagation(), vvCommit());
+      // . fills where the pointer is (on a touch screen: the cross), as a tap there does
+      if (e.key === '.' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        draw(); // (what is under the pointer now)
+        const u = vvUnder(gcam, vvCarrier());
+        if (!u) return vvNote('VV: . fills the shape under the pointer: point inside a closed outline on the sketch\'s surface');
+        vvFillAt(u);
+        return;
+      }
       if (e.key === '7' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -12505,7 +12543,7 @@
     };
     let dotWait = 0; // (the first . of `..`, waiting for the second)
     window.addEventListener('keydown', (e) => {
-      if (blade || e.key !== '.' || xf || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (blade || vv.on || e.key !== '.' || xf || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; // (VV: . fills)
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target?.isContentEditable) return;
       if (!findBox.hidden) return;
       const now = performance.now();
@@ -14036,6 +14074,7 @@
         pose: () => (posing ? { name: posing.name, anim: posing.anim, objects: posing.objs.map((o) => o.name), joints: posing.joints, skinned: skinned(), rigPx: rigPixels(posing.joints), sceneFaces: scene.faces.length } : null),
         hint: () => poseHint,
         meshes: () => allObjects().map((o) => o.mesh),
+        vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];

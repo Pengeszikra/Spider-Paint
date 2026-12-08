@@ -1,4 +1,4 @@
-// Ctrl+D in edit mode doubles the selection (faces, lines), and a VV solid's height handle raises its top (one undo puts it
+// Ctrl+D in edit mode doubles the selection (faces, lines); VV fills with . (in a web worker), and the solid's height handle raises its top (one undo puts it
 // back). Needs playwright: node tests/edit-dup-vvheight-browser.mjs
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -91,8 +91,14 @@ await sleep(500);
 const cx = 640, cy = 470, h = 60;
 const drag = async (x, y, x2, y2) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x2, y2, { steps: 12 }); await page.mouse.up(); await sleep(150); };
 for (const [a, b, c, d] of [[cx - h, cy - h - 4, cx + h + 6, cy - h], [cx + h, cy - h - 6, cx + h + 3, cy + h + 5], [cx + h + 5, cy + h, cx - h - 2, cy + h + 3], [cx - h + 3, cy + h + 4, cx - h - 2, cy - h + 6]]) await drag(a, b, c, d);
-await page.mouse.click(cx, cy);
-await sleep(900);
+// the fill with . (the pointer inside the outline), in the web worker
+await page.mouse.move(cx, cy);
+await sleep(150);
+await page.keyboard.press('.');
+await sleep(1500);
+const wk = await page.evaluate(() => globalThis.__3draft.vvWorker());
+console.log('worker', wk);
+assert.ok(wk.running && !wk.broken, 'the fill ran in the web worker');
 const k0 = await page.evaluate(() => globalThis.__3draft.vvHeight());
 console.log('handle', k0);
 assert.ok(k0, 'the VV solid has its height handle');

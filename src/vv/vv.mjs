@@ -985,3 +985,47 @@ export const vvFill = ({ surface, strokes, at, tolerance, gap, cell, lift, extru
   }
   return { mesh, quads: mesh.faces.length, check, region, chart, topology: topo, misses: chart.misses?.() ?? 0 };
 };
+
+// ---------------------------------------------------------------- the viewer's fill job (also in a web worker)
+/**
+ * The viewer's whole fill as one cloneable job, so it can run in a web worker (src/vv/vv-worker.mjs) and a fill that cannot find
+ * its region never stalls the page: { surface: plane | sphere | { kind: 'mesh', mesh, toward }, strokes, at, tolerance, cell,
+ * extrude, style }. The cells are made 3 x denser when the shape needs it (an error the coarse cells caused, a failed check, or
+ * a region under about three cells across). The strokes the shape was made of (lying mostly, 60 %, along its outline) are
+ * named by index in `spent`. → { mesh, quads, check, region: { outer, holes }, dense, spent } or { error } (plain data only)
+ */
+export const vvFillJob = (job) => {
+  const surface = job.surface.kind === 'mesh' ? { kind: 'mesh', raycast: meshRaycast(job.surface.mesh), toward: job.surface.toward ?? null } : job.surface;
+  const run = (cell) => vvFill({ surface, strokes: job.strokes, at: job.at, tolerance: job.tolerance, cell, extrude: job.extrude, style: job.style });
+  let r = run(job.cell);
+  const narrow = (reg) => {
+    const loops = [reg.outer, ...reg.holes];
+    const area = Math.abs(loops.reduce((t, l, i) => t + (i ? -1 : 1) * Math.abs(l.reduce((a, p, k) => a + p[0] * l[(k + 1) % l.length][1] - l[(k + 1) % l.length][0] * p[1], 0) / 2), 0));
+    const perim = loops.reduce((t, l) => t + l.reduce((a, p, k) => a + Math.hypot(l[(k + 1) % l.length][0] - p[0], l[(k + 1) % l.length][1] - p[1]), 0), 0);
+    return perim > 0 && (2 * area) / perim < job.cell * 1.5;
+  };
+  let dense = false;
+  if ((r.error && !/no closed contour|off the carrier|no strokes/.test(r.error)) || (!r.error && (!r.check.ok || narrow(r.region)))) {
+    const fine = run(job.cell / 3);
+    if (!fine.error && fine.check.ok) ((r = fine), (dense = true));
+  }
+  if (r.error) return { error: r.error };
+  if (!r.check.ok) return { error: `the quads failed the check (${r.check.problems[0]}); try /vv cell`, check: { ok: false, problems: r.check.problems } };
+  const loop = r.region.outer;
+  const near = (q) => {
+    let best = Infinity;
+    for (let k = 0; k < loop.length; k++) {
+      const a = loop[k], b = loop[(k + 1) % loop.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t));
+    }
+    return best;
+  };
+  const spent = [];
+  job.strokes.forEach((pts, i) => {
+    const q = pts.map((p) => r.chart.to2(p)).filter(Boolean);
+    if (q.length > 1 && q.filter((x) => near(x) < job.tolerance * 1.5).length >= q.length * 0.6) spent.push(i);
+  });
+  return { mesh: r.mesh, quads: r.quads, check: { ok: true, problems: [] }, region: { outer: r.region.outer, holes: r.region.holes }, dense, spent };
+};
