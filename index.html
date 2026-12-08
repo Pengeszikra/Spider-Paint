@@ -573,7 +573,7 @@
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
     /* the viewer (?view, a daily post): the HUD without its edit parts */
-    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], .mid [data-key="X"], .mid [data-key="H"], .mid .ggkey, .mid .vvkey, .mid .bladekey, .mid .cutkey, .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
+    body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], .mid [data-key="X"], .mid [data-key="H"], .mid .ggkey, .mid .vvkey, .mid .bladekey, .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
     body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
     /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
     body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
@@ -597,9 +597,7 @@
     #gameHud .mid button.vvkey { display: none; font-size: 13px; letter-spacing: 0; }
     body.vv #gameHud .mid button.vvkey { display: block; }
     #gameHud .mid button.bladekey { font-size: 10px; letter-spacing: 0; }
-    #gameHud .mid button.cutkey { display: none; font-size: 11px; letter-spacing: 0; }
-    body.blading #gameHud .mid button.cutkey { display: block; }
-    body.blading #gameHud .mid button.bladekey { background: color-mix(in srgb, currentColor 26%, transparent); }
+    body.blading #gameHud .mid button.bladekey { background: color-mix(in srgb, currentColor 26%, transparent); font-size: 18px; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
     #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
@@ -639,7 +637,7 @@
       #gameHud .mid button[data-key='t'] { left: 90px; top: 4px; } #gameHud .mid button[data-key='Tab'] { left: 136px; top: 10px; }
       #gameHud .mid button[data-key='Escape'] { left: 0; top: 56px; } #gameHud .mid button[data-key='v'] { left: 46px; top: 50px; }
       #gameHud .mid button[data-key='0'] { left: 92px; top: 56px; } #gameHud .mid button[data-key=' '] { left: 136px; top: 62px; }
-      #gameHud .mid button[data-key='m'] { left: 46px; top: 106px; } #gameHud .mid button[data-key='X'] { left: 92px; top: 106px; font-size: 10px; } #gameHud .mid button[data-key='H'] { left: 138px; top: 106px; font-size: 10px; } #gameHud .mid button.ggkey { left: 0; top: 106px; } #gameHud .mid button.vvkey { left: 136px; top: -40px; } #gameHud .mid button.bladekey { left: 182px; top: 106px; } #gameHud .mid button.cutkey { left: 182px; top: 56px; }
+      #gameHud .mid button[data-key='m'] { left: 46px; top: 106px; } #gameHud .mid button[data-key='X'] { left: 92px; top: 106px; font-size: 10px; } #gameHud .mid button[data-key='H'] { left: 138px; top: 106px; font-size: 10px; } #gameHud .mid button.ggkey { left: 0; top: 106px; } #gameHud .mid button.vvkey { left: 136px; top: -40px; } #gameHud .mid button.bladekey { left: 182px; top: 106px; }
     }
     /* the bottom (sticks, round keys) folds down, the swatches fold to the right */
     #gameHud button.fold { position: absolute; min-width: 0; width: 44px; height: 22px; padding: 0; border-radius: 11px; font-size: 12px; opacity: 0.8; }
@@ -3759,7 +3757,7 @@
         }
         if (xf) {
           // the axis the move or scale is locked to: a long line through the centre of the selection
-          const A = xf.lock ? AXIS[xf.lock] : xf.axisVec;
+          const A = lockAxis(xf);
           if (A) {
             const L = Math.max(fit.radius * 4, 1);
             marks.push({ name: 'xf-axis', color: xf.lock ? ['#e03131', '#2f9e44', '#1c7ed6']['xyz'.indexOf(xf.lock)] : '#ffffff', width: 2, lines: [[xf.c.map((c, i) => c - A[i] * L), xf.c.map((c, i) => c + A[i] * L)]] });
@@ -6042,7 +6040,7 @@
       if (!obj.origin && !obj.bladeU) return;
       const aff = affineBetween(obj.mesh.positions, mesh.positions);
       if (!aff) return;
-      if (obj.origin) obj.origin = { at: aff.point(obj.origin.at), up: vnormz(aff.vec(obj.origin.up)) };
+      if (obj.origin) obj.origin = { at: aff.point(obj.origin.at), up: vnormz(aff.vec(obj.origin.up)), ...(obj.origin.x ? { x: vnormz(aff.vec(obj.origin.x)) } : {}) };
       if (obj.bladeU) obj.bladeU = vnormz(aff.vec(obj.bladeU));
     };
     // a change without the rebuild (several objects at once: one rebuild after them)
@@ -6421,7 +6419,7 @@
           if (o.skyLine) (live(made) ?? made).skyLine = o.skyLine;
           if (o.modular) (live(made) ?? made).modular = o.modular; // a member of a modular character (the character panel)
           if (o.asset) (live(made) ?? made).asset = o.asset; // an imported model's source, author and licence (/import)
-          if (Array.isArray(o.origin?.at) && Array.isArray(o.origin?.up)) (live(made) ?? made).origin = { at: [o.origin.at[0] + dx, o.origin.at[1], o.origin.at[2]], up: [...o.origin.up] }; // (its origin: where it stands)
+          if (Array.isArray(o.origin?.at) && Array.isArray(o.origin?.up)) (live(made) ?? made).origin = { at: [o.origin.at[0] + dx, o.origin.at[1], o.origin.at[2]], up: [...o.origin.up], ...(Array.isArray(o.origin.x) ? { x: [...o.origin.x] } : {}) }; // (its origin: where it stands)
         }),
       );
       // the joints: by the names of the objects just made
@@ -7060,7 +7058,9 @@
       const m = materials[ui.paint.current];
       const base = owners.find((o) => o.obj === obj).start;
       const before = obj.mesh;
-      history.push(() => has(obj) && change(obj, before));
+      const inst0 = obj.inst;
+      if (obj.inst) delete obj.inst; // (a painted instance is a model of its own: the others keep the prototype)
+      history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
       change(obj, { ...obj.mesh, faces: obj.mesh.faces.map((f, i) => (!faces || faces.has(i + base) ? { ...f, color: m.color, mat: m.name } : f)) });
       redraw();
     };
@@ -8013,6 +8013,43 @@
       startXf(kind, { obj: fake, ids: fake.mesh.positions.map((_, i) => i), group: objs, axisVec: kind === 'rotate' ? [0, 1, 0] : null }); // (R turns round the up axis)
       return true;
     };
+    // An object's own axes (X Y Z lock to these, not the world's): from its origin (up = Y, and its x when it has one), an
+    // instance's turn about up, or else the turn about up that gives the smallest footprint (Y stays up)
+    const localAxesOf = (obj) => {
+      const o = obj?.members ? obj.members[0] : obj;
+      if (!o?.mesh) return null;
+      const or = o.origin;
+      if (or?.x) {
+        const Y = vnormz(or.up);
+        const X = ggPerp(Y, or.x);
+        return [X, Y, vcross(X, Y)];
+      }
+      let a = o.inst?.rot ? o.inst.rot[1] ?? 0 : null;
+      if (a === null) {
+        let best = Infinity;
+        a = 0;
+        const P = o.mesh.positions;
+        for (let deg = 0; deg < 90; deg++) {
+          const t = (deg * Math.PI) / 180, c = Math.cos(t), sn = Math.sin(t);
+          let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+          for (const q of P) {
+            const x = q[0] * c - q[2] * sn, z = q[0] * sn + q[2] * c;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (z < z0) z0 = z;
+            if (z > z1) z1 = z;
+          }
+          const area = (x1 - x0) * (z1 - z0);
+          if (area < best - 1e-12) ((best = area), (a = t));
+        }
+        a = -a;
+      }
+      const Y = or?.up ? vnormz(or.up) : [0, 1, 0];
+      const X0 = [Math.cos(a), 0, -Math.sin(a)];
+      const X = ggPerp(Y, X0);
+      return [X, Y, vcross(X, Y)];
+    };
+    const lockAxis = (x) => (x.lock ? x.local?.['xyz'.indexOf(x.lock)] ?? AXIS[x.lock] : x.axisVec);
     const startXf = (kind, extra = {}) => {
       const obj = extra.obj ?? editing; // outside edit mode G grabs a whole object
       if (!obj || !gcam) return;
@@ -8032,7 +8069,7 @@
             return g;
           })
         : null;
-      xf = { group, mirror: extra.mirror ?? null, kind, obj, mesh0: obj.mesh, orig: extra.orig ?? obj.mesh, ids, from: ids.map((i) => P[i]), c, p0: planePoint(c, extra.place?.n) ?? c, place: extra.place ?? null, s0: { ...panelPointer }, sc: { x: sc.x, y: sc.y }, dist0, base: Math.max(dist0, 40), lock: null, axisVec: extra.axisVec ?? null, typed: '', changed: false, a0: Math.atan2(panelPointer.y - sc.y, panelPointer.x - sc.x), accum: 0, loop: extra.loop ?? null, sel0: sel, shells: extra.shells ?? null, eps: extra.eps ?? 0, wire0: extra.wire0, fixFaces: extra.fixFaces ?? null, dirs: extra.dirs ?? null, pull: 0 };
+      xf = { local: kind === 'mirror' ? null : localAxesOf(obj), group, mirror: extra.mirror ?? null, kind, obj, mesh0: obj.mesh, orig: extra.orig ?? obj.mesh, ids, from: ids.map((i) => P[i]), c, p0: planePoint(c, extra.place?.n) ?? c, place: extra.place ?? null, s0: { ...panelPointer }, sc: { x: sc.x, y: sc.y }, dist0, base: Math.max(dist0, 40), lock: null, axisVec: extra.axisVec ?? null, typed: '', changed: false, a0: Math.atan2(panelPointer.y - sc.y, panelPointer.x - sc.x), accum: 0, loop: extra.loop ?? null, sel0: sel, shells: extra.shells ?? null, eps: extra.eps ?? 0, wire0: extra.wire0, fixFaces: extra.fixFaces ?? null, dirs: extra.dirs ?? null, pull: 0 };
       xfUpdate();
     };
     // how far (in world units) the pointer has moved along an axis, measured on the screen
@@ -8053,7 +8090,7 @@
       const x = xf;
       if (!x) return;
       if (pointer) panelPointer = toPanelXY();
-      const A = x.lock ? AXIS[x.lock] : x.axisVec;
+      const A = lockAxis(x); // (X Y Z: the object's own axes)
       const typed = x.typed !== '' && !Number.isNaN(parseFloat(x.typed)) ? parseFloat(x.typed) : null;
       if (x.kind === 'loop') {
         const n = typed !== null ? Math.min(32, Math.max(1, Math.round(typed))) : 1;
@@ -9378,6 +9415,20 @@
       sceneNote(off ? `${list.length === 1 ? hudText(list[0].name ?? list[0].id) : `${list.length} objects`}: not aimed at (O again, or Shift+O for all)` : `${list.length} object${list.length > 1 ? 's' : ''} can be aimed at again`);
       redraw();
     };
+    // A copy is an instance: the copy and its source share one prototype (the source becomes an instance too, if it was not one).
+    // Moved, turned about up or sized it stays an instance; its mesh edited (Q, painting, a tilt) it becomes a model of its own.
+    const instCopyOf = (src, copy) => {
+      if (!src || !copy || src.modular || src.text !== undefined || src.wire?.length || src.temp) return;
+      if (!src.inst) {
+        const base = baseCentre(src.mesh);
+        const inst = { key: `${src.name.replace(/-[a-z0-9]{4}$/, '')}~${shortId()}`, proto: { halo: false, lods: [shifted(src.mesh, base.map((c) => -c))] }, at: base, scale: 1, rot: [0, 0], level: 0 };
+        const fit = fitInst(inst, src.mesh);
+        if (!fit) return;
+        src.inst = fit;
+      }
+      const next = fitInst(src.inst, copy.mesh);
+      if (next) copy.inst = next;
+    };
     const duplicate = () => {
       if (gg && !editing && !xf) return void ggDuplicate(); // (the gizmo's model: a copy beside it, the gizmo jumps onto it)
       const src = editing ?? pointedObject();
@@ -9387,6 +9438,8 @@
       const copy = create(`${src.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m, positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) });
       if (src.wire?.length) change(copy, copy.mesh, structuredClone(src.wire));
       if (src.text !== undefined) Object.assign(live(copy) ?? copy, { text: src.text, textFrame: structuredClone(src.textFrame) }); // a copy of a text model is a text model
+      instCopyOf(live(src) ?? src, live(copy) ?? copy);
+      if (src.origin) (live(copy) ?? copy).origin = structuredClone(src.origin);
       grabObject(copy, true);
     };
     // Shift+X in edit mode with something selected deletes just that: a point takes the faces and lines that use it, a line the faces on
@@ -10565,7 +10618,7 @@
     gameHudEl.id = 'gameHud';
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="enter" data-key="Enter">enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)" style="--x:298px;--y:40px">sh+X</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off" style="--x:352px;--y:78px">gg</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)" style="--x:296px;--y:-16px">/~</button><button type="button" data-key="4" class="bladekey" title="4: the blade on the model under the cross (led by the gizmo); again: away" style="--x:-52px;--y:20px">blade</button><button type="button" data-key="." class="cutkey" title=". : the blade cuts (the smaller part goes)" style="--x:-52px;--y:76px">cut</button></div>
+      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="u" title="U: undo" style="--x:14px;--y:8px">U</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)" style="--x:298px;--y:40px">sh+X</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off" style="--x:352px;--y:78px">gg</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)" style="--x:296px;--y:-16px">/~</button><button type="button" class="bladekey" title="blade (4): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away" style="--x:-52px;--y:20px">blade</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
@@ -10653,6 +10706,8 @@
       hudModes();
       gameHudEl.classList.toggle('editing', Boolean(editing));
       gameHudEl.querySelector('.mid .ggkey')?.classList.toggle('on', Boolean(gg));
+      const bk = gameHudEl.querySelector('.mid .bladekey');
+      if (bk) bk.textContent = blade ? '.' : 'blade';
       for (const b of gameHudEl.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === hudTool);
       for (const b of gameHudEl.querySelectorAll('[data-mode]')) b.classList.toggle('on', Boolean(editing) && ui.edit.mode === b.dataset.mode);
       for (const b of gameHudEl.querySelectorAll('[data-axis]')) b.classList.toggle('on', b.dataset.axis === hudAxis);
@@ -11020,15 +11075,15 @@
     // the origin of a model (or of its group): its own, or the middle of its bottom with up up (and kept from then on)
     const originOf = (members) => {
       const own = members.find((o) => o.origin)?.origin;
-      if (own) return { at: [...own.at], up: vnormz(own.up) };
+      if (own) return { at: [...own.at], up: vnormz(own.up), ...(own.x ? { x: [...own.x] } : {}) };
       const P = members.flatMap((o) => o.mesh.positions);
       if (!P.length) return { at: [0, 0, 0], up: [0, 1, 0] };
       const lo = [0, 1, 2].map((a) => Math.min(...P.map((q) => q[a])));
       const hi = [0, 1, 2].map((a) => Math.max(...P.map((q) => q[a])));
       return { at: [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], up: [0, 1, 0] };
     };
-    const ggSetOrigin = (members, F, n) => {
-      for (const o of members) o.origin = { at: [...F], up: [...n] };
+    const ggSetOrigin = (members, F, n, u = gg?.u) => {
+      for (const o of members) o.origin = { at: [...F], up: [...n], ...(u ? { x: ggPerp(n, u) } : {}) };
     };
     // the gizmo on a model (an object, or a list: its group) at its origin, or at `foot` / `normal` (then that is its origin)
     const ggOn = (target, foot, normal) => {
@@ -11037,10 +11092,13 @@
       if (picking) armPick(false);
       if (paintMode) hudPaintMode(false);
       if (vv.on) vvSet(false); // (another function: VV ends)
-      const or = foot && normal ? { at: [...foot], up: vnormz(normal) } : originOf(members);
-      ggSetOrigin(members, or.at, or.up);
+      const own = originOf(members);
+      const or = foot && normal ? { at: [...foot], up: vnormz(normal), x: own.x } : own;
+      // the ring's first arrow along the model's own x (its X axis), else its own axes' X
+      const u = ggPerp(or.up, or.x ?? localAxesOf(members[0])?.[0] ?? (gg && gg.u));
+      ggSetOrigin(members, or.at, or.up, u);
       const name = (members.length > 1 ? members[0].group : null) ?? members[0].name ?? ''; // (a whole human: its name; one object: its own)
-      gg = { ids: members.map((o) => o.id), name, F: or.at, n: or.up, u: ggPerp(or.up, gg && gg.u) };
+      gg = { ids: members.map((o) => o.id), name, F: or.at, n: or.up, u };
       ggGroupMemo = { meshes: [], obj: null };
       ggSvg.style.display = 'block';
       noteObj(`gg ${name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · Esc`);
@@ -11476,6 +11534,7 @@
       if (!gg || (e.key !== 'Escape' && e.key !== 'Enter') || ggDrag) return;
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (blade && gg.ids.includes(blade.id)) return void (e.key === 'Escape' ? (bladeOff(), noteObj('')) : ggOff()); // (Esc: the blade goes with its gizmo)
       ggOff();
     }, true);
     // a random human (a modular character, never a robot) standing at `foot` on a surface whose up is `up`, facing the eye; the gizmo
@@ -11545,6 +11604,7 @@
           const made = live(c) ?? c;
           if (group) made.group = group;
           if (m.wire?.length) made.wire = structuredClone(m.wire);
+          instCopyOf(m, made); // (an instance of the same prototype)
           return made;
         }),
       );
@@ -11575,7 +11635,7 @@
       for (let k = 0; k <= N; k++) {
         const s = k / N;
         const x = x0 + (x1 - x0) * s;
-        const e = 0.05 * L * s * s; // the curve (sori): the edge rises toward the tip
+        const e = (0.2 * x * x) / L; // the curve (sori): the edge bulges down, lowest at the foot (the cut's point), rising to both ends
         const h = hb * (k === N ? 0.0 : 1 - 0.55 * s ** 6); // (narrowing to the tip)
         const i = positions.length;
         positions.push(P(x, e, 0), P(x, e + h, t / 2), P(x, e + h, -t / 2)); // edge, spine front, spine back
@@ -11592,7 +11652,7 @@
       face([ea, fa, ba], spineC);
       const blade = { positions, faces };
       // the faces turned outward (away from the blade's own middle line)
-      const mid = (k) => P(x0 + (x1 - x0) * (k / N), 0.05 * L * (k / N) ** 2 + hb / 2, 0);
+      const mid = (k) => { const x = x0 + (x1 - x0) * (k / N); return P(x, (0.2 * x * x) / L + hb / 2, 0); };
       blade.faces = blade.faces.map((f, j) => {
         const q = f.v.map((v) => positions[v]);
         const c = q.reduce((a, p) => a.map((x, i) => x + p[i] / q.length), [0, 0, 0]);
@@ -11601,9 +11661,16 @@
         const out = j === faces.length - 1 ? u.map((x) => -x) : vsub(c, mid(k));
         return vdot(nrm, out) < 0 ? { ...f, v: [...f.v].reverse() } : f;
       });
-      const guard = box({ size: [0.012 * L, 0.11 * L, 0.085 * L], at: P(x0 - 0.006 * L, hb / 2, 0), axes: [u, n, w], color: '#3d3128' });
-      const grip = box({ size: [0.24 * L, 0.04 * L, 0.03 * L], at: P(x0 - 0.012 * L - 0.12 * L, hb / 2 - 0.004 * L, 0), axes: [u, n, w], color: '#2a2a33' });
-      const cap = box({ size: [0.014 * L, 0.046 * L, 0.036 * L], at: P(x0 - 0.252 * L - 0.007 * L, hb / 2 - 0.004 * L, 0), axes: [u, n, w], color: '#8a6a3a' });
+      // behind the guard the grip goes on along the blade's tangent there (rising backward)
+      const slope = (0.4 * x0) / L;
+      const back = vnormz(vsub(n.map((c) => -c * slope), u)); // (pointing back, away from the tip)
+      const up2 = vnormz(vsub(n, back.map((c) => c * vdot(n, back))));
+      const base = P(x0, (0.2 * x0 * x0) / L + hb / 2, 0);
+      const along = (d, h = 0) => base.map((c, i) => c + back[i] * d + up2[i] * h);
+      const ax = [back.map((c) => -c), up2, w];
+      const guard = box({ size: [0.012 * L, 0.11 * L, 0.085 * L], at: along(0.006 * L), axes: ax, color: '#3d3128' });
+      const grip = box({ size: [0.24 * L, 0.04 * L, 0.03 * L], at: along(0.012 * L + 0.12 * L, -0.004 * L), axes: ax, color: '#2a2a33' });
+      const cap = box({ size: [0.014 * L, 0.046 * L, 0.036 * L], at: along(0.259 * L, -0.004 * L), axes: ax, color: '#8a6a3a' });
       return merge(blade, guard, grip, cap);
     };
     const bladeOn = () => {
@@ -11866,6 +11933,14 @@
       };
       requestAnimationFrame(step);
     };
+    // Esc: the blade goes (before the gizmo's own Esc)
+    window.addEventListener('keydown', (e) => {
+      if (!blade || e.key !== 'Escape' || bladeBusy || ggDrag) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      bladeOff();
+      noteObj('');
+    }, true);
     // `.` cuts (not while a G R S is typed: there it is a decimal point)
     window.addEventListener('keydown', (e) => {
       if (!blade || e.key !== '.' || xf || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -11874,6 +11949,13 @@
       e.stopImmediatePropagation();
       bladeCut();
     }, true);
+    // the round blade key: out with the blade (4); while it is out the key is . and cuts (Esc takes the blade away)
+    gameHudEl.querySelector('.mid .bladekey').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hudPress(blade ? '.' : '4');
+      hudEditShow();
+    });
     // the round /~ key (shown in VV): straight lines or free hand, as 7
     gameHudEl.querySelector('.mid .vvkey').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -12229,7 +12311,7 @@
         return { ...rest, name: o.name, proto: key };
       };
       const objects = allObjects().filter((o) => !o.temp).map((o) => {
-        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)) } } : {}) };
+        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)), ...(o.origin.x ? { x: o.origin.x.map((v) => +v.toFixed(5)) } : {}) } } : {}) };
         const inst = instOut(o);
         if (inst) return { ...inst, ...extra };
         return { name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...extra };
@@ -13123,6 +13205,9 @@
           await setMode(a);
           return `renderer: ${modeEl.textContent}`;
         } },
+        { names: ['globe'], hint: 'a planet base (the Globe, as big as the start) in front of the camera, all of it in view', run: () => putPlanetBase('Globe') },
+        { names: ['flat-earth', 'flat'], hint: 'a planet base (the Flat Earth) in front of the camera, all of it in view', run: () => putPlanetBase('Flat Earth') },
+        { names: ['cube'], hint: 'a planet base (the Cube) in front of the camera, all of it in view', run: () => putPlanetBase('Cube') },
         { names: ['view'], hint: 'look from the front, back, left, right, top, bottom or iso', choices: () => Object.keys(VIEWS).map((v) => ({ label: v, value: v })), run: (a) => {
           const v = VIEWS[a];
           if (!v) throw new Error('front, back, left, right, top, bottom or iso');
@@ -17476,6 +17561,27 @@
       return Number.isFinite(v) && v >= 1 && v <= 1e5 ? v : 21;
     })();
     const PLANET_ACROSS = { Globe: 2, 'Flat Earth': 2.5, Cube: 1.7 }; // (the choice's sizes across, in its own units)
+    // /globe, /flat-earth, /cube: that base, as big as the start's, put in front of the camera (not at the start's place) so far
+    // away that all of it is in view; the camera stays. One undo step.
+    const putPlanetBase = (kind) => {
+      if (viewOnly) return 'view only';
+      if (!gcam) return 'no view yet';
+      if (!materials.some((m) => m.name === 'ocean')) (materials.push({ ...PLANET_MAT }), syncPalette());
+      const small = kind === 'Globe' ? quadSphere([0, 0, 0], 1, 16, PLANET_MAT.color) : kind === 'Flat Earth' ? planetDisc(1.25, 0.14, 64) : box({ size: [1.7, 1.7, 1.7], at: [0, 0, 0] });
+      const k = PLANET_M / (PLANET_ACROSS[kind] ?? 2);
+      const R = bounds(small).radius * k;
+      // the narrower side of what shows: the square drawing may be wider than the screen
+      const box_ = stage.getBoundingClientRect();
+      const frac = Math.min(1, Math.min(box_.width, box_.height) / Math.max(1, gcam.size));
+      const half = Math.max(1e-3, Math.atan(Math.tan(Math.min(fovNow, 2.6) / 2) * frac));
+      const d = (R / Math.sin(half)) * 1.25; // (a little room round it)
+      const c = gcam.eye.map((v, i) => v + gcam.f[i] * d);
+      const mesh = { positions: small.positions.map((q) => q.map((v, i) => v * k + c[i])), faces: small.faces.map((f) => ({ ...f, mat: 'ocean', color: PLANET_MAT.color })) };
+      const made = create(kind, mesh);
+      (live(made) ?? made).origin = { at: [c[0], c[1] - (kind === 'Flat Earth' ? 0.07 * k : kind === 'Cube' ? 0.85 * k : k), c[2]], up: [0, 1, 0], x: [1, 0, 0] };
+      redraw();
+      return `${kind}: ${PLANET_M} m across, in front of you (U takes it back)`;
+    };
     const planetDone = () => {
       const p = planet;
       const keep = p.items[p.chosen];
