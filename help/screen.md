@@ -82,7 +82,7 @@ This help, full screen (Esc, q or ? closes it)
 While a scene is fetched and built (the list, f↑, a saved scene, the starting scene) a little star system turns over the view, with the scene's name, the step it is at (downloading, building) and a bar for the download. Galaxies are sampled in the background (web workers): a small note at the bottom says how many are still coming, and each one appears as soon as it is ready.
 
 ## Zoom
-The **mouse wheel** (or a trackpad pinch) zooms in and out: the lens narrows or widens, the eye stays where it is. **=** (the **ó** key on a Hungarian keyboard) puts the zoom back. The **sideways wheel** (a trackpad swipe left or right, or a tilting wheel) turns the view round the point under the cursor, like A / D round a target but without one; the point stays under the cursor. Over empty space it turns round the middle of the view.
+The **mouse wheel** does not zoom (fly or orbit closer instead); **=** (the **ó** key on a Hungarian keyboard) puts a zoom from elsewhere back. The **sideways wheel** (a trackpad swipe left or right, or a tilting wheel) turns the view round the point under the cursor, like A / D round a target but without one; the point stays under the cursor. Over empty space it turns round the middle of the view.
 
 ## Leaving by accident
 Once there is anything in the scene (or anything to undo), closing the tab, reloading or typing another address makes the browser ask first. The back button, the back swipe and the phone's back key need pressing **twice within two seconds** (the first one only says "back again to leave"), and a sideways swipe on a trackpad does not page back.

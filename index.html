@@ -1909,7 +1909,15 @@
       if (g) {
         car.p = g.point;
         car.fall = 0;
-        U = vnormz(U.map((c, i) => c + (g.normal[i] - c) * Math.min(1, dt * 12)));
+        // the up: the normals round the wheels averaged (a faceted ball's edges would jolt it), eased in
+        const side = vcross(F, U);
+        let N = [...g.normal];
+        for (const o of [F.map((c) => c * 1.2), F.map((c) => -c * 1.2), side.map((c) => c * 0.9), side.map((c) => -c * 0.9)]) {
+          const h = carGround(car.p.map((c, i) => c + o[i]), U);
+          if (h) N = vadd(N, h.normal);
+        }
+        N = vnormz(N);
+        U = vnormz(U.map((c, i) => c + (N[i] - c) * Math.min(1, dt * 5)));
       } else ((car.p = np), (car.fall = Math.min(40, (car.fall ?? 0) + 9.8 * dt))); // (off every surface: it falls, along its own down)
       F = ggPerp(U, F);
       car.up = U;
@@ -1926,10 +1934,21 @@
           dip = Math.acos(Math.min(1, R / (R + CAR_EYE)));
         }
       }
-      car.dip = (car.dip ?? 0) + (dip - (car.dip ?? 0)) * Math.min(1, dt * 4);
+      car.dip = (car.dip ?? 0) + (dip - (car.dip ?? 0)) * Math.min(1, dt * 1.5);
       placeCarCamera();
       if (car.v || car.steer || t || carKeys.size || car.fall || car.lookYaw || car.lookPitch !== CAR_LOOK_PITCH) redraw();
     };
+    // Esc: out of the car (the camera stays where the driver's eye was)
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || vehicle !== 'car' || !findHooks.open || findHooks.open()) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      carKeys.clear();
+      setVehicle(null);
+      sceneNote('out of the car');
+      redraw();
+    }, true);
     // the keys (capture phase: while driving they are the car's, not the scene's)
     const carKey = (down) => (e) => {
       if (!drive() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -5378,7 +5397,11 @@
           parent.postMessage({ type: 'brush', name: b.name, mesh: b.mesh }, location.origin);
           return;
         }
-      } else if (brush && !solo) return putBrush();
+      } else if (brush && !solo) {
+        const put = putBrush();
+        if (put?.obj && document.body.classList.contains('hud') && !editing) ggOn(put.obj); // (the HUD: the gg gizmo on it)
+        return put;
+      }
       if (solo) return shoot();
       if (hit) {
         const color = brown();
@@ -7067,6 +7090,26 @@
       document.getElementById('place').title = brush ? `Put down a copy of ${brush.name} (M)` : 'Place a prism (M)';
     };
     brushChip.addEventListener('click', () => setBrush(null));
+    // Shift+M: the target / the model under the cross becomes M's model; its copies are instances of it (one prototype). A planet base
+    // (/globe, the start's) is not taken. Shift+M over nothing: M puts the prism again.
+    const takeBrush = () => {
+      const o = lockedObject() ?? hitObj();
+      if (!o || o.temp) return void (useBrush(null), noteObj('M: the prism again'));
+      if (o.planet || /^(Globe|Flat Earth|Cube)$/.test(o.name ?? '')) return void noteObj(`${o.name}: a planet base is not taken (Shift+M on another model)`);
+      const ms = o.group && !o.modular ? allObjects().filter((x) => x.group === o.group) : [o];
+      const src = ms.length > 1 ? groupObj(ms) : o;
+      const foot = src.origin?.at ?? baseCentre(src.mesh);
+      const b = brushOf(src, foot);
+      if (ms.length === 1 && !o.modular && o.text === undefined && !o.wire?.length) {
+        // one prototype (the model as it stands, its foot at the origin): the copies are instances of it, and so is the model itself
+        b.inst = { key: `${b.name}~${shortId()}`, proto: { halo: false, lods: [b.mesh] }, at: [0, 0, 0], scale: 1, rot: [0, 0], level: 0 };
+        const fit = fitInst(b.inst, o.mesh);
+        if (fit) o.inst = fit;
+      }
+      useBrush(b);
+      noteObj(`M: ${b.name} (copies${b.inst ? ', instances of one prototype' : ''}) · Shift+M over nothing: the prism again`);
+      hudModes();
+    };
     const putBrush = () => {
       // on the surface under the cross, else on the cursor ray a little way out
       let at = hit ? [...hit.point] : null;
@@ -7095,7 +7138,11 @@
       const made = create(`${brush.name}-${shortId()}`, shifted(mesh, foot));
       // an imported model's brush: the copy is an instance of the same prototype (it stays one while it is only moved, turned
       // about up or sized), and it keeps where it came from
-      if (brush.inst) Object.assign(live(made) ?? made, { inst: { ...brush.inst, at: [...foot], scale: 1, level: 0 }, ...(brush.asset ? { asset: brush.asset } : {}) });
+      if (brush.inst) {
+        const fit = fitInst({ ...brush.inst, level: brush.inst.level ?? 0 }, (live(made) ?? made).mesh); // (stood on a slope it is turned: no longer an instance)
+        Object.assign(live(made) ?? made, { ...(fit ? { inst: fit } : {}), ...(brush.asset ? { asset: brush.asset } : {}) });
+      }
+      (live(made) ?? made).origin = { at: [...foot], up: n && Math.hypot(...n) > 0.5 ? vnormz(n) : [0, 1, 0] };
       redraw();
       return { obj: made, foot, n: n && Math.hypot(...n) > 0.5 ? n.map((c) => c / Math.hypot(...n)) : [0, 1, 0] };
     };
@@ -8824,9 +8871,7 @@
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       if (drive()) return; // (the car takes the wheel on the window, below)
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return orbitPointer(e.deltaX * unit * 0.005); // sideways: round the point under the cursor
-      const step = e.deltaY * unit;
-      zoomGoal = Math.min(30, Math.max(0.25, zoomGoal * Math.exp(-step * (e.ctrlKey ? 0.01 : 0.0015))));
-      redraw();
+      // (the wheel no longer zooms: the lens stays; fly or orbit closer instead)
     }, { passive: false });
     // the sideways wheel: the whole view turns round the vertical line through the point under the cursor (like A / D round a
     // target, but no target is needed); that point stays under the cursor. Over empty space it turns round the middle of the view.
@@ -10575,6 +10620,9 @@
           stop(); // Space: speed zero (the target stays)
           redraw();
         }
+      } else if (e.key === 'M' && e.shiftKey && !editing) {
+        e.preventDefault(); // Shift+M: the model under the cross (not a planet base) is taken up: M puts copies of it (instances); over nothing: back to the prism
+        if (!e.repeat) takeBrush();
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         if (!e.repeat) place();
@@ -10799,7 +10847,8 @@
       if (paintMode && materials[ui.paint.current]) m('P', materials[ui.paint.current].color, `paint: ${materials[ui.paint.current].name} (Esc, or the swatch again: off)`);
       if (gg) m('GG', '#ffd8a8', 'the gg gizmo (Esc: off)');
       if (posing) m('J', '#b197fc', 'pose');
-      if (placing || brush) m('M', '#e9c46a', 'place');
+      if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
+      if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
       if (ui.view.frozen) m(';', '#dee2e6', 'frozen');
       if (document.body.classList.contains('zen')) m('Z', '#f8f9fa', 'zen');
       const key = on.map((x) => `${x[0]}${x[1]}`).join(' ');
@@ -17689,6 +17738,7 @@
       const c = gcam.eye.map((v, i) => v + gcam.f[i] * d);
       const mesh = { positions: small.positions.map((q) => q.map((v, i) => v * k + c[i])), faces: small.faces.map((f) => ({ ...f, mat: 'ocean', color: PLANET_MAT.color })) };
       const made = create(kind, mesh);
+      (live(made) ?? made).planet = true;
       (live(made) ?? made).origin = { at: [c[0], c[1] - (kind === 'Flat Earth' ? 0.07 * k : kind === 'Cube' ? 0.85 * k : k), c[2]], up: [0, 1, 0], x: [1, 0, 0] };
       redraw();
       return `${kind}: ${PLANET_M} m across, in front of you (U takes it back)`;
@@ -17700,6 +17750,7 @@
       const k = PLANET_M / (PLANET_ACROSS[keep.name] ?? 2);
       const small = planetMesh({ ...keep, spin: 0, at: [0, 0, 0], fall: null }); // (in the middle, wherever it stood in the row)
       keep.obj.mesh = { ...small, positions: small.positions.map((q) => q.map((c) => c * k)) };
+      keep.obj.planet = true;
       fit.center = fit.center.map((c) => c * k);
       fit.radius *= k;
       if (fit.dist !== undefined) fit.dist *= k;
