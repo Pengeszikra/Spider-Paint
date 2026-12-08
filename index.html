@@ -6172,10 +6172,15 @@
       changeQuiet(stale, mesh, wire);
       rebuild();
     };
+    // A locked model (/lock; a planet base starts locked): it cannot be deleted, moved (G, the gizmo, place mode), edited (Q, the
+    // blade, a boolean) — it can still be painted and aimed at. /unlock frees it. Saved with the scene.
+    const isFixed = (o) => Boolean(o && (o.fixed || o.members?.some((m) => (live(m) ?? m).fixed)));
+    const fixedNote = (o) => noteObj(`${o?.members ? 'a locked model is in it' : `${o?.name ?? 'it'} is locked`}: /unlock frees it`);
     const remove = () => {
       if (viewOnly) return;
       const o = hitObj();
       if (!o) return;
+      if (isFixed(o)) return void fixedNote(o);
       erase(o);
       history.push(() => has(o) || restore(o));
       refocusEdit(); // the object being edited may be the one that was deleted
@@ -6496,7 +6501,7 @@
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
       loaderStep(`building ${raw.length} objects`);
       await new Promise((r) => requestAnimationFrame(() => r()));
-      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.origin ? { origin: o.origin } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
+      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.fixed ? { fixed: true } : {}), ...(o.planet ? { planet: true } : {}), ...(o.origin ? { origin: o.origin } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
       // a scene may bring its own materials; the ones the palette lacks are added (and saved with a db)
       for (const m of extra ?? []) {
         if (materials.some((x) => x.name === m.name)) continue;
@@ -6522,6 +6527,8 @@
           if (o.text !== undefined) Object.assign(live(made) ?? made, { text: o.text, textFrame: o.textFrame && { ...o.textFrame, origin: o.textFrame.origin.map((c, i) => (i === 0 ? c + dx : c)) } });
           if (o.inst) (live(made) ?? made).inst = { ...o.inst, at: [o.inst.at[0] + dx, o.inst.at[1], o.inst.at[2]], level: -1 };
           if (o.pickable === false) (live(made) ?? made).pickable = false;
+          if (o.fixed) (live(made) ?? made).fixed = true; // (locked: /unlock frees it)
+          if (o.planet) (live(made) ?? made).planet = true;
           if (Array.isArray(o.wire) && o.wire.length) (live(made) ?? made).wire = o.wire.map((w) => [...w]); // (its lines: saved, and read back)
           if (o.skyLine) (live(made) ?? made).skyLine = o.skyLine;
           if (o.modular) (live(made) ?? made).modular = o.modular; // a member of a modular character (the character panel)
@@ -6605,6 +6612,7 @@
     const runBool = (op, swap = false) => {
       if (!boolPair) return;
       const [a, b] = swap ? [boolPair.b, boolPair.a] : [boolPair.a, boolPair.b];
+      if (isFixed(a) || isFixed(b)) return void fixedNote(isFixed(a) ? a : b);
       let mesh;
       try {
         mesh = boolean(a.mesh, b.mesh, op, { strict: false }); // open parts are left out of the calculation
@@ -7643,9 +7651,10 @@
     };
     const enterEdit = () => {
       if (viewOnly) return void sceneNote('view only: nothing to edit here');
+      let o = hitObj() ?? lockedObject() ?? null;
+      if (isFixed(o)) return void fixedNote(o);
       bladeOff(); // (the blade works outside the edit mode)
       if (vv.on) vvSet(false);
-      let o = hitObj() ?? lockedObject() ?? null;
       if (!o) {
         // nothing under the cursor and no target: a new 1 x 1 x 1 m cube of the selected material in front of the camera, toward
         // the cursor (without one: straight ahead), as far as the view's middle is (2 to 8 m); where that ray meets the ground
@@ -8157,6 +8166,7 @@
     const startGroup = (kind, list = pickedObjs()) => {
       const objs = withCarried(list);
       if (!objs.length) return false;
+      if (objs.some(isFixed)) return (fixedNote(objs.find(isFixed)), false);
       const fake = groupObj(objs);
       startXf(kind, { obj: fake, ids: fake.mesh.positions.map((_, i) => i), group: objs, axisVec: kind === 'rotate' ? [0, 1, 0] : null }); // (R turns round the up axis)
       return true;
@@ -9360,6 +9370,7 @@
     // grabbed at once.
     const grabObject = (o, copied = false) => {
       if (!o) return;
+      if (isFixed(o)) return void fixedNote(o);
       startXf('grab', { obj: o, ids: o.mesh.positions.map((_, i) => i), c: undefined });
       if (copied) barNote = 'copy · ' + barNote;
       showBar();
@@ -9411,6 +9422,7 @@
     };
     const startPlace = (o, { foot, n, dist, created = false, name }) => {
       if (!o) return;
+      if (isFixed(o)) return void fixedNote(o);
       if (xf) xfCancel();
       placing = { obj: o, orig: o.mesh, groupOrig: o.members ? new Map(o.members.map((m) => [m.id, m.mesh])) : null, ids: placeIds(o), created, steps: [], foot, n, phase: 'float', dist, name: name ?? o.name.replace(/-[a-z0-9]{4}$/, ''), rest: placeRest(o) };
       placeRun('grab');
@@ -11253,6 +11265,7 @@
     // the gizmo on a model (an object, or a list: its group) at its origin, or at `foot` / `normal` (then that is its origin)
     const ggOn = (target, foot, normal) => {
       const members = (Array.isArray(target) ? target : ggTargetOf(target)).map((o) => live(o) ?? o).filter(Boolean);
+      if (members.some(isFixed)) return void fixedNote(members.find(isFixed));
       if (!members.length || viewOnly || (editing && !members.every((o) => o.temp))) return; // (in the edit mode: the blade only)
       if (picking) armPick(false);
       if (paintMode) hudPaintMode(false);
@@ -12046,6 +12059,7 @@
       if (!o || bladeBusy) return;
       const target = bladeCarrier(o);
       if (!target) return void noteObj('blade: it stands on nothing to cut (lead it onto a model)');
+      if (isFixed(target)) return void fixedNote(target);
       const F = o.origin.at, n = o.origin.up, u = o.bladeU;
       const plane = { point: [...F], n: vnormz(vcross(u, n)) };
       // how deep it goes: down through the whole object under its foot
@@ -12480,7 +12494,7 @@
         return { ...rest, name: o.name, proto: key };
       };
       const objects = allObjects().filter((o) => !o.temp).map((o) => {
-        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)), ...(o.origin.x ? { x: o.origin.x.map((v) => +v.toFixed(5)) } : {}) } } : {}) };
+        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.fixed ? { fixed: true } : {}), ...(o.planet ? { planet: true } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)), ...(o.origin.x ? { x: o.origin.x.map((v) => +v.toFixed(5)) } : {}) } } : {}) };
         const inst = instOut(o);
         if (inst) return { ...inst, ...extra };
         return { name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...extra };
@@ -13373,6 +13387,21 @@
         { names: ['gpu', 'renderer'], hint: 'the renderer: webgpu, webgl or svg', choices: () => [['webgpu', 'gpu'], ['webgl', 'gl'], ['svg', 'svg']].map(([label, value]) => ({ label, value, right: (value === 'svg' ? ui.render.mode === 'svg' : ui.render.mode === 'gpu' && ui.render.kind === (value === 'gl' ? 'webgl2' : 'webgpu')) ? 'now' : '' })), run: async (a) => {
           await setMode(a);
           return `renderer: ${modeEl.textContent}`;
+        } },
+        { names: ['lock'], hint: 'lock the target (or the model under the cross): it cannot be deleted, moved or edited (painted it can be)', run: () => {
+          const o = lockedObject() ?? hitObj() ?? allObjects().find((x) => x.id === lastHitId); // (the box is open: the last one under the cross)
+          if (!o) throw new Error('aim at a model (or target it, T) first');
+          const ms = o.group ? allObjects().filter((x) => x.group === o.group) : [o];
+          for (const x of ms) x.fixed = true;
+          if (gg && gg.ids.some((id) => ms.some((x) => x.id === id))) ggOff();
+          return `${o.group ?? o.name}: locked (/unlock frees it)`;
+        } },
+        { names: ['unlock'], hint: 'unlock the target (or the model under the cross): it can be moved, edited and deleted again', run: () => {
+          const o = lockedObject() ?? hitObj() ?? allObjects().find((x) => x.id === lastHitId); // (the box is open: the last one under the cross)
+          if (!o) throw new Error('aim at a model (or target it, T) first');
+          const ms = o.group ? allObjects().filter((x) => x.group === o.group) : [o];
+          for (const x of ms) delete x.fixed;
+          return `${o.group ?? o.name}: unlocked`;
         } },
         { names: ['globe'], hint: 'a planet base (the Globe, as big as the start) in front of the camera, all of it in view', run: () => putPlanetBase('Globe') },
         { names: ['flat-earth', 'flat'], hint: 'a planet base (the Flat Earth) in front of the camera, all of it in view', run: () => putPlanetBase('Flat Earth') },
@@ -17748,6 +17777,7 @@
       const mesh = { positions: small.positions.map((q) => q.map((v, i) => v * k + c[i])), faces: small.faces.map((f) => ({ ...f, mat: 'ocean', color: PLANET_MAT.color })) };
       const made = create(kind, mesh);
       (live(made) ?? made).planet = true;
+      (live(made) ?? made).fixed = true; // (locked, as the start's)
       (live(made) ?? made).origin = { at: [c[0], c[1] - (kind === 'Flat Earth' ? 0.07 * k : kind === 'Cube' ? 0.85 * k : k), c[2]], up: [0, 1, 0], x: [1, 0, 0] };
       redraw();
       return `${kind}: ${PLANET_M} m across, in front of you (U takes it back)`;
@@ -17760,6 +17790,7 @@
       const small = planetMesh({ ...keep, spin: 0, at: [0, 0, 0], fall: null }); // (in the middle, wherever it stood in the row)
       keep.obj.mesh = { ...small, positions: small.positions.map((q) => q.map((c) => c * k)) };
       keep.obj.planet = true;
+      keep.obj.fixed = true; // (a planet base starts locked: /unlock frees it)
       fit.center = fit.center.map((c) => c * k);
       fit.radius *= k;
       if (fit.dist !== undefined) fit.dist *= k;
