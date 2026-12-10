@@ -923,7 +923,7 @@
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
-  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · Shift+W A S D R F fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
+  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
 
   <aside id="boolq" hidden aria-label="Boolean operation">
     <span id="boolText"></span>
@@ -11719,10 +11719,14 @@
         const tip = { x: c.x + tx * size, y: c.y + ty * size };
         return `M${tip.x.toFixed(1)},${tip.y.toFixed(1)}L${(c.x - tx * size * 0.6 - ty * size * 0.75).toFixed(1)},${(c.y - ty * size * 0.6 + tx * size * 0.75).toFixed(1)}L${(c.x - tx * size * 0.6 + ty * size * 0.75).toFixed(1)},${(c.y - ty * size * 0.6 - tx * size * 0.75).toFixed(1)}Z`;
       };
-      G.down.setAttribute('d', tri({ x: T.x + sx * 40, y: T.y + sy * 40 }, -1));
-      G.up.setAttribute('d', tri({ x: T.x + sx * 80, y: T.y + sy * 80 }, 1));
-      hs.push({ kind: 'size', k: -1, arrow: true, el: G.down, rank: 0, pts: [{ x: T.x + sx * 40, y: T.y + sy * 40 }] });
-      hs.push({ kind: 'size', k: 1, arrow: true, el: G.up, rank: 0, pts: [{ x: T.x + sx * 80, y: T.y + sy * 80 }] });
+      // (clear of the balance arrows: past the farthest one's tip, so size and balance never sit on each other)
+      const lean = hs.filter((h) => h.kind === 'tilt' && h.arrow).reduce((m, h) => Math.max(m, Math.hypot(h.pts[1].x - T.x, h.pts[1].y - T.y)), 22);
+      const dn = { x: T.x + sx * (lean + 26), y: T.y + sy * (lean + 26) };
+      const upP = { x: T.x + sx * (lean + 64), y: T.y + sy * (lean + 64) };
+      G.down.setAttribute('d', tri(dn, -1));
+      G.up.setAttribute('d', tri(upP, 1));
+      hs.push({ kind: 'size', k: -1, arrow: true, el: G.down, rank: 0, pts: [dn] });
+      hs.push({ kind: 'size', k: 1, arrow: true, el: G.up, rank: 0, pts: [upP] });
     };
     // where the pointer's ray meets a plane (point p, normal n), or null when it runs along it
     const ggOnPlane = (e, p, n) => {
@@ -12770,7 +12774,7 @@
       k: { cap: 'K', sub: 'studio', cat: 'teal', text: 'Studio light: key, fill and rim light that follow the camera.' },
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
       enter: { cap: 'Enter', sub: 'find', cat: 'teal', w: 2.2, title: 'Enter', text: 'Find: a box in the middle of the screen, type a name, Enter targets it. / starts a command: /l (load) searches the scene list.', edit: 'Saw: cuts along the marked plane. Shift+Enter: the find / command box in the edit mode too.' },
-      shift: { cap: 'Shift', sub: 'paint', cat: 'slate', w: 2.4, title: 'Shift', text: 'Shift+Tab: previous target. Painting is Ctrl+click (Cmd on a Mac).', edit: 'Shift+click adds to the selection or takes from it. Shift+W A S D R F fly (plain, they are edit keys).', run: false },
+      shift: { cap: 'Shift', sub: 'paint', cat: 'slate', w: 2.4, title: 'Shift', text: 'Shift+Tab: previous target. Painting is Ctrl+click (Cmd on a Mac).', edit: 'Shift+click adds to the selection or takes from it. The arrows fly here too (as Shift+W A S D R F: plain, the letters are edit keys).', run: false },
       y: { cap: 'Y', sub: 'text', cat: 'red', text: 'Text: type words, Enter puts them down: on the face under the cross (the first letter at the cross), or in front of the camera over empty space.', edit: 'T makes text in edit mode (on the selected face).' },
       z: { cap: 'Z', sub: 'zen', cat: 'slate', text: 'Zen: hide everything but the model. Z or Esc brings the panels back.' },
       x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },

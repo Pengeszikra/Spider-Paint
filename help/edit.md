@@ -64,9 +64,10 @@ The saw became the **blade**, and it works outside the edit mode: see [the HUD](
 
 **Loop cut:** the line nearest the cross (on the face under it) is the one cut across, no selection needed: the ring of four-sided faces through it is cut across (off the object, the nearest line on the screen; else a selected line). Type a number for how many cuts (1 by default), move the pointer along the line to slide them, Enter confirms, Esc cancels. The new line stays selected
 
-### Shift+W A S D R F
+### ↑ ↓ ← → (or Shift+W A S D R F)
 
-Fly (plain, these are edit keys)
+Fly: the arrows are W A S D here too, no Shift needed (plain, the letters are edit keys); during a move, turn, size or
+bevel they nudge it (or set the bevel's segments) instead
 
 ### U
 

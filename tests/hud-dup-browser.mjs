@@ -55,6 +55,17 @@ assert.equal(n1, n0 + 1, 'c+D copied the object under the cross');
 await tapEl('#gameHud .mid .ggkey');
 await sleep(600);
 assert.ok(await page.evaluate(() => globalThis.__3draft.gizmo()), 'the gizmo is out');
+{
+  // ▼ ▲ stand clear of the balance arrows: no size handle within a finger's reach (52 px) of a balance arrow's line
+  const hs = (await page.evaluate(() => globalThis.__3draft.gizmo())).handles;
+  const seg = (p, a, b) => {
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+  };
+  for (const s of hs.filter((h) => h.kind === 'size'))
+    for (const t of hs.filter((h) => h.kind === 'tilt' && h.pts.length === 2)) assert.ok(seg(s.pts[0], t.pts[0], t.pts[1]) > 20, `size ${s.k} clear of balance ${t.k}`);
+}
 assert.equal(await label(), 'alt', 'with the gizmo out the key is alt');
 await tapEl('#gameHud .dkey');
 assert.ok((await page.evaluate(() => globalThis.__3draft.gizmo())).alt, 'alt is held');
