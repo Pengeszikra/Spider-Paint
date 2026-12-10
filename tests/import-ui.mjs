@@ -67,6 +67,7 @@ assert.match(list, /CC0-1\.0/, 'the licence shows');
 assert.match(list, /3dassets: not available/, 'an unreachable provider is named, the others answer');
 await key('Enter');
 await until(async () => (await ev('globalThis.__3draft.place()')) !== null, 'the model floats at the cross (place mode)');
+await sleep(300); // (the find box closes first: an Enter too soon still goes to it)
 await key('Enter');
 await until(async () => (await ev('globalThis.__3draft.place()')) === null, 'Enter kept it');
 assert.equal(await objects(), 9, 'one object more');

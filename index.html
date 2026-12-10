@@ -7228,7 +7228,7 @@
       // an imported model's brush: the copy is an instance of the same prototype (it stays one while it is only moved, turned
       // about up or sized), and it keeps where it came from
       if (brush.inst) {
-        const fit = fitInst({ ...brush.inst, level: brush.inst.level ?? 0 }, (live(made) ?? made).mesh); // (stood on a slope it is turned: no longer an instance)
+        const fit = fitInst({ scale: 1, ...brush.inst, level: brush.inst.level ?? 0 }, (live(made) ?? made).mesh); // (an imported model's brush has no scale yet: 1) // (stood on a slope it is turned: no longer an instance)
         Object.assign(live(made) ?? made, { ...(fit ? { inst: fit } : {}), ...(brush.asset ? { asset: brush.asset } : {}) });
       }
       (live(made) ?? made).origin = { at: [...foot], up: n && Math.hypot(...n) > 0.5 ? vnormz(n) : [0, 1, 0] };
