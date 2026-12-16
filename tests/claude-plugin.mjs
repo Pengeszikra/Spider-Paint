@@ -40,3 +40,42 @@ for (const tool of ['open_workshop', 'workshop_state', 'workshop_edit', 'build_m
   assert.ok(sources.includes(`'${tool}'`), `server defines ${tool}`);
 
 console.log('spider-paint Claude plugin package: OK');
+
+// The Claude directory's policy check: no install steps, shell or package-manager commands, variables, settings or
+// credentials file names, agent files, hook names, character codes or web addresses in the plugin's text (web addresses
+// only in the manifest's and the MCP config's link fields). The check matches words, so this one does too.
+{
+  const { readdirSync, statSync } = await import('node:fs');
+  const files = [];
+  const walk = (d) => {
+    for (const n of readdirSync(new URL(d, root))) {
+      const p = d + n;
+      if (statSync(new URL(p, root)).isDirectory()) walk(p + '/');
+      else if (/\.(md|json|txt)$/i.test(n)) files.push(p);
+    }
+  };
+  walk(dir);
+  const banned = [
+    [/https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|app|io|org|net|dev|run)\b|[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'a web address'],
+    [/\b(?:npm|npx|pnpm|yarn|pip|cargo|brew|apt|curl|wget|git clone|deno)\b/i, 'a package manager or shell command'],
+    [/\$[A-Z_]{2,}|\$\{[^}]+\}/, 'a variable'],
+    [/\.mcp\.json|plugin\.json|marketplace\.json|settings\.json|\.env\b|credentials|CLAUDE\.md|AGENTS\.md/i, 'a settings, credentials or agent file'],
+    [/\b(?:SessionStart|PreToolUse|PostToolUse|UserPromptSubmit)\b|--allowedTools|\/plugin (?:install|marketplace)/, 'a hook, option or install step'],
+    [/&#\d+;|&[a-z]+;|window\.top/i, 'a character code or address-like code'],
+    [/\]\([^)]*\s[^)]*\)/, 'a link that is not plain [text](target)'],
+  ];
+  const linkFields = new Set(['homepage', 'url', 'repository', 'privacyPolicyUrl']);
+  for (const f of files) {
+    let text = readFileSync(new URL(f, root), 'utf8');
+    if (f.endsWith('.json')) {
+      // link fields may hold addresses: drop them before the check
+      const strip = (v, k) => (typeof v === 'string' ? (linkFields.has(k) ? '' : v) : Array.isArray(v) ? v.map((x) => strip(x)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, strip(x, kk)])) : v);
+      text = JSON.stringify(strip(JSON.parse(text)));
+    }
+    for (const [re, what] of banned) {
+      const m = text.match(re);
+      assert.ok(!m, `${f}: ${what} (“${m?.[0]}”) would fail the directory policy`);
+    }
+  }
+  console.log(`spider-paint Claude plugin text: ${files.length} files pass the directory policy words`);
+}

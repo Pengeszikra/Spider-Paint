@@ -182,4 +182,69 @@ const country = loop([[40, 0], [55, 20], [45, 40], [30, 35], [35, 15]], fit.radi
   assert.match(call('vv_fill', { name: 'open', strokes: [[[0, 2, 0], [1, 2, 0]]], at: [0.5, 2, 0.5], plane: { point: [0, 2, 0], normal: [0, 1, 0] } }).error, /no closed contour/);
   results.mcp = [land.quads, sq.quads];
 }
+// ---- Test M: what is closed to the eye is filled at every size, with straight lines too. The viewer's tolerance is a
+// number of pixels, so a small sketch is a few tolerances across and a large one hundreds: neither may change which cell a
+// tap fills. Shapes of straight strokes (crossing with overshoots, corners that nearly meet) and of free hand, at sizes from
+// 1.3 to 40 tolerances, turned and shaken a little as a hand does; every closed cell is tapped and must come out as itself.
+{
+  const TOL = 14;
+  const seg = (a, b, step = 8) => {
+    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    return Array.from({ length: n + 1 }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  };
+  const ring = (s, n, sweep) => Array.from({ length: n }, (_, k) => [s / 2 + (s / 2) * Math.cos((k / (n - 1)) * sweep), s / 2 + (s / 2) * Math.sin((k / (n - 1)) * sweep)]);
+  const disc = (s) => Math.PI * (s / 2) ** 2;
+  const shapes = {
+    // a # of four straight lines overshooting their crossings: the cell in the middle
+    hash: (s, o = s * 0.4) => ({ strokes: [seg([-o, 0], [s + o, 0]), seg([-o, s], [s + o, s]), seg([0, -o], [0, s + o]), seg([s, -o], [s, s + o])], cells: [[[s / 2, s / 2], s * s]] }),
+    // four straight lines whose corners nearly meet (6 px short each)
+    gapSquare: (s, g = 6) => ({ strokes: [seg([g, 0], [s - g, 0]), seg([s, g], [s, s - g]), seg([s - g, s], [g, s]), seg([0, s - g], [0, g])], cells: [[[s / 2, s / 2], s * s]] }),
+    // 4 + 4 crossing lines: nine cells
+    grid: (s, o = s * 0.3) => {
+      const strokes = [], cells = [];
+      for (let k = 0; k < 4; k++) (strokes.push(seg([-o, k * s], [3 * s + o, k * s])), strokes.push(seg([k * s, -o], [k * s, 3 * s + o])));
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) cells.push([[(i + 0.5) * s, (j + 0.5) * s], s * s]);
+      return { strokes, cells };
+    },
+    // a slanted four-sided shape as a hand draws it: two corners cross, one nearly meets, one overshoots a little
+    quad: (s) => ({ strokes: [seg([-0.2 * s, 0.05 * s], [1.1 * s, -0.1 * s]), seg([s, -0.3 * s], [0.9 * s, s]), seg([0.9 * s + 5, s + 3], [0.02 * s, 0.9 * s]), seg([0, s * 1.15], [0.05 * s, -0.1 * s])], cells: [[[0.5 * s, 0.45 * s], null]] }),
+    // a ring drawn in one go, its end running over its start; one that stops 8 px short; one cut in two by a straight line
+    circle: (s) => ({ strokes: [ring(s, Math.max(70, Math.round(s)), Math.PI * 2.15)], cells: [[[s / 2, s / 2], disc(s)]] }),
+    openCircle: (s) => ({ strokes: [ring(s, Math.max(64, Math.round(s)), Math.PI * 2 - 16 / s)], cells: [[[s / 2, s / 2], disc(s)]] }),
+    cutCircle: (s) => ({ strokes: [ring(s, Math.max(70, Math.round(s)), Math.PI * 2.15), seg([-s * 0.2, s / 2], [s * 1.2, s / 2])], cells: [[[s / 2, s * 0.25], disc(s) / 2], [[s / 2, s * 0.75], disc(s) / 2]] }),
+  };
+  const loopArea = (poly) => Math.abs(poly.reduce((t, q, i) => t + q[0] * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * q[1], 0) / 2);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  let cellsDone = 0;
+  const tapAll = (name, s, turn, shift, shake) => {
+    const c = Math.cos(turn), si = Math.sin(turn);
+    const T = (q) => [shift[0] + q[0] * c - q[1] * si, shift[1] + q[0] * si + q[1] * c];
+    const { strokes, cells } = shapes[name](s);
+    const lines = strokes.map((l) => l.map((q, i) => T(i === 0 || i === l.length - 1 ? q : [q[0] + (rnd() - 0.5) * shake, q[1] + (rnd() - 0.5) * shake])));
+    const topo = V.topology(lines.map((l) => V.strokeLine(l, TOL)).filter((l) => l.length > 1), { tol: TOL, gap: TOL * 2 });
+    for (const [at, want] of cells) {
+      const r = V.regionAt(topo, T(at));
+      assert.equal(r.error, undefined, `M ${name} at ${s.toFixed(0)} px: the cell is not found (${r.error})`);
+      const a = loopArea(r.outer) - r.holes.reduce((t, h) => t + loopArea(h), 0);
+      assert.ok(want === null ? a > 0.5 * s * s && a < 1.3 * s * s : Math.abs(a - want) / want < 0.3, `M ${name} at ${s.toFixed(0)} px: the fill is ${Math.round((a / (want ?? s * s)) * 100)} % of the cell`);
+      cellsDone++;
+    }
+  };
+  for (const name of Object.keys(shapes)) {
+    for (const s of [20, 30, 45, 70, 110, 180, 300, 600]) tapAll(name, s, 0, [0, 0], 0);
+    for (let k = 0; k < 40; k++) tapAll(name, 18 + rnd() * rnd() * 500, rnd() * Math.PI * 2, [rnd() * 900 - 450, rnd() * 900 - 450], 1.2);
+  }
+  // the next piece of a straight line is parallel to it up to rounding: that is no crossing (it made lines jump over points)
+  {
+    const line = V.strokeLine(seg([0, 51.75], [2.25, -4.5]), TOL);
+    const t = V.topology([line], { tol: TOL, gap: TOL * 2 });
+    assert.equal(t.faces.filter((f) => f.area > 0).length, 0, 'M: one straight line bounds nothing');
+  }
+  // and what is open stays open: a gap wider than the bridge (2 tolerances), a U
+  const isOpen = (strokes, at) => Boolean(V.regionAt(V.topology(strokes.map((l) => V.strokeLine(l, TOL)), { tol: TOL, gap: TOL * 2 }), at).error);
+  assert.ok(isOpen([seg([0, 0], [200, 0]), seg([200, 0], [200, 200]), seg([200, 200], [0, 200]), seg([0, 200], [0, 40])], [100, 100]), 'M: a 40 px gap stays open');
+  assert.ok(isOpen([seg([0, 0], [0, 200]), seg([0, 200], [200, 200]), seg([200, 200], [200, 0])], [100, 100]), 'M: a U stays open');
+  results.M = cellsDone;
+}
 console.log('vv ok:', JSON.stringify(results));

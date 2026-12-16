@@ -1,6 +1,8 @@
 // Capability-scoped, short-lived shared workshop state.
-// In-memory MVP: pin Cloud Run to one instance. Restart drops sessions;
-// production multi-instance collaboration requires a durable adapter.
+// In-memory MVP: pin Cloud Run to one instance. A restart, the TTL or the session cap
+// drops sessions; the open widget still holds the scene and the capability id, so its
+// next workshop_publish restores the session here (see restore). A queued agent edit is
+// lost with the session. Multi-instance collaboration still requires a durable adapter.
 import { randomBytes } from 'node:crypto';
 
 const TTL=2*60*60*1000, MAX_SESSIONS=64, MAX_SCENE_BYTES=600000;
@@ -43,8 +45,27 @@ export function readWorkshopSession(id,includeScene=false){
     last_edit:s.lastEdit,
     ...(includeScene&&s.scene?{scene:copy(s.scene)}:{})};
 }
+// The widget outlived its session: adopt its capability id again, at the widget's revision.
+// The batch it was applying (if any) went with the old session and is not expected any more.
+function restore(id,revision){
+  if(!validId(id)||!Number.isSafeInteger(revision)||revision<0)return null;
+  clean();
+  const s={id,revision,scene:null,pending:null,lastEdit:null,touched:Date.now(),restored:true};
+  sessions.set(id,s);
+  return s;
+}
 export function publishWorkshopScene({session_id,revision,scene,batch_id}){
-  const s=get(session_id);
+  let s=workshopSessionExists(session_id)?get(session_id):null,restored=false;
+  if(!s){
+    if(!scene||scene.format!=='3draft-scene'||!Array.isArray(scene.objects))get(session_id); // throws not found
+    s=restore(session_id,revision);
+    if(!s)get(session_id);
+    restored=true;batch_id=undefined;
+  }
+  try{return {...publishInto(s,{revision,scene,batch_id}),...(restored?{restored:true}:{})};}
+  catch(e){if(restored)sessions.delete(session_id);throw e;}
+}
+function publishInto(s,{revision,scene,batch_id}){
   if(!Number.isSafeInteger(revision)||revision!==s.revision)throw Error('workshop_revision_conflict');
   if(s.pending&&batch_id!==s.pending.id)throw Error('workshop_edit_pending');
   if(!s.pending&&batch_id)throw Error('unexpected_workshop_batch');

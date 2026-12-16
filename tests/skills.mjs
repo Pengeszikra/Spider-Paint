@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // The modeling skills over MCP: the modeling_skill tool, the skill:// resources, the prompts, the instructions' note.
 import assert from 'node:assert/strict';
 import { handleMcp } from '../mcp/http.js';
@@ -26,4 +27,11 @@ const w = await handleWorkshopMcp({ jsonrpc: '2.0', id: 2, method: 'prompts/list
 assert.equal(w.result.prompts.length, 13);
 const wi = await handleWorkshopMcp({ jsonrpc: '2.0', id: 3, method: 'initialize', params: {} }, { origin: 'x', fetchText: async () => '' });
 assert.match(wi.result.instructions, /modeling_skill/);
+// the Cloud Run image must hold the skills: an ignore file cannot let a path back in under an excluded parent folder, so a bare
+// `plugins` line (with `!plugins/spider-paint/skills` after it) leaves the server without a single skill
+for (const f of ['.dockerignore', '.gcloudignore']) {
+  const lines = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').map((l) => l.trim());
+  assert.ok(!lines.includes('plugins') && !lines.includes('plugins/'), `${f}: a bare plugins line shuts the skills out of the image`);
+  assert.ok(lines.includes('!plugins/spider-paint') && lines.includes('!plugins/spider-paint/skills'), `${f}: the skills folder is let back in, parent first`);
+}
 console.log('skills ok: 13 skills as a tool, resources and prompts');

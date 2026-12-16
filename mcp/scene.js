@@ -9,6 +9,7 @@ import { resolve, relative, isAbsolute, extname } from 'node:path';
 import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
 import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
+import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, validGroupName, groupNames, groupPathOf, groupInto, groupWithout, groupRenamed, groupTree } from '../src/groups.js';
 
 export class ToolError extends Error {}
 const fail = (message) => {
@@ -218,7 +219,10 @@ export const createScene = () => {
   let rev = 0; // grows with every change, so a viewer can tell it is up to date
   const info = { live: null }; // set by the server: { url, clients() }
 
-  const groups = new Map(); // object name -> group name (objects of one group move as one)
+  // object name -> the path of the groups it is in, outermost first, joined with '/' (src/groups.js): "room/table". A group is a
+  // name in the same space as the objects, and every step that takes an object takes a group as well (a UNIT: one object, or
+  // every object in a group); a group moves as one, a member named on its own moves on its own.
+  const groups = new Map();
   let joints = []; // the joints (src/joints.ts): glue, pivot, hinge, rail, spring
   // the VV sketch (the viewer's vector sketch, saved as `vvSketch`): strokes on ONE carrier, an object or a virtual sphere
   let sketch = { strokes: [], tint: null }; // strokes: [{ pts, carrier: { kind: 'object', name } | { kind: 'sphere', center, radius } }]
@@ -273,7 +277,29 @@ export const createScene = () => {
     const v2 = Object.keys(used).length > 0;
     return { format: '3draft-scene', version: v2 ? 2 : 1, rev, ...(v2 ? { prototypes: used } : {}), objects: out, ...(joints.length ? { joints } : {}), ...sketchData(), ...(((pal) => (pal.length ? { palette: pal } : {}))(paletteUsed())) };
   };
-  const linked = () => [...objects.keys()].map((n) => ({ name: n, group: groups.get(n) }));
+  // the objects as the joints see them from inside the group `scope` (a path): every object's group is its unit there
+  const linked = (scope = []) => [...objects.keys()].map((n) => ({ name: n, group: unitKey(groups.get(n), scope) ?? undefined }));
+  const groupNamed = (n) => (typeof n === 'string' && !objects.has(n) ? groupPathOf(groups.values(), n) : null);
+  const membersIn = (path) => [...objects.keys()].filter((n) => inGroup(groups.get(n), path));
+  // a unit by name: one object, or a group with every object in it (`path`: the group's, null for an object; `scope`: the
+  // group it lies in, from where it is one unit)
+  const unit = (n) => {
+    if (objects.has(n)) return { name: n, names: [n], path: null, scope: groupPath(groups.get(n)) };
+    const path = groupNamed(n) ?? fail(`no object or group named "${n}". Use list to see the objects and groups.`);
+    return { name: n, names: membersIn(path), path, scope: path.slice(0, -1) };
+  };
+  // every object named by a list of object and group names
+  const expand = (list) => [...new Set(list.flatMap((n) => unit(n).names))];
+  // a unit's geometry as one mesh (the members' points one after the other), and that mesh spread back over the members
+  const unitMesh = (u) => (u.names.length === 1 ? objects.get(u.names[0]) : merge(...u.names.map((n) => objects.get(n))));
+  const setUnit = (u, mesh) => {
+    let at = 0;
+    for (const n of u.names) {
+      const m = objects.get(n);
+      objects.set(n, u.names.length === 1 ? mesh : { ...m, positions: mesh.positions.slice(at, at + m.positions.length) });
+      at += m.positions.length;
+    }
+  };
   // the objects that move with `n` (its group, what is glued to it, what it holds), all moved by f(mesh) -> mesh
   const moveWith = (n, f) => {
     const names = carried([n], linked(), joints);
@@ -281,12 +307,34 @@ export const createScene = () => {
     stretchSprings();
     return names;
   };
-  // the objects carried by `n` follow its move from `before` to `after` (the rigid map that takes the one mesh to the other)
-  const carriedMove = (n, before, after) => {
-    const others = carried([n], linked(), joints).filter((m) => m !== n);
+  // An instance that was moved stays an instance: its placement follows the move (`map`: where a point goes; `scale`: the even
+  // size change; `yaws`: the turns about Y that may have been made, radians). Only a placement that gives the very mesh the
+  // object now has is kept; anything else (an uneven size, a tilt) leaves the record as it was, and the object is then stored
+  // as a plain mesh.
+  const refit = (names, map, { scale = 1, yaws = [0] } = {}) => {
+    for (const n of names) {
+      const p = instances.get(n);
+      if (!p || !protos.has(p.proto)) continue;
+      const at = map(p.at);
+      for (const yaw of yaws) {
+        const rot = p.rot || yaw ? [p.rot?.[0] ?? 0, (p.rot?.[1] ?? 0) + yaw] : null;
+        const next = { ...p, at, scale: p.scale * scale, ...(rot ? { rot } : {}) };
+        if (sameMesh(objects.get(n), placed(protos.get(p.proto), next))) {
+          instances.set(n, next);
+          break;
+        }
+      }
+    }
+  };
+  // what a unit carries (glued to it, held by it, and their groups) follows its move from `before` to `after` (the rigid map
+  // that takes the one mesh to the other)
+  const carriedMove = (u, before, after) => {
+    const own = new Set(u.names);
+    const others = carried(u.names, linked(u.scope), joints).filter((m) => !own.has(m));
     if (!others.length) return [];
     const map = rigidBetween(before, after);
     for (const m of others) objects.set(m, { ...objects.get(m), positions: objects.get(m).positions.map(map) });
+    refit(others, map);
     return others;
   };
   const stretchSprings = () => {
@@ -299,22 +347,25 @@ export const createScene = () => {
     joints = joints.filter((j) => j.a !== n && j.b !== n);
   };
 
-  const need = (n) => objects.get(name(n)) ?? fail(`no object named "${n}". Use list to see the objects.`);
+  const need = (n) => objects.get(name(n)) ?? (groupNamed(n) ? fail(`"${n}" is a group; this step works on one object: name one of its members (${membersIn(groupNamed(n)).slice(0, 8).join(', ')}).`) : fail(`no object named "${n}". Use list to see the objects.`));
   // the sensing set (what the cursor of the viewer would feel): every object except the ignored ones; sense, pick and place_on
   // look only at these. A call can narrow it further (exclude) or widen it (include: also ignored ones).
   const ignored = new Set();
   const names = (v, what) => (v === undefined ? [] : [v].flat().map((n) => (typeof n === 'string' ? n : fail(`${what} must be a name or a list of names`))));
   const sensed = ({ exclude, include, only } = {}) => {
-    const ex = new Set(names(exclude, 'exclude')), inc = new Set(names(include, 'include'));
-    [...ex, ...inc].forEach(need);
-    const base = only !== undefined ? names(only, 'only').map((n) => (need(n), n)) : [...objects.keys()].filter((n) => !ignored.has(n) || inc.has(n));
+    const ex = new Set(expand(names(exclude, 'exclude'))), inc = new Set(expand(names(include, 'include')));
+    const base = only !== undefined ? expand(names(only, 'only')) : [...objects.keys()].filter((n) => !ignored.has(n) || inc.has(n));
     return base.filter((n) => !ex.has(n)).map((n) => [n, objects.get(n)]);
   };
+  // every group (of every level) with all the objects in it
   const groupList = () => {
     const out = {};
-    for (const [n, g] of groups) (out[g] ??= []).push(n);
+    for (const [n, g] of groups) groupPath(g).forEach((s) => (out[s] ??= []).push(n));
     return out;
   };
+  const treeOut = () => groupTree([...objects.keys()].map((n) => ({ name: n, group: groups.get(n) }))).groups;
+  // a unit that is gone: its objects with everything that hangs on them
+  const dropUnit = (u) => u.names.forEach((n) => (objects.delete(n), assets.delete(n), dropLinks(n)));
   const nowOut = (j) => {
     const n = jointNow(j, objects.get(j.a), objects.get(j.b));
     const r = (x) => (Array.isArray(x) ? (Array.isArray(x[0]) ? x.map(rv) : rv(x)) : r6(x));
@@ -342,6 +393,8 @@ export const createScene = () => {
     return summary(n, mesh);
   };
   const summary = (n, mesh) => ({ name: n, vertices: mesh.positions.length, faces: mesh.faces.length, ...extent(mesh) });
+  // the summary of a unit: a group says so and names its members; an object in a group names the group it is in
+  const unitSummary = (u, mesh = unitMesh(u)) => ({ ...summary(u.name, mesh), ...(u.path ? { group: true, members: u.names } : groups.has(u.name) ? { in_group: groups.get(u.name) } : {}) });
 
   const combined = () => {
     const names = [...objects.keys()];
@@ -429,7 +482,7 @@ export const createScene = () => {
     },
     {
       name: 'transform',
-      description: 'Scale, then rotate round X, then round Z, then round Y, then move an object. Scale and rotations are about the center of its bounding box (or about `pivot`). Rotations are degrees, counter-clockwise looking from the + end of the axis towards the origin (right-hand rule): rotate_y 90 turns +x into -z, rotate_x 90 turns +y into +z, rotate_z 90 turns +x into +y.',
+      description: 'Scale, then rotate round X, then round Z, then round Y, then move an object or a group (a group goes as one rigid thing; a member named on its own moves on its own, inside its group). Scale and rotations are about the center of its bounding box (or about `pivot`). Rotations are degrees, counter-clockwise looking from the + end of the axis towards the origin (right-hand rule): rotate_y 90 turns +x into -z, rotate_x 90 turns +y into +z, rotate_z 90 turns +x into +y.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -444,33 +497,38 @@ export const createScene = () => {
         required: ['name'],
       },
       run: (a) => {
-        let mesh = need(a.name);
+        const u = unit(name(a.name));
+        const before = unitMesh(u);
+        let mesh = before;
         const { min, max } = extent(mesh);
         const c = a.pivot !== undefined ? vec3(a.pivot, 'pivot') : [0, 1, 2].map((i) => (min[i] + max[i]) / 2);
-        if (a.scale !== undefined) {
-          const s = isNum(a.scale) ? [a.scale, a.scale, a.scale] : vec3(a.scale, 'scale');
-          if (!s.every((v) => v > 0)) fail('scale must be positive');
-          mesh = { ...mesh, positions: mesh.positions.map((p) => p.map((v, i) => c[i] + (v - c[i]) * s[i])) };
-        }
-        if (a.rotate_x !== undefined) mesh = turnAbout(mesh, [1, 0, 0], (number(a.rotate_x, 'rotate_x') * Math.PI) / 180, c);
-        if (a.rotate_z !== undefined) mesh = turnAbout(mesh, [0, 0, 1], (number(a.rotate_z, 'rotate_z') * Math.PI) / 180, c);
-        if (a.rotate_y !== undefined) {
-          const yaw = (number(a.rotate_y, 'rotate_y') * Math.PI) / 180;
-          mesh = rotate(mesh, { yaw }, c);
-        }
-        if (a.move !== undefined) {
-          const d = vec3(a.move, 'move');
-          mesh = { ...mesh, positions: mesh.positions.map((p) => p.map((v, i) => v + d[i])) };
-        }
-        const along = carriedMove(a.name, objects.get(a.name), mesh);
-        objects.set(a.name, mesh);
+        const s3 = a.scale === undefined ? null : isNum(a.scale) ? [a.scale, a.scale, a.scale] : vec3(a.scale, 'scale');
+        if (s3 && !s3.every((v) => v > 0)) fail('scale must be positive');
+        const rx = a.rotate_x === undefined ? null : (number(a.rotate_x, 'rotate_x') * Math.PI) / 180;
+        const rz = a.rotate_z === undefined ? null : (number(a.rotate_z, 'rotate_z') * Math.PI) / 180;
+        const yaw = a.rotate_y === undefined ? null : (number(a.rotate_y, 'rotate_y') * Math.PI) / 180;
+        const d = a.move === undefined ? null : vec3(a.move, 'move');
+        // the whole step on a mesh (the same for the unit and, below, for an instance's foot)
+        const step = (m) => {
+          if (s3) m = { ...m, positions: m.positions.map((p) => p.map((v, i) => c[i] + (v - c[i]) * s3[i])) };
+          if (rx !== null) m = turnAbout(m, [1, 0, 0], rx, c);
+          if (rz !== null) m = turnAbout(m, [0, 0, 1], rz, c);
+          if (yaw !== null) m = rotate(m, { yaw }, c);
+          if (d) m = { ...m, positions: m.positions.map((p) => p.map((v, i) => v + d[i])) };
+          return m;
+        };
+        mesh = step(mesh);
+        const along = carriedMove(u, before, mesh);
+        setUnit(u, mesh);
+        // a moved, evenly sized or Y-turned instance is still an instance (a tilt or an uneven size makes it a plain mesh)
+        if (rx === null && rz === null && (!s3 || (s3[0] === s3[1] && s3[1] === s3[2]))) refit(u.names, (q) => step({ positions: [q], faces: [] }).positions[0], { scale: s3 ? s3[0] : 1, yaws: yaw ? [yaw, -yaw] : [0] });
         stretchSprings();
-        return { ...summary(a.name, mesh), ...(along.length ? { moved_along: along } : {}) };
+        return { ...unitSummary(u, mesh), ...(along.length ? { moved_along: along } : {}) };
       },
     },
     {
       name: 'instance',
-      description: 'Place copies of an object or of a group (the prototype `source`): model one pine tree, one needle ring or one rock, then scatter it. Each copy is its own object (a group source: one object per member, named <copy>.<member>, grouped as <copy>, so it moves as one), placed by its FOOT (the middle of the bottom of the source\'s bounding box) at `at`, scaled (`scale`: a number, or [sx, sy, sz]) and turned about its foot (rotate_x, then rotate_z, then rotate_y, degrees, as transform), with `color` (every face one color) or `colors` ({ "#old": "#new" }: a slightly different material per copy). One copy: `name` + the placement. Many in one step: `copies` [{ name?, at, scale, rotate_x, rotate_y, rotate_z, color, colors }], each taking the top-level values as defaults; unnamed copies are called <name>-1, <name>-2... The prototype is the source as it is now (later edits of the source do not change the copies). Copies with a uniform scale, no rotate_z and no `colors` are stored compactly: the scene keeps the shape once (format v2 prototypes, like the viewer\'s stars) and one short record per copy, so links stay small. A copy can be edited like any object afterwards (it is then stored as a plain mesh).',
+      description: 'Place copies of an object or of a group (the prototype `source`): model one pine tree, one needle ring or one rock, then scatter it. Each copy is its own object (a group source: one object per member, named <copy>.<member>, grouped as <copy>, so it moves as one), placed by its FOOT (the middle of the bottom of the source\'s bounding box) at `at`, scaled (`scale`: a number, or [sx, sy, sz]) and turned about its foot (rotate_x, then rotate_z, then rotate_y, degrees, as transform), with `color` (every face one color) or `colors` ({ "#old": "#new" }: a slightly different material per copy). One copy: `name` + the placement. Many in one step: `copies` [{ name?, at, scale, rotate_x, rotate_y, rotate_z, color, colors }], each taking the top-level values as defaults; unnamed copies are called <name>-1, <name>-2... The prototype is the source as it is now (later edits of the source do not change the copies). Copies with a uniform scale, no rotate_z and no `colors` are stored compactly: the scene keeps the shape once (format v2 prototypes, like the viewer\'s stars) and one short record per copy, so links stay small. A copy can be edited like any object afterwards (it is then stored as a plain mesh; moving a copy, sizing it evenly or turning it about Y with transform, or putting it down with place_on, keeps it an instance).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -490,7 +548,8 @@ export const createScene = () => {
       },
       run: (a) => {
         // the source: one object, or a group (every member is copied, the copies of one placement make a new group)
-        const members = objects.has(a.source) ? [a.source] : groupList()[a.source] ?? fail(`no object or group named "${a.source}". Use list to see the objects.`);
+        const src = unit(a.source);
+        const members = src.names;
         const foot = footOf(merge(...members.map((m) => objects.get(m))));
         // the prototypes: the members as they are now, relative to the common foot (a new key when a member changed since)
         const parts = members.map((m) => {
@@ -525,7 +584,9 @@ export const createScene = () => {
           const surface = (f) => (whole ? { mat: whole.name, color: whole.color } : f.mat && matRemap?.[f.mat] ? { mat: matRemap[f.mat].name, color: matRemap[f.mat].color } : col ? { color: col, ...(f.mat ? { mat: undefined } : {}) } : { color: remap?.[String(f.color).toLowerCase()] ?? f.color });
           const simple = s3[0] === s3[1] && s3[1] === s3[2] && !rz && !remap && !whole && !matRemap && !(col && anyMat);
           for (const { member, key, proto } of parts) {
-            const pn = parts.length === 1 ? n : name(`${n}.${member}`);
+            const pn = src.path ? name(`${n}.${member}`) : n;
+            if (src.path && objects.has(n)) fail(`"${n}" is an object; a copy of a group needs a name of its own`);
+            if (src.path && !validGroupName(n)) fail('a copy of a group is a group: its name cannot hold "/"');
             if (members.includes(pn)) fail(`a copy cannot replace its own source ("${pn}")`);
             if (objects.has(pn) && !a.replace) fail(`"${pn}" already exists; pass replace: true to overwrite it, or pick another name.`);
             if (objects.has(pn)) dropLinks(pn);
@@ -544,7 +605,9 @@ export const createScene = () => {
               mesh = { positions: mesh.positions.map((p) => p.map((v, i) => v + at[i])), faces: mesh.faces.map((f) => { const g = { ...f, ...surface(f) }; if (g.mat === undefined) delete g.mat; return g; }) };
             }
             objects.set(pn, mesh);
-            if (parts.length > 1) groups.set(pn, n);
+            // a group source: the copy is a new group <copy> at the top of the scene, the groups inside it are copied as <copy>.<inner>
+            if (src.path) groups.set(pn, groupJoin([n, ...groupPath(groups.get(member)).slice(src.path.length).map((g) => `${n}.${g}`)]));
+            else groups.delete(pn);
             if (assets.has(member)) assets.set(pn, assets.get(member));
             else assets.delete(pn);
             made.push(pn);
@@ -558,7 +621,7 @@ export const createScene = () => {
     },
     {
       name: 'place_on',
-      description: 'Put an object down on the surface of others, like the viewer\'s G G: its foot (the middle of the bottom of its bounding box; for a character the middle of where it stands) goes onto the surface point, and with align "normal" its up turns to the surface normal (a thing on a slope, a ball, a wall). Say where with `at` [x, z] (dropped straight down there: the highest surface under that spot), or a pixel `x`, `y` of a render (the ray from the camera, like the viewer\'s cursor; view / yaw / pitch / size as render), or `point` (+ `normal`) from sense / pick, or a ray (`from` + `dir`). Default: straight down at the object\'s own x, z. It lands on the sensing set (see sensing) without itself, or on `onto`; exclude / include change the set for this call (exclude a wall to place behind it). Returns the new bounds and the surface it landed on with its distance along the ray.',
+      description: 'Put an object or a group (as one) down on the surface of others, like the viewer\'s G G: its foot (the middle of the bottom of its bounding box; for a character the middle of where it stands) goes onto the surface point, and with align "normal" its up turns to the surface normal (a thing on a slope, a ball, a wall). Say where with `at` [x, z] (dropped straight down there: the highest surface under that spot), or a pixel `x`, `y` of a render (the ray from the camera, like the viewer\'s cursor; view / yaw / pitch / size as render), or `point` (+ `normal`) from sense / pick, or a ray (`from` + `dir`). Default: straight down at the object\'s own x, z. It lands on the sensing set (see sensing) without itself, or on `onto`; exclude / include change the set for this call (exclude a wall to place behind it). Returns the new bounds and the surface it landed on with its distance along the ray.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -580,9 +643,12 @@ export const createScene = () => {
         required: ['name'],
       },
       run: (a) => {
-        let mesh = need(a.name);
-        const ontoNames = a.onto === undefined ? sensed(a).map(([n]) => n).filter((n) => n !== a.name) : names(a.onto, 'onto').filter((n) => !names(a.exclude, 'exclude').includes(n));
-        ontoNames.forEach((n) => (n === a.name ? fail('an object cannot be placed on itself') : need(n)));
+        const u = unit(name(a.name));
+        const before = unitMesh(u);
+        let mesh = before;
+        const self = new Set(u.names);
+        const ontoNames = a.onto === undefined ? sensed(a).map(([n]) => n).filter((n) => !self.has(n)) : expand(names(a.onto, 'onto')).filter((n) => !expand(names(a.exclude, 'exclude')).includes(n));
+        ontoNames.forEach((n) => self.has(n) && fail('an object cannot be placed on itself'));
         const targets = ontoNames.map((n) => [n, objects.get(n)]);
         if (!targets.length) fail('there is nothing to place it on: add another object, or say `onto`');
         let surface;
@@ -624,10 +690,11 @@ export const createScene = () => {
         const goal = surface.point.map((v, i) => v + up[i] * gap);
         const d = vsub(goal, foot);
         mesh = { ...mesh, positions: mesh.positions.map((p) => p.map((v, i) => v + d[i])) };
-        const along = carriedMove(a.name, objects.get(a.name), mesh);
-        objects.set(a.name, mesh);
+        const along = carriedMove(u, before, mesh);
+        setUnit(u, mesh);
+        if (before.positions.length >= 3) refit(u.names, rigidBetween(before, mesh)); // (put down without a turn: still an instance)
         stretchSprings();
-        return { ...summary(a.name, mesh), ...(along.length ? { moved_along: along } : {}), surface: { object: surface.object, point: rv(surface.point), normal: rv(surface.normal), ...(surface.t !== undefined ? { distance: r6(surface.t) } : {}) } };
+        return { ...unitSummary(u, mesh), ...(along.length ? { moved_along: along } : {}), surface: { object: surface.object, point: rv(surface.point), normal: rv(surface.normal), ...(surface.t !== undefined ? { distance: r6(surface.t) } : {}) } };
       },
     },
     {
@@ -665,13 +732,15 @@ export const createScene = () => {
         const memberName = (slot) => `${a.name}.${slot}`;
         for (const n of [a.name, ...parts.map((p) => memberName(p.slot))]) if (objects.has(n) && !a.replace) fail(`"${n}" already exists; pass replace: true to overwrite it, or pick another name.`);
         // a character made again under the same name: its old members go (also slots the new one has not got, e.g. hair)
-        for (const [n, g] of [...groups]) if (g === a.name && modulars.has(n)) (objects.delete(n), dropLinks(n));
+        if (!validGroupName(a.name)) fail(`a character's name is its group's name: it cannot hold "/"`);
+        const oldAt = groupNamed(a.name)?.slice(0, -1) ?? []; // (made again inside a group: it stays there)
+        for (const [n, g] of [...groups]) if (groupLeaf(g) === a.name && modulars.has(n)) (objects.delete(n), dropLinks(n));
         if (objects.has(a.name)) (objects.delete(a.name), dropLinks(a.name));
         let at = vec3(a.at, 'at', [0, 0, 0]);
         let surface;
         if (a.onto !== undefined) {
           const ontoNames = [a.onto].flat();
-          const targets = ontoNames.map((n) => [n, need(n)]);
+          const targets = expand(ontoNames).map((n) => [n, objects.get(n)]);
           const top = Math.max(...targets.map(([, m]) => extent(m).max[1]));
           surface = castRay(targets, [at[0], top + 1, at[2]], [0, -1, 0]);
           if (!surface) fail(`nothing of ${ontoNames.join(', ')} under x ${at[0]}, z ${at[2]}`);
@@ -695,7 +764,7 @@ export const createScene = () => {
           const cy = Math.cos(yaw), sy = Math.sin(yaw);
           bent.forEach((m, i) => objects.set(members[i], { positions: m.positions.map((q) => [at[0] + scale * (q[0] * cy + q[2] * sy), at[1] + scale * q[1], at[2] + scale * (-q[0] * sy + q[2] * cy)]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) }));
         }
-        for (const n of members) (groups.set(n, a.name), modulars.set(n, modular), assets.delete(n));
+        for (const n of members) (groups.set(n, groupJoin([...oldAt, a.name])), modulars.set(n, modular), assets.delete(n));
         const whole = merge(...members.map((n) => objects.get(n)));
         const ext = extent(whole);
         return { name: a.name, group: a.name, members, pose, spec: sel, height: r6(ext.max[1] - ext.min[1]), reference_height: r6(height * scale), ...ext, ...(surface ? { surface: { object: surface.object, point: rv(surface.point) } } : {}) };
@@ -853,7 +922,7 @@ export const createScene = () => {
     },
     {
       name: 'sensing',
-      description: 'The sensing set: which objects sense, pick and place_on feel (the viewer\'s cursor feels everything; here you choose). New objects are sensed. ignore takes objects out (e.g. a wall to place things behind it, a box to place into it), sense puts them back, only senses just these, reset senses everything again. Returns the sensed and the ignored objects.',
+      description: 'The sensing set: which objects sense, pick and place_on feel (the viewer\'s cursor feels everything; here you choose). New objects are sensed. ignore takes objects (or whole groups) out (e.g. a wall to place things behind it, a box to place into it), sense puts them back, only senses just these, reset senses everything again. Returns the sensed and the ignored objects.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -866,46 +935,70 @@ export const createScene = () => {
       run: (a) => {
         if (a.reset) ignored.clear();
         if (a.only !== undefined) {
-          const keep = new Set(names(a.only, 'only').map((n) => (need(n), n)));
+          const keep = new Set(expand(names(a.only, 'only')));
           for (const n of objects.keys()) if (!keep.has(n)) ignored.add(n);
           for (const n of keep) ignored.delete(n);
         }
-        for (const n of names(a.ignore, 'ignore')) (need(n), ignored.add(n));
-        for (const n of names(a.sense, 'sense')) (need(n), ignored.delete(n));
+        for (const n of expand(names(a.ignore, 'ignore'))) ignored.add(n);
+        for (const n of expand(names(a.sense, 'sense'))) ignored.delete(n);
         for (const n of [...ignored]) if (!objects.has(n)) ignored.delete(n);
         return { sensed: [...objects.keys()].filter((n) => !ignored.has(n)), ignored: [...ignored] };
       },
     },
     {
       name: 'group',
-      description: 'Make a group: the objects move as one (in the viewer a G on any of them takes the whole group; the user groups a B selection with Ctrl+G). `objects` join the group `name` (leaving any group they were in); `rename` gives the group a new name. Returns every group.',
+      description: 'Make a group: a named thing made of objects and of other groups, which every step then takes like one object (transform, place_on, instance, recolor, remove, get_mesh, sensing: give the group\'s name). In the viewer a G on any of them takes the whole group, Ctrl+G groups a selection, Q or a double click goes inside. `objects` (objects and groups) join the group `name`, leaving the group they were in: a new group is made where they are (inside the group they all share, else at the top), an existing one takes them in where it is. Groups nest: a group in `objects` goes in whole. A member is still an object: named on its own it moves on its own. `rename` gives the group a new name. Returns the tree of groups.',
       inputSchema: {
         type: 'object',
-        properties: { name: { type: 'string', description: 'the group\'s name' }, objects: { type: 'array', items: { type: 'string' }, description: 'the objects to put in it' }, rename: { type: 'string', description: 'a new name for the group' } },
+        properties: { name: { type: 'string', description: 'the group\'s name (not an object\'s, no "/")' }, objects: { type: 'array', items: { type: 'string' }, description: 'the objects and groups to put in it' }, rename: { type: 'string', description: 'a new name for the group' } },
         required: ['name'],
       },
       run: (a) => {
         const g = name(a.name);
+        const free = (n) => (!validGroupName(n) ? fail('a group\'s name cannot hold "/"') : objects.has(n) ? fail(`"${n}" is an object; a group needs a name of its own`) : n);
+        let path = groupNamed(g);
         if (a.objects !== undefined) {
           if (!Array.isArray(a.objects) || !a.objects.length) fail('objects must be a non-empty list of names');
-          a.objects.forEach((n) => (need(n), groups.set(n, g)));
-        } else if (![...groups.values()].includes(g)) fail(`no group named "${g}"; give objects to make it`);
+          const units = [...new Set(a.objects)].map((n) => unit(name(n)));
+          for (const u of units) if (u.path && path && inGroup(groupJoin(path), u.path)) fail(`the group "${u.name}" cannot go into ${u.name === g ? 'itself' : `"${g}", which is inside it`}`);
+          if (!path) {
+            free(g);
+            // a new group: inside the group all of them share, else at the top
+            const scopes = units.map((u) => u.scope);
+            let k = 0;
+            while (scopes.every((sc) => sc.length > k && sc[k] === scopes[0][k])) k++;
+            path = [...scopes[0].slice(0, k), g];
+          }
+          // every unit goes directly into the group: an object alone, a group with all that is in it
+          for (const u of units) for (const n of u.names) groups.set(n, groupJoin([...path, ...(u.path ? groupPath(groups.get(n)).slice(u.path.length - 1) : [])]));
+        } else if (!path) fail(`no group named "${g}"; give objects to make it`);
         if (a.rename !== undefined) {
           const to = name(a.rename);
-          for (const [n, x] of groups) if (x === g) groups.set(n, to);
+          if (to !== g) {
+            free(to);
+            if (groupNames(groups.values()).has(to)) fail(`there is a group named "${to}" already`);
+            for (const [n, x] of groups) groups.set(n, groupRenamed(x, g, to));
+            for (const [n, m] of modulars) if (m.name === g) modulars.set(n, { ...m, name: to });
+          }
         }
-        return { groups: groupList() };
+        return { groups: treeOut() };
       },
     },
     {
       name: 'ungroup',
-      description: 'Break a group up: its objects move on their own again (joints stay).',
+      description: 'Break a group up: what was directly in it (objects and groups) is on its own again, one level up; the groups inside it stay groups, the joints stay. A character that is ungrouped becomes plain objects.',
       inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
       run: (a) => {
-        const members = [...groups].filter(([, g]) => g === a.name).map(([n]) => n);
-        if (!members.length) fail(`no group named "${a.name}"`);
-        members.forEach((n) => groups.delete(n));
-        return { ungrouped: members, groups: groupList() };
+        const path = groupNamed(a.name) ?? fail(`no group named "${a.name}"`);
+        const members = membersIn(path);
+        const direct = [...new Set(members.map((n) => groupPath(groups.get(n))[path.length] ?? n))];
+        for (const n of members) {
+          const next = groupWithout(groups.get(n), path);
+          if (next) groups.set(n, next);
+          else groups.delete(n);
+          if (modulars.get(n)?.name === a.name) modulars.delete(n);
+        }
+        return { ungrouped: direct, groups: treeOut() };
       },
     },
     {
@@ -1009,13 +1102,15 @@ export const createScene = () => {
     },
     {
       name: 'get_mesh',
-      description: 'Read an object\'s geometry so you can shape it: the vertices (index = position in the list) and the faces with their vertex indices, color, center and outward normal. Use it to find the face or vertex indices for extrude_face and move_vertices.',
+      description: 'Read an object\'s geometry so you can shape it (a group: its members\' geometry as one mesh, to look at; shape a member by its own name): the vertices (index = position in the list) and the faces with their vertex indices, color, center and outward normal. Use it to find the face or vertex indices for extrude_face and move_vertices.',
       inputSchema: { type: 'object', properties: { name: nameSchema }, required: ['name'] },
       annotations: { readOnlyHint: true },
       run: (a) => {
-        const mesh = need(a.name);
+        const u = unit(name(a.name));
+        const mesh = unitMesh(u);
         return {
           name: a.name,
+          ...(u.path ? { group: true, members: u.names } : {}),
           vertices: mesh.positions.map(rv),
           faces: mesh.faces.map((f, i) => {
             const pts = f.v.map((k) => mesh.positions[k]);
@@ -1101,17 +1196,19 @@ export const createScene = () => {
     },
     {
       name: 'recolor',
-      description: 'Change the material (mat: a palette material, with its surface) or the plain color of a whole object, or of one face when `face` is given. Give mat or color.',
+      description: 'Change the material (mat: a palette material, with its surface) or the plain color of a whole object or group, or of one face of an object when `face` is given. Give mat or color.',
       inputSchema: { type: 'object', properties: { name: nameSchema, mat: matSchema, color: colorSchema, face: { type: 'integer', description: 'face index inside the object' } }, required: ['name'] },
       run: (a) => {
-        const mesh = need(a.name);
+        const u = unit(name(a.name));
+        if (u.path && a.face !== undefined) need(a.name); // (a face is a face of one object)
+        const mesh = unitMesh(u);
         if ((a.mat === undefined) === (a.color === undefined)) fail('give mat (a palette material) or color');
         const m = a.mat === undefined ? null : matNamed(a.mat);
         const c = m ? m.color : color(a.color);
         if (a.face !== undefined && (!Number.isInteger(a.face) || a.face < 0 || a.face >= mesh.faces.length)) fail(`face must be 0..${mesh.faces.length - 1}`);
         const paint = (f) => (m ? { ...f, mat: m.name, color: c } : (({ mat: _m, ...rest }) => ({ ...rest, color: c }))(f));
-        objects.set(a.name, { ...mesh, faces: mesh.faces.map((f, i) => (a.face === undefined || a.face === i ? paint(f) : f)) });
-        return summary(a.name, objects.get(a.name));
+        for (const n of u.names) objects.set(n, { ...objects.get(n), faces: objects.get(n).faces.map((f, i) => (a.face === undefined || a.face === i ? paint(f) : f)) });
+        return unitSummary(u);
       },
     },
     {
@@ -1178,15 +1275,14 @@ export const createScene = () => {
     },
     {
       name: 'remove',
-      description: 'Remove one object.',
+      description: 'Remove one object, or a group with everything in it.',
       inputSchema: { type: 'object', properties: { name: nameSchema }, required: ['name'] },
       run: (a) => {
-        need(a.name);
-        objects.delete(a.name);
-        assets.delete(a.name);
-        dropLinks(a.name);
-        sketch.strokes = sketch.strokes.filter((st) => st.carrier.kind !== 'object' || st.carrier.name !== a.name);
-        return { removed: a.name, objects: objects.size };
+        const u = unit(name(a.name));
+        dropUnit(u);
+        const gone = new Set(u.names);
+        sketch.strokes = sketch.strokes.filter((st) => st.carrier.kind !== 'object' || !gone.has(st.carrier.name));
+        return { removed: a.name, ...(u.path ? { members: u.names } : {}), objects: objects.size };
       },
     },
     { name: 'clear', description: 'Remove every object.', inputSchema: { type: 'object', properties: {} }, run: () => {
@@ -1204,18 +1300,22 @@ export const createScene = () => {
     } },
     {
       name: 'list',
-      description: 'List the objects with their face counts and axis-aligned bounds (min / max corners).',
+      description: 'List the objects with their face counts and axis-aligned bounds (min / max corners; `group`: the groups an object is in, outermost first, joined with "/"), and `groups`: the tree of groups ({ name, path, objects, groups }), each with its bounds. A group\'s name works wherever an object\'s does.',
       inputSchema: { type: 'object', properties: {} },
       annotations: { readOnlyHint: true },
-      run: () => ({ objects: [...objects].map(([n, m]) => summary(n, m)), scene: objects.size ? extent(combined().mesh) : null }),
+      run: () => {
+        const withBounds = (g) => ({ name: g.name, path: g.path, ...extent(unitMesh(unit(g.name))), objects: g.objects, groups: g.groups.map(withBounds) });
+        const tree = treeOut();
+        return { objects: [...objects].map(([n, m]) => ({ ...summary(n, m), ...(groups.has(n) ? { group: groups.get(n) } : {}) })), ...(tree.length ? { groups: tree.map(withBounds) } : {}), scene: objects.size ? extent(combined().mesh) : null };
+      },
     },
     {
       name: 'inspect',
-      description: 'Check an object (or all when name is omitted): closed shell, faces CCW from outside, planar, convex. Returns plain-text notes about what to fix. Run it after add_mesh.',
+      description: 'Check an object, every object of a group (or all when name is omitted): closed shell, faces CCW from outside, planar, convex. Returns plain-text notes about what to fix. Run it after add_mesh.',
       inputSchema: { type: 'object', properties: { name: nameSchema } },
       annotations: { readOnlyHint: true },
       run: (a) => {
-        const names = a.name === undefined ? [...objects.keys()] : [name(a.name)];
+        const names = a.name === undefined ? [...objects.keys()] : unit(name(a.name)).names;
         return { checked: names.map((n) => ({ name: n, ...validate(need(n)) })) };
       },
     },
@@ -1294,7 +1394,7 @@ export const createScene = () => {
         for (const [k, v] of next) objects.set(k, v);
         for (const o of parsed.objects) if (typeof o.group === 'string' && o.group) groups.set(o.name, o.group);
         for (const o of parsed.objects) if (assetOf(o.asset)) assets.set(o.name, assetOf(o.asset));
-        for (const o of parsed.objects) if (o.modular?.spec && typeof o.modular.spec === 'object') modulars.set(o.name, { spec: { ...o.modular.spec }, name: String(o.modular.name ?? o.group ?? o.name) });
+        for (const o of parsed.objects) if (o.modular?.spec && typeof o.modular.spec === 'object') modulars.set(o.name, { spec: { ...o.modular.spec }, name: String(o.modular.name ?? groupLeaf(o.group) ?? o.name) });
         joints = Array.isArray(parsed.joints) ? parsed.joints.filter((j) => j && objects.has(j.a) && objects.has(j.b)) : [];
         const vs = parsed.vvSketch;
         sketch = {
@@ -1308,7 +1408,7 @@ export const createScene = () => {
           if (k && typeof m.name === 'string') screens.set(m.name, { name: m.name, color: color(m.color, '#202020'), [k]: m[k] });
           else if (typeof m?.name === 'string' && m.name) materials.set(m.name, materialOf(m)); // (the scene's own materials)
         }
-        return { objects: objects.size, groups: new Set(groups.values()).size, joints: joints.length, screens: screens.size, ...(sketch.strokes.length ? { sketch_strokes: sketch.strokes.length } : {}) };
+        return { objects: objects.size, groups: groupNames(groups.values()).size, joints: joints.length, screens: screens.size, ...(sketch.strokes.length ? { sketch_strokes: sketch.strokes.length } : {}) };
       },
     },
     // ---- The open viewer (the live link): these do not change the scene, they steer what the browser shows

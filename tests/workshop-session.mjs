@@ -49,4 +49,18 @@ const stalePublish=await invoke('workshop_publish',{session_id:sid,revision:1,sc
 assert.equal(stalePublish.error,'workshop_revision_conflict');
 const missing=await invoke('workshop_state',{session_id:'0'.repeat(40)});
 assert.equal(missing.error,'workshop_session_not_found');
-console.log('Capability session, native snapshot, queued agent edit, CAS and failure recovery: OK');
+// A widget that outlived its session (server restart / TTL) restores it by publishing its scene.
+const lost='ab'.repeat(20);
+assert.equal((await invoke('workshop_poll',{session_id:lost})).error,'workshop_session_not_found');
+assert.equal((await invoke('workshop_publish',{session_id:lost,revision:3,scene:{format:'nope'}})).error,'workshop_session_not_found');
+assert.equal((await invoke('workshop_publish',{session_id:'short',revision:3,scene})).error,'workshop_session_not_found');
+const back=await invoke('workshop_publish',{session_id:lost,revision:3,scene,batch_id:'gone-with-the-old-session'});
+assert.equal(back.revision,4);
+assert.equal(back.restored,true);
+state=await invoke('workshop_state',{session_id:lost});
+assert.equal(state.ready,true);
+assert.equal(state.revision,4);
+assert.equal(state.pending,null);
+edit=await invoke('workshop_edit',{session_id:lost,revision:4,steps:[{tool:'list'}]});
+assert.equal(edit.status,'queued','a restored session takes agent edits again');
+console.log('Capability session, native snapshot, queued agent edit, CAS, failure recovery and session restore: OK');

@@ -23,7 +23,7 @@ const INSTRUCTIONS = [
   'With a viewer open you can also steer it: view_example loads a bundled scene (deepsky: 1000 galaxies, 400 black holes, 3000 stars; stars, milkyway, globe, bridge...),',
   'view_target aims at an object by name, view_camera puts the eye somewhere (light years in a star map), view_vehicle switches starship / car / none, view_air sets the background colour, the fog and the light, view_state reads what it shows.',
   'Name objects after what they are ("seat", "leg_fl") so you can transform, recolor and remove them later.',
-  'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts, then place many copies in one call with instance { name, source, copies: [{ at, scale, rotate_y, color }] }; colour faces of one mesh instead of adding separate cap objects.',
+  'Repeated things (trees, rocks, posts, needle rings): model ONE, group it if it has parts (a group\'s name works like an object\'s: transform, place_on, recolor, remove and instance take it whole, and groups nest), then place many copies in one call with instance { name, source, copies: [{ at, scale, rotate_y, color }] }; colour faces of one mesh instead of adding separate cap objects.',
   SKILL_NOTE,
   LEGAL_NOTE,
 ].join(' ');

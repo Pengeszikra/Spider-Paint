@@ -39,10 +39,11 @@ const compact = JSON.parse(sc.call('export', { compact: true }).text);
 console.log('json bytes plain', JSON.stringify(plain).length, 'compact', JSON.stringify(compact).length, 'link chars', two.open_url.length);
 // round trip: import compact == plain
 assert.deepEqual(expandInstances(compact).objects.map(o => o.mesh), plain.objects.map(o => o.mesh));
-// edit a copy -> becomes plain, others stay compact
-const three = bm.run({ from: two.open_url, steps: [{ tool: 'transform', args: { name: 'Tree-3', move: [0, 1, 0] } }, { tool: 'list' }], render: 'none' }, ctx);
+// a copy that is moved stays an instance (its placement follows); a copy that is reshaped becomes plain; the others stay compact
+const three = bm.run({ from: two.open_url, steps: [{ tool: 'transform', args: { name: 'Tree-3', move: [0, 1, 0] } }, { tool: 'transform', args: { name: 'Tree-5', scale: [1, 2, 1] } }, { tool: 'list' }], render: 'none' }, ctx);
 const d3 = unpack(/#scene=(.*)/.exec(three.open_url)[1]);
-assert.ok(d3.objects.find(o => o.name === 'Tree-3').mesh);
+assert.ok(d3.objects.find(o => o.name === 'Tree-3').proto && d3.objects.find(o => o.name === 'Tree-3').at[1] === 1);
+assert.ok(d3.objects.find(o => o.name === 'Tree-5').mesh);
 assert.ok(d3.objects.find(o => o.name === 'Tree-4').proto);
 assert.ok(d3.objects.find(o => o.name === 'R2').group === 'Pine');
 // browser bundle includes instantiate and WorkshopModel takes a v2 base
@@ -58,13 +59,27 @@ console.log('png bytes', png.length, 'ALL OK');
 // group source: the whole pine
 const four = bm.run({ from: one.open_url, steps: [
   { tool: 'instance', args: { name: 'P', source: 'Pine', copies: [{ at: [10, 0, 0] }, { at: [-10, 0, 3], scale: 1.3, rotate_y: 20 }] } },
-  { tool: 'transform', args: { name: 'P-1.Trunk', move: [0, 0, 2] } },
+  { tool: 'transform', args: { name: 'P-1', move: [0, 0, 2] } },
   { tool: 'list' },
 ], render: 'none' }, ctx);
 assert.equal(four.failed, 0, JSON.stringify(four.steps));
 const d4 = unpack(/#scene=(.*)/.exec(four.open_url)[1]);
 const names4 = d4.objects.map(o => o.name);
 assert.ok(names4.includes('P-2.R3') && d4.objects.find(o => o.name === 'P-2.R3').group === 'P-2');
-// moving one member moved its whole group (P-1.*): those are now plain, P-2 still compact
-assert.ok(d4.objects.find(o => o.name === 'P-1.R2').mesh && d4.objects.find(o => o.name === 'P-2.R2').proto);
+// moving the group (by its name, like one object) moved every member (P-1.*), and they are still instances: the placement
+// follows a move, an even size and a turn about Y; a tilt or an uneven size makes a copy a plain mesh
+assert.ok(d4.objects.find(o => o.name === 'P-1.R2').proto && d4.objects.find(o => o.name === 'P-2.R2').proto);
+{
+  const s5 = createScene();
+  const run5 = (tool, args) => { const r = s5.call(tool, args); assert.ok(!r.isError, r.text); return JSON.parse(r.text); };
+  run5('add_box', { name: 'post', size: [0.2, 1, 0.2], at: [0, 0.5, 0] });
+  run5('instance', { name: 'p', source: 'post', copies: [{ at: [1, 0, 0] }, { at: [2, 0, 0] }, { at: [3, 0, 0] }, { at: [4, 0, 0] }] });
+  run5('transform', { name: 'p-1', move: [0, 0, 2], rotate_y: 30, scale: 1.5 });
+  run5('add_box', { name: 'slab', size: [2, 0.4, 2], at: [8, 0.2, 0] });
+  run5('place_on', { name: 'p-2', onto: 'slab', at: [8, 0] });
+  run5('transform', { name: 'p-3', scale: [1, 2, 1] });
+  run5('transform', { name: 'p-4', rotate_x: 20 });
+  const o5 = Object.fromEntries(s5.data({ compact: true }).objects.map((o) => [o.name, Boolean(o.proto)]));
+  assert.deepEqual([o5['p-1'], o5['p-2'], o5['p-3'], o5['p-4']], [true, true, false, false], 'moved / turned / evenly sized / put down: instances; unevenly sized or tilted: plain');
+}
 console.log('group source:', JSON.stringify(four.steps[0].result), 'GROUP OK');

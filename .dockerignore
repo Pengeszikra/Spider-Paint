@@ -12,5 +12,9 @@ gha-creds-*.json
 .env.*
 # Claude plugin package (not part of the Cloud Run image)
 .claude-plugin
-plugins
+# (a bare `plugins` line would shut the whole folder: a path cannot be let back in under an excluded parent, and the
+# modeling skills, which the MCP server serves, would be left out of the image)
+plugins/*
+!plugins/spider-paint
+plugins/spider-paint/*
 !plugins/spider-paint/skills

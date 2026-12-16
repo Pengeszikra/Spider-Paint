@@ -73,7 +73,9 @@ const segDist = (p, poly, closed = true) => {
 const crossing = (a, b, c, d) => {
   const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]];
   const den = r[0] * s[1] - r[1] * s[0];
-  if (Math.abs(den) < 1e-18) return null;
+  // parallel (by the angle, not by an absolute number: the next piece of a straight line is parallel up to rounding, and a
+  // "crossing" worked out of that noise lies anywhere along it)
+  if (Math.abs(den) <= 1e-9 * Math.hypot(r[0], r[1]) * Math.hypot(s[0], s[1])) return null;
   const qp = [c[0] - a[0], c[1] - a[1]];
   const t = (qp[0] * s[1] - qp[1] * s[0]) / den;
   const u = (qp[0] * r[1] - qp[1] * r[0]) / den;
@@ -329,66 +331,17 @@ export const strokeLine = (pts, tol) => {
 
 // ---------------------------------------------------------------- the normalized vector topology (Rustroke's graph)
 /**
- * Lines (polylines in the chart) → a planar graph: endpoints merged (within tol), endpoints snapped onto a nearby line (within
- * tol), crossings split, dangling ends bridged to each other (within gap), bridges (lines whose removal parts the graph) and
- * dangling chains (overshoots, open tails) taken away, and the faces traced. The lines are not changed.
+ * Lines (polylines in the chart) → a planar graph: crossings split first (the lines as drawn, nothing moved), then the loose
+ * ends closed (onto a nearby line within tol, or to another loose end within gap; an overshoot past a crossing reaches for
+ * nothing, and no closing may cross a line), bridges (lines whose removal parts the graph) and dangling chains (overshoots,
+ * open tails) taken away, and the faces traced. So what is closed to the eye is closed here at every size: the tolerance only
+ * decides how wide a gap is still closed, never whether a crossing counts. The lines are not changed.
  * → { nodes: [[x,y]], edges: [[a,b]], faces: [{ cycle: [node], poly, area, comp }], comps }
  */
 export const topology = (lines, { tol, gap = tol * 2 }) => {
   const L = lines.filter((l) => l.length >= 2).map((l) => l.map((p) => [p[0], p[1]]));
-  // 1. endpoint merging (clusters within tol, by their centre)
-  const ends = [];
-  L.forEach((l, i) => {
-    if (d2(l[0], l[l.length - 1]) <= tol && l.length > 2) l[l.length - 1] = l[0].slice(); // a stroke closed by hand
-    ends.push({ line: i, at: 0 }, { line: i, at: l.length - 1 });
-  });
-  const parent = ends.map((_, i) => i);
-  const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
-  for (let i = 0; i < ends.length; i++)
-    for (let j = i + 1; j < ends.length; j++) {
-      const a = ends[i], b = ends[j];
-      if (a.line === b.line && L[a.line].length <= 2) continue;
-      if (d2(L[a.line][a.at], L[b.line][b.at]) <= tol) parent[find(i)] = find(j);
-    }
-  const groups = new Map();
-  ends.forEach((e, i) => {
-    const r = find(i);
-    if (!groups.has(r)) groups.set(r, []);
-    groups.get(r).push(e);
-  });
-  const merged = new Set();
-  for (const g of groups.values()) {
-    if (g.length < 2) continue;
-    const c = [0, 0];
-    for (const e of g) ((c[0] += L[e.line][e.at][0] / g.length), (c[1] += L[e.line][e.at][1] / g.length));
-    for (const e of g) ((L[e.line][e.at] = c.slice()), merged.add(`${e.line}:${e.at}`));
-  }
-  // 2. endpoint-to-line snapping: a loose end near another line (or far along its own) lands on it
-  for (const e of ends) {
-    if (merged.has(`${e.line}:${e.at}`)) continue;
-    const p = L[e.line][e.at];
-    let best = null;
-    // (its own line only farther than 3 tolerances along it: a line's own end is near its own last steps)
-    const own = L[e.line];
-    const arc = [0];
-    for (let k = 1; k < own.length; k++) arc.push(arc[k - 1] + d2(own[k - 1], own[k]));
-    const from = e.at === 0 ? 0 : arc[arc.length - 1];
-    L.forEach((l, li) => {
-      for (let k = 0; k < l.length - 1; k++) {
-        if (li === e.line && Math.min(Math.abs(arc[k] - from), Math.abs(arc[k + 1] - from)) < tol * 3) continue;
-        const h = nearOnSeg(p, l[k], l[k + 1]);
-        if (h.d <= tol && (!best || h.d < best.d)) best = { ...h, li, k };
-      }
-    });
-    if (best) {
-      // the end moves onto the line, a little past it, so the crossing step splits that line there
-      const dir = [best.q[0] - p[0], best.q[1] - p[1]];
-      const dl = Math.hypot(dir[0], dir[1]);
-      L[e.line][e.at] = dl > 1e-12 ? [best.q[0] + (dir[0] / dl) * tol * 0.05, best.q[1] + (dir[1] / dl) * tol * 0.05] : best.q;
-      if (dl <= 1e-12) L[best.li].splice(best.k + 1, 0, best.q.slice());
-    }
-  }
-  // 3. segments, crossings split (a grid keeps it near linear)
+  // 1. segments, crossings split (a grid keeps it near linear). The lines are taken as they were drawn: nothing is moved
+  // before the crossings are known, so a line that crosses another keeps its crossing whatever the tolerance is.
   const segs = [];
   L.forEach((l) => {
     for (let k = 0; k < l.length - 1; k++) if (d2(l[k], l[k + 1]) > 1e-12) segs.push({ a: l[k], b: l[k + 1], cuts: [] });
@@ -416,7 +369,7 @@ export const topology = (lines, { tol, gap = tol * 2 }) => {
         const c = crossing(segs[A].a, segs[A].b, segs[B].a, segs[B].b);
         if (c) (segs[A].cuts.push([c.t, c.p]), segs[B].cuts.push([c.u, c.p]));
       }
-  // 4. nodes (points closer than a hair are one), edges (no doubles)
+  // 2. nodes (points closer than a hair are one), edges (no doubles)
   const hair = tol * 1e-3;
   const nodes = [];
   const nodeGrid = new Map();
@@ -445,31 +398,105 @@ export const topology = (lines, { tol, gap = tol * 2 }) => {
     const pts = [s.a, ...cuts.map((c) => c[1]), s.b];
     for (let k = 0; k < pts.length - 1; k++) addEdge(nodeOf(pts[k]), nodeOf(pts[k + 1]));
   }
-  // 5. gap bridging: loose ends near each other (within gap) are joined, nearest first, each once
+  // 3. closing the loose ends. An end is loose when it is the tip of a tail (a chain that ends free). A SHORT tail hanging
+  // off a crossing (at most 1.5 tol) is an overshoot: it is left alone (step 4 takes it away), it never reaches for anything.
+  // Every other loose end may be closed, the nearest way first, each end once, and only by a line that crosses nothing:
+  //   onto a line near it (within tol; not its own last 3 tol): the line is split there;
+  //   to another loose end (within gap; the two ends of one short line are not joined).
+  {
+    const adj = nodes.map(() => []);
+    edges.forEach(([a, b]) => (adj[a].push(b), adj[b].push(a)));
+    const ends = [];
+    adj.forEach((list, v) => {
+      if (list.length !== 1) return;
+      // the tail: from the tip along the nodes of degree 2
+      const own = new Map([[v, 0]]); // node -> how far along the tail from the tip
+      let prev = v, cur = list[0], length = d2(nodes[v], nodes[cur]);
+      while (adj[cur].length === 2) {
+        own.set(cur, length);
+        const next = adj[cur][0] === prev ? adj[cur][1] : adj[cur][0];
+        length += d2(nodes[cur], nodes[next]);
+        prev = cur;
+        cur = next;
+      }
+      const junction = adj[cur].length > 2;
+      if (junction && length <= tol * 1.5) return; // an overshoot
+      own.set(cur, length);
+      ends.push({ v, own, length, other: junction ? -1 : cur });
+    });
+    const cands = [];
+    const isEnd = new Map(ends.map((e) => [e.v, e]));
+    for (const e of ends) {
+      const p = nodes[e.v];
+      for (const f of ends) {
+        if (f.v <= e.v) continue;
+        if (e.other === f.v && e.length <= tol * 3) continue; // (the two ends of one short line)
+        const dist = d2(p, nodes[f.v]);
+        if (dist <= gap) cands.push({ d: dist, a: e.v, b: f.v });
+      }
+      edges.forEach(([a, b], ei) => {
+        if (a === e.v || b === e.v) return;
+        // (its own line only farther than 3 tolerances along it: an end is near its own last steps)
+        if (e.own.has(a) && e.own.has(b) && Math.min(e.own.get(a), e.own.get(b)) < tol * 3) return;
+        const h = nearOnSeg(p, nodes[a], nodes[b]);
+        if (h.d <= tol) cands.push({ d: h.d, a: e.v, edge: ei, q: h.q });
+      });
+    }
+    cands.sort((x, y) => x.d - y.d);
+    const used = new Set();
+    // does the segment p q cross an edge (a touch at its own ends does not count)?
+    const crosses = (p, q, skip) => {
+      for (let i = 0; i < edges.length; i++) {
+        const [a, b] = edges[i];
+        if (skip.has(a) || skip.has(b)) continue;
+        const c = crossing(p, q, nodes[a], nodes[b]);
+        if (c && c.t > 1e-6 && c.t < 1 - 1e-6) return true;
+      }
+      return false;
+    };
+    const pieces = new Map(); // an edge that was split: its index -> the indices of the pieces cut off it
+    for (const k of cands) {
+      if (used.has(k.a) || (k.b !== undefined && used.has(k.b))) continue;
+      if (k.b !== undefined) {
+        if (crosses(nodes[k.a], nodes[k.b], new Set([k.a, k.b]))) continue;
+        used.add(k.a);
+        used.add(k.b);
+        addEdge(k.a, k.b);
+        continue;
+      }
+      // onto a line: find the piece of that edge the point is on now (the edge may have been split by an earlier closing)
+      let ei = k.edge;
+      {
+        const all = [ei];
+        for (let i = 0; i < all.length; i++) for (const x of pieces.get(all[i]) ?? []) all.push(x);
+        let best = Infinity;
+        for (const x of all) {
+          const dist = nearOnSeg(k.q, nodes[edges[x][0]], nodes[edges[x][1]]).d;
+          if (dist < best) ((best = dist), (ei = x));
+        }
+      }
+      const [a, b] = edges[ei];
+      if (crosses(nodes[k.a], k.q, new Set([k.a, a, b]))) continue;
+      const n = nodeOf(k.q);
+      used.add(k.a);
+      if (n !== a && n !== b) {
+        // the line is split at the point: a n and n b in the place of a b
+        edgeSet.delete(a < b ? `${a},${b}` : `${b},${a}`);
+        edges[ei] = [a, n];
+        edgeSet.add(a < n ? `${a},${n}` : `${n},${a}`);
+        const before = edges.length;
+        addEdge(n, b);
+        if (edges.length > before) pieces.set(ei, [...(pieces.get(ei) ?? []), before]);
+      }
+      addEdge(k.a, n);
+    }
+  }
   const degree = () => {
     const deg = new Array(nodes.length).fill(0);
     for (const [a, b] of edges) (deg[a]++, deg[b]++);
     return deg;
   };
-  {
-    const deg = degree();
-    const loose = deg.map((d, i) => (d === 1 ? i : -1)).filter((i) => i >= 0);
-    const pairs = [];
-    for (let i = 0; i < loose.length; i++)
-      for (let j = i + 1; j < loose.length; j++) {
-        const d = d2(nodes[loose[i]], nodes[loose[j]]);
-        if (d <= gap) pairs.push([d, loose[i], loose[j]]);
-      }
-    pairs.sort((x, y) => x[0] - y[0]);
-    const used = new Set();
-    for (const [, a, b] of pairs) {
-      if (used.has(a) || used.has(b)) continue;
-      used.add(a);
-      used.add(b);
-      addEdge(a, b);
-    }
-  }
-  // 6. bridges and dangling chains go (an overshoot, an open tail, a line joining an island to its ring)
+  // 4. bridges and dangling chains go (an overshoot, an open tail, a line joining an island to its ring)
   const prune = () => {
     let changed = true;
     while (changed) {
@@ -517,7 +544,7 @@ export const topology = (lines, { tol, gap = tol * 2 }) => {
       prune();
     }
   }
-  // 7. faces: half-edges, the outgoing ones of each node in angular order; a face goes on with the edge just clockwise of the
+  // 5. faces: half-edges, the outgoing ones of each node in angular order; a face goes on with the edge just clockwise of the
   // way back (Rustroke's walk), so every bounded face comes out counter-clockwise (area > 0), the outside of a part clockwise
   const out = nodes.map(() => []);
   const he = [];

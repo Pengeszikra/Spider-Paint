@@ -2,6 +2,8 @@
 
 ## The screen
 
+The program starts with the **HUD** over the view (the round keys, the two sticks, the swatches; see [Flying and looking](flying.md)). What follows describes the classic bars and console, which `/hud off` brings back (and `/hud` puts the HUD on again; the browser keeps the choice). A story plays in the classic console; embedded in a chat the program starts in zen, and leaving zen there shows the HUD.
+
 - **Top:** a quiet line of readouts: yaw, pitch, speed, pick, objects, view, live. The small box at the top left says what is under the cross and whether a target is set.
 - **Middle:** the 3D view, full screen. The **cross** follows the surface under the pointer; most keys act on what is under it.
 - **Bottom (desktop):** the console. Its panels are `make`, `view`, `scene`, `sys`; in edit mode `make` and `scene` are replaced by `edit`.

@@ -123,6 +123,7 @@ async function publishChanges(){
       latestScene=scene;
       previousSceneJSON=JSON.stringify(scene);
       if(batch===applyingBatch)applyingBatch=null;
+      if(errorNode.textContent.startsWith('spider-paint shared scene:'))errorNode.hidden=true;
     }
   }catch(e){
     errorNode.hidden=false;
@@ -173,7 +174,11 @@ async function pollEdits(){
     applyingBatch=batch.batch_id;
     nativeSceneReady=false;
     frame.contentWindow.postMessage({source:'spider-paint-workshop',phase:'apply_scene',session_id:sessionId,scene},nativeOrigin===APP_ORIGIN?APP_ORIGIN:'*');
-  }catch(e){console.warn('[spider-paint workshop] poll failed',e)}
+  }catch(e){
+    console.warn('[spider-paint workshop] poll failed',e);
+    // The server lost the session (restart, TTL): publishing this view's scene restores it.
+    if(/workshop_session_not_found/.test(String(e?.message||e))&&latestScene&&!queuedScene){queuedScene=latestScene;polling=false;publishChanges();}
+  }
   finally{polling=false}
 }
 function startPolling(){

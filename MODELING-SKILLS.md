@@ -10,7 +10,7 @@ Where they are:
 
 ## Shared modeling policy
 - Geometry is editable; materials belong to faces or face regions.
-- Prefer quads, local frames, realistic scale and named reusable instances.
+- Prefer quads, local frames and realistic scale. Instances first: whatever appears more than once is one prototype placed with instance (also sized, turned or recoloured), never built again.
 - Build complete three-dimensional objects, not camera-only facades.
 - Validate measurements and multiple viewpoints; never invent unsupported operations.
 

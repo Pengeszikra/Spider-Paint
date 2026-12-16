@@ -73,14 +73,14 @@ The sketch (its strokes and what they lie on) is saved with the scene and comes 
 ## How the fill is made
 
 1. Each stroke is simplified (Ramer–Douglas–Peucker, by the tolerance) and drawn again as a centripetal Catmull–Rom spline, so 3 or 300 samples give the same shape.
-2. The lines become a graph: ends near each other merge, an end near a line snaps onto it, crossings and touches split the lines, loose ends within twice the tolerance are bridged, dangling chains and bridges are pruned.
+2. The lines become a graph. Crossings and touches split the lines first, as they were drawn (nothing is moved before that), so what crosses on the screen is closed at every size. Then the loose ends are closed: an end within the tolerance of a line is joined onto it, two loose ends within twice the tolerance are bridged, the nearest first, each end once, and never by a join that would cross a line. A short tail past a crossing (an overshoot) reaches for nothing. Dangling chains and bridges are pruned. The tolerance (14 px on the screen by default) only says how wide a gap is still closed; it does not decide whether a crossing counts, so a small sketch and one of straight lines fill like a large free-hand one.
 3. The faces are traced by the angle of the edges at each node; the smallest face round the tap point is the region, the faces inside it are its holes.
 4. The region is filled with quads only: its loops are resampled (corners over 35° are kept), a lattice inside, a constrained Delaunay triangulation, the triangles paired into quads, then one subdivision (a quad into 4, a triangle into 3: every face a quad) and a relaxation that never folds a face.
 5. Every fill is checked: quads only, four distinct corners, none degenerate, no doubled points or faces, one orientation, facing out of the carrier.
 
 ## Tests
 
-`node tests/vv.mjs` runs the spec's tests A–L (J is `tests/vv-browser.mjs`, a desktop and a phone run in a headless browser): four lines almost a square (A), overshoots (B), crossings inside (C), an island (D), the virtual sphere (E), an irregular region on a globe (F), the north pole and the 180° meridian (G), a radially extruded globe fill (H), 3 or 300 samples (I), the phone workflow (J), the quad check on every fill (K), an open contour (L), plus a terrain, a cube's edge, the three extrusions and the MCP tool.
+`node tests/vv.mjs` runs the spec's tests A–M (M: every closed cell of straight-line and free-hand shapes from 1.3 to 40 tolerances across is filled as itself; J is `tests/vv-browser.mjs`, a desktop and a phone run in a headless browser): four lines almost a square (A), overshoots (B), crossings inside (C), an island (D), the virtual sphere (E), an irregular region on a globe (F), the north pole and the 180° meridian (G), a radially extruded globe fill (H), 3 or 300 samples (I), the phone workflow (J), the quad check on every fill (K), an open contour (L), plus a terrain, a cube's edge, the three extrusions and the MCP tool.
 
 ## For an AI (MCP)
 
