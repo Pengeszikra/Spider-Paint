@@ -23,7 +23,14 @@
       "scripts/build-modular-characters.mjs",
       "scripts/modular-characters.test.mjs",
       "vim/",
-      "VIM-PLUGIN.md"
+      "VIM-PLUGIN.md",
+      "AGENTS.md",
+      "MODELING-SKILLS.md",
+      "ROADMAP.md",
+      "mcp/skills.js",
+      "tests/skills.mjs",
+      "skills/stage-lighting.md",
+      "plugins/spider-paint/skills/spider-paint/SKILL.md"
     ],
     "share": [
       "src/spider-build/spider-build-v2.mjs",
