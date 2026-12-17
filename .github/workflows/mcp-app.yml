@@ -55,6 +55,7 @@ jobs:
           node tests/raster.mjs
           node tests/story.mjs
           node tests/claude-plugin.mjs
+          node tests/skills.mjs
       - name: Test native tutorial controls and workshop Zen startup
         run: node tests/tutorial-ui.mjs
       - name: Test npm version release lifecycle

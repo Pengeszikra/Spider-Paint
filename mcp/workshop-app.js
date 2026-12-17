@@ -17,7 +17,7 @@ const STEP_ENUM=ASSETS?[...WORKSHOP_TOOLS,'import_asset']:WORKSHOP_TOOLS; // (im
 import { startTrace, recordTrace, readTrace, recentTraces, linkTraceSession, instanceInfo, WIDGET_PHASES, safeErrorCode } from './diagnostics.js';
 import { createWorkshopSession, readWorkshopSession, publishWorkshopScene, enqueueWorkshopEdit, rejectWorkshopEdit, workshopSessionExists, workshopSessionCount } from './workshop-session.js';
 import { LEGAL_NOTE, legalResources, readLegal } from './legal.js';
-import { SKILL_NOTE, getSkillPrompt, readSkill, skillPrompts, skillResources } from './skills.js';
+import { SKILL_HINT, SKILL_NOTE, SKILL_POINTER, getSkillPrompt, readSkill, skillPrompts, skillReminder, skillResources } from './skills.js';
 
 // Which UI resources hosts actually read from this process (a host may keep an older cached one).
 const resourceReads=[];
@@ -27,7 +27,7 @@ const version=buildInfo.version;
 const MAX_STEPS=400, MAX_PAYLOAD=250000, COMPACT_HISTORY_BYTES=32768;
 const displayTool={
   name:'open_workshop',
-  description:'Open the complete native spider-paint editor inline in the conversation (an MCP Apps widget: ChatGPT, Claude and other hosts). The browser builds the scene and loads the real editor with its original UI and key bindings; the MCP server only relays declarative operations. Supported local operations: '+WORKSHOP_TOOLS.join(', ')+'. A box: {tool:"add_box",args:{name:"Cube",size:[1,1,1],at:[0,0.5,0],color:"#44aaff"}}. Pass steps to model, from to reopen a workshop_token or #scene link, or omit both to open an empty editor. steps is optional; model results are only confirmed after the embedded widget runs. Pass story (the story_token or open_url of build_story) instead to play an animated story inline in the editor\'s own Stories player.',
+  description:'Open the complete native spider-paint editor inline in the conversation (an MCP Apps widget: ChatGPT, Claude and other hosts). The browser builds the scene and loads the real editor with its original UI and key bindings; the MCP server only relays declarative operations. Supported local operations: '+WORKSHOP_TOOLS.join(', ')+'. A box: {tool:"add_box",args:{name:"Cube",size:[1,1,1],at:[0,0.5,0],color:"#44aaff"}}. Pass steps to model, from to reopen a workshop_token or #scene link, or omit both to open an empty editor. steps is optional; model results are only confirmed after the embedded widget runs. Pass story (the story_token or open_url of build_story) instead to play an animated story inline in the editor\'s own Stories player.'+SKILL_HINT,
   inputSchema:{
     type:'object',
     properties:{
@@ -75,7 +75,7 @@ const widgetEventTool={
 };
 const sharedTools=[
   {name:'workshop_state',description:'Read the latest live spider-paint workshop scene, object bounds, revision and pending edit status using the session_id returned by open_workshop. Set include_scene=true for exact mesh geometry.',inputSchema:{type:'object',properties:{session_id:{type:'string'},include_scene:{type:'boolean'}},required:['session_id']},annotations:{readOnlyHint:true,openWorldHint:false}},
-  {name:'workshop_edit',description:'Apply changes to the SAME open spider-paint workshop. Submit browser-local modeling steps against the exact revision from workshop_state; the active widget executes and displays them. Check workshop_state later for applied status. A queued response is not completion.',inputSchema:{type:'object',properties:{session_id:{type:'string'},revision:{type:'integer'},steps:{type:'array',items:{type:'object',properties:{tool:{type:'string',enum:STEP_ENUM},args:{type:'object'}},required:['tool']}}},required:['session_id','revision','steps']},annotations:{readOnlyHint:false,openWorldHint:false}},
+  {name:'workshop_edit',description:'Apply changes to the SAME open spider-paint workshop. Submit browser-local modeling steps against the exact revision from workshop_state; the active widget executes and displays them. Check workshop_state later for applied status. A queued response is not completion.'+SKILL_POINTER,inputSchema:{type:'object',properties:{session_id:{type:'string'},revision:{type:'integer'},steps:{type:'array',items:{type:'object',properties:{tool:{type:'string',enum:STEP_ENUM},args:{type:'object'}},required:['tool']}}},required:['session_id','revision','steps']},annotations:{readOnlyHint:false,openWorldHint:false}},
   {name:'workshop_poll',description:'Internal read-only widget poll for queued modeling operations.',inputSchema:{type:'object',properties:{session_id:{type:'string'}},required:['session_id']},annotations:{readOnlyHint:true,openWorldHint:false}},
   {name:'workshop_publish',description:'Internal widget callback: publish native editor scene after an edit with optimistic revision matching.',inputSchema:{type:'object',properties:{session_id:{type:'string'},revision:{type:'integer'},scene:{type:'object'},batch_id:{type:'string'}},required:['session_id','revision','scene']},annotations:{readOnlyHint:false,openWorldHint:false}},
   {name:'workshop_reject',description:'Internal widget callback: release an invalid queued batch and report the error.',inputSchema:{type:'object',properties:{session_id:{type:'string'},batch_id:{type:'string'},reason:{type:'string'}},required:['session_id','batch_id']},annotations:{readOnlyHint:false,openWorldHint:false}}
@@ -346,7 +346,8 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
           trace_id,engine:'browser',queuedSteps:requestedSteps.length,totalSteps:steps.length,
           session_id,build:buildInfo.label,gitHash:buildInfo.gitHash,server:instanceInfo(),
           workshop_token,
-          note:'Geometry is built by the embedded browser widget, not the MCP server.'
+          note:'Geometry is built by the embedded browser widget, not the MCP server.',
+          ...(skillReminder(requestedSteps.length)?{modeling:skillReminder(requestedSteps.length)}:{})
         })}],
         _meta:{ui:{resourceUri:RESOURCE_URI},'openai/outputTemplate':RESOURCE_URI,'spider-paint/trace_id':trace_id}
       };
