@@ -653,6 +653,9 @@
     /* (the gizmo stays in zen: the model is still worked on there) */
     /* the gizmo's help: one line at the top, in the middle; not on a phone (no room, no keys), not in zen */
     #ggHelp { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(56vw, 760px); z-index: 6; pointer-events: none; text-align: center; font: 12px/1.45 ui-monospace, Menlo, monospace; color: var(--hudInk, #f2ead3); opacity: 0.82; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+    /* the free gizmo's amount box (a double click on an arrow, a square or a ring) */
+    #ggAsk { position: fixed; z-index: 7; width: 21ch; padding: 4px 8px; border: 1.5px solid var(--hudInk, #f2ead3); border-radius: 6px; background: rgba(0, 0, 0, 0.72); color: var(--hudInk, #f2ead3); font: 14px ui-monospace, Menlo, monospace; outline: none; }
+    #ggAsk.bad { border-color: #ff6b6b; }
     #ggHelp:empty, body.zen #ggHelp, body.pwa #ggHelp { display: none; }
     @media (pointer: coarse), (max-width: 640px) { #ggHelp { display: none; } }
     #vvHeight { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #3ee6f0; display: none; }
@@ -10377,7 +10380,7 @@
     });
     stage.addEventListener('dblclick', (e) => {
       if (e.ctrlKey || e.metaKey || (shiftOn && !editing)) return; // (Ctrl + double click is counted in pointerdown)
-      if (paintMode || picking || performance.now() - ggTapT < 600) return; // (P mode counts its own taps; a double tap on a model: the gg gizmo)
+      if (paintMode || picking || performance.now() - ggTapT < 600 || performance.now() - ggAskT < 600) return; // (P mode counts its own taps; a double tap on a model: the gg gizmo)
       if (vv.on) return; // (VV: two taps are the strokes' and the fill's, not the whole-scene framing that would zoom the view)
       const t = !editing && !xf ? pointedObject() : null;
       if (t?.text !== undefined) return askText({ fix: t, text: t.text }); // a double click on a text model: change its words
@@ -11650,9 +11653,19 @@
       ggLoop();
     };
     const ggHelpEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ggHelp' }));
-    const ggNote = () => gg && (ggHelpEl.textContent = gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move · dot moves freely' : 'rings turn · squares size · dot sizes the whole'} · X Y Z lock · ' turn+size · g move · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
+    const ggNote = () => gg && (ggHelpEl.textContent = gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move (Alt: a copy · double click: the distance, ++ 2m x 3: copies) · dot moves freely' : 'rings turn (double click: degrees) · squares size (double click: a factor) · dot sizes the whole'} · X Y Z lock · ' turn+size · g move · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
     // \ (ű): the other gizmo, on the model it is on (and for the next ones)
     const ggSwitch = () => {
+      if (!gg && !viewOnly) {
+        // no gizmo out: it goes onto the model under the cross (the kind chosen last); nothing there: the key only switches the kind
+        const o = hitObj();
+        if (o) {
+          if (xf) xfCancel();
+          ggOn(o);
+          hudEditShow();
+          if (gg) return;
+        }
+      }
       ggFreeMode = !ggFreeMode;
       try {
         localStorage.setItem('3draft.ggfree', ggFreeMode ? '1' : '0');
@@ -11667,6 +11680,7 @@
       if (gg.free && !editing) hudAxis = null;
       gg = null;
       ggDrag = null;
+      ggAskClose();
       ggHandles = [];
       ggHover(null);
       ggSvg.style.display = 'none';
@@ -12341,6 +12355,13 @@
         if (d.kind === 'frame') return void ((ggLocal = !ggLocal), ggNote()); // L / G: the model's own axes, the world's
         if (d.kind === 'copy') return void ggDuplicate(); // +: a copy beside it, the gizmo goes onto it
         if (d.kind === 'tool') return void ((gg.tool = gg.tool === 'move' ? 'shape' : 'move'), ggNote(), hudModes()); // ↔ ⟳
+        if (d.kind === 'axis' || d.kind === 'saxis' || d.kind === 'ring') {
+          // a second tap on the same handle: the amount box
+          const t = performance.now();
+          const twice = ggLastTap && ggLastTap.kind === d.kind && ggLastTap.k === d.k && t - ggLastTap.t < 420;
+          ggLastTap = twice ? null : { kind: d.kind, k: d.k, t };
+          if (twice) return void ggAsk(d.kind, d.k, e.clientX, e.clientY);
+        }
         ggDrag = d;
         if (d.kind === 'size') ggApply((q) => vadd(d.F0, vsub(q, d.F0).map((c) => c * (d.k > 0 ? 1.1 : 1 / 1.1))));
         else if (d.kind === 'tilt' && d.arrow) {
@@ -12359,9 +12380,12 @@
         blade.carrier = c?.id ?? null;
         blade.carrierMesh = c?.mesh ?? null;
       }
+      ggCommit(d);
+    };
+    // one undo step for what a drag (or a typed amount) did: the model (every member) and the gizmo's foot / up go back
+    const ggCommit = (d) => {
       const now = new Map(ggMembers().map((x) => [x.id, x]));
       if (!d.meshes0.some(([id, m0]) => now.get(id) && now.get(id).mesh !== m0)) return;
-      // one undo step: the model (every member) and the gizmo's foot / up go back
       const { meshes0, F0, n0, u0 } = d;
       const key = gg.ids.join();
       history.push(() => {
@@ -12375,18 +12399,132 @@
         if (gg && gg.ids.join() === key) Object.assign(gg, { F: F0, n: n0, u: u0 });
       });
     };
+    // ---- The free gizmo's amount box: a double click on an arrow (move), a square (size) or a ring (turn) asks for the exact
+    // amount. Move: a distance along that arrow, "2" = 2 units (metres), with a unit "2cm", "5 mm", "1.5km" (mm, cm, m, km);
+    // "++ 2m": a copy 2 m further, "++ 2m x 3": three copies, 2 m apart (instances, as Alt + a drag makes them; the gizmo goes
+    // onto the last). Size: a factor only ("1.5", "x2"), along that square's axis. Turn: degrees only ("45", "-30°"), round that
+    // ring's axis. Enter does it (one undo step), Esc or a click elsewhere closes the box.
+    let ggAskT = 0; // (when the box came up: the view's own double click waits)
+    let ggLastTap = null;
+    let ggAskEl = null;
+    const GG_UNITS = { mm: 1e-3, cm: 1e-2, m: 1, km: 1e3 };
+    const ggNum = (t) => Number(t.replace(',', '.'));
+    const ggParse = (kind, text) => {
+      const t = String(text).trim().toLowerCase();
+      if (kind === 'axis') {
+        const m = /^(\+\+)?\s*([+-]?\d+(?:[.,]\d+)?|[+-]?[.,]\d+)\s*(mm|cm|km|m)?(?:\s*[x×*]\s*(\d+))?$/.exec(t);
+        if (!m || (m[4] && !m[1])) return null;
+        const copies = m[1] ? Number(m[4] ?? 1) : 0;
+        if (m[1] && (copies < 1 || copies > 200)) return null;
+        return { dist: ggNum(m[2]) * GG_UNITS[m[3] ?? 'm'], copies };
+      }
+      if (kind === 'saxis') {
+        const m = /^[x×*]?\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*[x×]?$/.exec(t);
+        const f = m ? ggNum(m[1]) : 0;
+        return f > 0 ? { factor: f } : null;
+      }
+      const m = /^([+-]?\d+(?:[.,]\d+)?|[+-]?[.,]\d+)\s*(?:°|deg|fok)?$/.exec(t);
+      return m ? { degrees: ggNum(m[1]) } : null;
+    };
+    // a typed change of the gizmo's model: done as a drag is (ggApply), one undo step
+    const ggExact = (run) => {
+      const o = ggObj();
+      if (!o || !gg || ggDrag) return;
+      const d = { meshes0: ggMembers().map((m) => [m.id, m.mesh]), F0: [...gg.F], n0: [...gg.n], u0: [...gg.u], C0: [...ggMid(o).c] };
+      ggDrag = d;
+      try {
+        run(d);
+      } finally {
+        ggDrag = null;
+      }
+      ggCommit(d);
+    };
+    // { kind: axis | saxis | ring, k } and the parsed amount -> the change
+    const ggDo = (kind, k, v) => {
+      if (!gg?.free) return;
+      const axes = ggAxes();
+      if (kind === 'axis') {
+        const off = vnormz(axes[k >> 1]).map((c) => c * v.dist * (k & 1 ? -1 : 1));
+        if (v.copies) return ggArray(off, v.copies);
+        return ggExact((d) => {
+          gg.F = vadd(d.F0, off);
+          ggApply((q) => vadd(q, off));
+        });
+      }
+      if (kind === 'saxis') {
+        const a = vnormz(axes[k >> 1]);
+        return ggExact((d) => {
+          const size = (q) => vadd(q, a.map((c) => c * (v.factor - 1) * vdot(vsub(q, d.C0), a)));
+          gg.F = size(d.F0);
+          ggApply(size);
+        });
+      }
+      const turn = rotAbout(vnormz(axes[k]), (v.degrees * Math.PI) / 180);
+      ggExact((d) => {
+        gg.F = vadd(d.C0, turn(vsub(d.F0, d.C0)));
+        gg.n = vnormz(turn(d.n0));
+        gg.u = ggPerp(gg.n, turn(d.u0));
+        ggApply((q) => vadd(d.C0, turn(vsub(q, d.C0))));
+      });
+    };
+    // n copies of the gizmo's model, each `off` further than the one before (instances; one undo step); the gizmo goes onto the last
+    const ggArray = (off, n) => {
+      const ms = ggMembers();
+      if (!ms.length || !gg) return;
+      const { F, n: up, tool } = gg;
+      let last = null;
+      asOneStep(() => {
+        for (let i = 1; i <= n; i++) last = ggCopyMembers(ms, (q) => vadd(q, off.map((c) => c * i)));
+      });
+      rebuild();
+      ggOn(last, vadd(F, off.map((c) => c * n)), up);
+      if (gg?.free) ((gg.tool = tool), ggNote());
+      redraw();
+      noteObj(`${n} ${n > 1 ? 'copies' : 'copy'} of ${ms.length > 1 ? 'the group' : ms[0].name}`);
+    };
+    const ggAskClose = () => {
+      const el = ggAskEl;
+      ggAskEl = null;
+      el?.remove();
+    };
+    const ggAsk = (kind, k, x, y) => {
+      ggAskClose();
+      ggAskT = performance.now();
+      const el = (ggAskEl = Object.assign(document.createElement('input'), { id: 'ggAsk', type: 'text', autocomplete: 'off', spellcheck: false }));
+      el.placeholder = kind === 'axis' ? '2 · 5cm · ++ 2m x 3' : kind === 'saxis' ? 'size × 1.5' : 'degrees: 45';
+      el.title = kind === 'axis' ? 'the distance along this arrow (mm, cm, m, km; plain: metres). ++ 2m: a copy 2 m further, ++ 2m x 3: three copies' : kind === 'saxis' ? 'the size factor along this axis' : 'the turn in degrees';
+      el.style.left = `${Math.max(8, Math.min(innerWidth - 220, x + 14))}px`;
+      el.style.top = `${Math.max(8, Math.min(innerHeight - 40, y - 14))}px`;
+      document.body.appendChild(el);
+      el.addEventListener('pointerdown', (e) => e.stopPropagation());
+      el.addEventListener('input', () => el.classList.remove('bad'));
+      el.addEventListener('keydown', (e) => {
+        e.stopPropagation(); // typing an amount is not a command
+        if (e.key === 'Escape') return void (e.preventDefault(), ggAskClose(), stage.focus?.());
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const v = ggParse(kind, el.value);
+        if (!v) return void (el.classList.add('bad'), noteObj(el.title));
+        ggAskClose();
+        stage.focus?.();
+        ggDo(kind, k, v);
+      });
+      el.addEventListener('blur', () => ggAskEl === el && ggAskClose());
+      setTimeout(() => ggAskEl === el && el.focus(), 0);
+    };
     // the HUD's c+D key, with the gizmo out: alt, held for the next drag (a finger has no Alt key)
     let ggAltSticky = false;
     // the grab goes to the gizmo before the view sees it (a capturing listener on the view); off the handles the view does as always
     stage.addEventListener('pointerdown', (e) => {
       if (!gg || ggDrag || e.button) return;
+      if (ggAskEl) ggAskClose();
       const h = ggNearest(e);
       if (!h) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       stage.setPointerCapture?.(e.pointerId);
       ggHover(h);
-      if ((e.altKey || ggAltSticky) && (h.kind === 'move' || h.kind === 'slide')) {
+      if ((e.altKey || ggAltSticky) && (h.kind === 'move' || h.kind === 'slide' || h.kind === 'axis' || (h.kind === 'free' && gg.tool === 'move'))) {
         ggAltSticky = false; // (the HUD's alt: for one drag)
         // Alt (Option) + an arrow or the dot: a copy first, on the same spot (a human: another random human), and the drag moves
         // the copy; the pointer waits for it (a human may need its library)
@@ -12429,7 +12567,7 @@
     }, true);
     // Esc / Enter: the gizmo goes (the changes stay)
     window.addEventListener('keydown', (e) => {
-      if (!gg || (e.key !== 'Escape' && e.key !== 'Enter') || ggDrag) return;
+      if (!gg || (e.key !== 'Escape' && e.key !== 'Enter') || ggDrag || e.target === ggAskEl) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (blade && gg.ids.includes(blade.id)) return void (e.key === 'Escape' ? (bladeOff(), noteObj('')) : ggOff()); // (Esc: the blade goes with its gizmo)
@@ -12475,6 +12613,20 @@
     // Ctrl+D with the gizmo: beside the model (along its ring's first arrow, on the surface there) a copy of it, a human: another
     // random human; the gizmo jumps onto the new one
     // (here: the copy on the same spot, for Alt + an arrow: the drag then carries it away)
+    // the members copied (each an instance of the same prototype), their points through `move`
+    const ggCopyMembers = (ms, move) => {
+      const rename = groupRenamer(); // (a copied group: a group of its own, the groups inside it too)
+      return ms.map((m) => {
+        const c = create(`${m.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m.mesh, positions: m.mesh.positions.map(move), faces: m.mesh.faces.map((f) => ({ ...f, v: [...f.v] })) });
+        const made = live(c) ?? c;
+        const g = unitPath(m) ? groupCopied(m.group, unitPath(m), rename) : m.group;
+        if (g) made.group = g;
+        else delete made.group;
+        if (m.wire?.length) made.wire = structuredClone(m.wire);
+        instCopyOf(m, made); // (an instance of the same prototype)
+        return made;
+      });
+    };
     const ggDuplicate = async (here = false) => {
       const ms = ggMembers();
       const o = ggObj();
@@ -12496,19 +12648,7 @@
       const F = gg.F;
       const turn = turnBetween(gg.n, up);
       const move = (q) => vadd(foot, turn(vsub(q, F)));
-      const rename = groupRenamer(); // (a copied group: a group of its own, the groups inside it too)
-      const copies = asOneStep(() =>
-        ms.map((m) => {
-          const c = create(`${m.name.replace(/-[a-z0-9]{4}$/, '')}-${shortId()}`, { ...m.mesh, positions: m.mesh.positions.map(move), faces: m.mesh.faces.map((f) => ({ ...f, v: [...f.v] })) });
-          const made = live(c) ?? c;
-          const g = unitPath(m) ? groupCopied(m.group, unitPath(m), rename) : m.group;
-          if (g) made.group = g;
-          else delete made.group;
-          if (m.wire?.length) made.wire = structuredClone(m.wire);
-          instCopyOf(m, made); // (an instance of the same prototype)
-          return made;
-        }),
-      );
+      const copies = asOneStep(() => ggCopyMembers(ms, move));
       rebuild();
       const tool = gg.tool;
       ggOn(copies, foot, up);
@@ -14564,15 +14704,19 @@
         pose: () => (posing ? { name: posing.name, anim: posing.anim, objects: posing.objs.map((o) => o.name), joints: posing.joints, skinned: skinned(), rigPx: rigPixels(posing.joints), sceneFaces: scene.faces.length } : null),
         hint: () => poseHint,
         meshes: () => allObjects().map((o) => o.mesh),
-        gizmo: () => gg && { ids: [...gg.ids], alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
+        gizmo: () => gg && { ids: [...gg.ids], free: Boolean(gg.free), tool: gg.tool, alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
           for (const q of o.mesh.positions) q.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c))));
-          return { name: o.name, faces: o.mesh.faces.map((f) => [f.color, f.mat]), lo, hi, nf: o.mesh.faces.length };
+          return { name: o.name, id: o.id, inst: Boolean(o.inst), faces: o.mesh.faces.map((f) => [f.color, f.mat]), lo, hi, nf: o.mesh.faces.length };
         }),
+        // (tests of the gizmo: an object's mean point, one of its points, its volume)
+        centerOf: (name) => { const P = allObjects().find((o) => o.name === name).mesh.positions; return P.reduce((t, q) => t.map((v, k) => v + q[k] / P.length), [0, 0, 0]); },
+        pointOf: (name, i) => [...allObjects().find((o) => o.name === name).mesh.positions[i]],
+        sizeOf: (name) => { const m = allObjects().find((o) => o.name === name).mesh; let vol = 0; for (const f of m.faces) for (let i = 2; i < f.v.length; i++) vol += vdot(m.positions[f.v[0]], vcross(m.positions[f.v[i - 1]], m.positions[f.v[i]])) / 6; return { volume: Math.abs(vol) }; },
         edit: () => ({ mode: ui.edit.mode, sel: { kind: sel.kind, n: sel.items.length }, xf: xf ? { kind: xf.kind, lock: xf.lock, typed: xf.typed, place: Boolean(xf.place) } : null, editing: editing?.name ?? null, bench: Boolean(bench), wire: editing?.wire?.length ?? 0, lines: editing?.lines?.length ?? 0 }),
         // screen position (stage pixels) of a point on the edited object: its face centre / vertex / edge middle
         screen: (kind, i) => {
