@@ -23,7 +23,7 @@ assert.equal(tool?._meta?.ui?.resourceUri,RESOURCE_URI);
 assert.ok(tool.description.includes('browser builds the scene'));
 assert.ok(!tool.inputSchema.required?.includes('steps'),'open_workshop steps must be optional for scene-only reopening');
 assert.ok(WORKSHOP_TOOLS.includes('add_box'));
-assert.equal(WORKSHOP_TOOLS.length,28,'browser and build_model must advertise the same 28 modeling operations');
+assert.equal(WORKSHOP_TOOLS.length,29,'browser and build_model must advertise the same 29 modeling operations');
 for(const t of WORKSHOP_TOOLS)assert.ok(listed.result.tools.find(x=>x.name==='build_model').description.includes(t),'build_model advertises '+t);
 for(const advanced of ['sketch','add_character','place_on','sense','sensing','boolean','connect','disconnect','joints','move_joint','pick'])assert.ok(WORKSHOP_TOOLS.includes(advanced),advanced);
 const resource=await call(3,'resources/read',{uri:RESOURCE_URI});
@@ -32,7 +32,7 @@ const oldResource=await call(300,'resources/read',{uri:'ui://spider-paint/worksh
 assert.equal(oldResource.result.contents[0].uri,'ui://spider-paint/workshop-v1.html', 'legacy cached UI must remain readable');
 const oldV2=await call(301,'resources/read',{uri:'ui://spider-paint/workshop-v2.html'});
 assert.equal(oldV2.result.contents[0].uri,'ui://spider-paint/workshop-v2.html');
-assert.equal(RESOURCE_URI, 'ui://spider-paint/workshop-v16.html', 'UI changes need a fresh resource to bypass old host cache');
+assert.equal(RESOURCE_URI, 'ui://spider-paint/workshop-v17.html', 'UI changes need a fresh resource to bypass old host cache');
 const oldV3=await call(302,'resources/read',{uri:'ui://spider-paint/workshop-v3.html'});
 assert.equal(oldV3.result.contents[0].uri,'ui://spider-paint/workshop-v3.html');
 const oldV4=await call(303,'resources/read',{uri:'ui://spider-paint/workshop-v4.html'});
@@ -234,3 +234,22 @@ assert.equal(goneInfo.details.cause,'unknown_in_this_process');
 assert.equal(goneInfo.server.instance,info.server.instance);
 
 console.log('spider-paint browser-side MCP workshop contract and geometry: OK');
+
+// the view step: the viewer's switches, kept in the scene's `view`; what the editor saved beside them is carried through
+{
+  const m=new WorkshopModel({format:'3draft-scene',version:1,objects:[],view:{render:'webgpu',studio:true,light:true,fog:2000,cam:{center:[0,0,0],radius:2,yaw:1,pitch:0.2}}});
+  const r=m.apply('view',{studio:false,edges:true});
+  assert.deepEqual(r.set,['studio','edges']);
+  assert.deepEqual(r.view,{studio:false,light:true,edges:true});
+  const v=m.data().view;
+  assert.equal(v.studio,false);assert.equal(v.edges,true);assert.equal(v.light,true);
+  assert.equal(v.render,'webgpu');assert.equal(v.fog,2000);assert.deepEqual(v.cam.center,[0,0,0]);
+  assert.deepEqual(m.apply('view',{}).view,{studio:false,light:true,edges:true},'without arguments it only reads');
+  assert.throws(()=>m.apply('view',{studio:'off'}),/true or false/);
+  assert.throws(()=>m.apply('view',{shadow:true}),/unknown view switch/);
+  const fresh=new WorkshopModel();
+  assert.equal(fresh.data().view,undefined,'a scene without a view step has no view');
+  fresh.apply('view',{studio:false});
+  assert.deepEqual(fresh.data().view,{studio:false});
+}
+console.log('view step ok');

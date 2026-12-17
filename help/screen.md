@@ -46,7 +46,7 @@ Smooth shading (N): edges are rounded only on materials with soft above 0 (soft 
 
 ### Studio
 
-Key, fill and rim light that follow the camera (K)
+Key, fill and rim light that follow the camera (the studio switch, or `/studio`; no key by default)
 
 ### Freeze
 

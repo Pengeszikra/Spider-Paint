@@ -44,6 +44,10 @@ Pose mode on the figure under the cross or the target (see Pose mode)
 
 Text: on the face under the cross, or in front of the camera (see **Text** below)
 
+### K
+
+The ruler: a measuring rod from the surface under the cross, its length in the middle. Drag an end: over a surface it sticks to it (as the gg gizmo's dot), over empty space it moves across the view. Drag the rod to move it whole. It always faces you: the scale is on its upper side and the numbers stand upright whichever way it lies; the zero mark names the unit. With a target (T), the target's size along x, y and z shows too, on the edges of its box (a group: the whole group). K again or Esc puts it away (`/ruler`)
+
 ### P
 
 The material palette

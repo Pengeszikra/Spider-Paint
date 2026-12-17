@@ -21,8 +21,8 @@ import { SKILL_HINT, SKILL_NOTE, SKILL_POINTER, getSkillPrompt, readSkill, skill
 
 // Which UI resources hosts actually read from this process (a host may keep an older cached one).
 const resourceReads=[];
-export const RESOURCE_URI='ui://spider-paint/workshop-v16.html';
-const LEGACY_RESOURCE_URIS=['ui://spider-paint/workshop-v1.html','ui://spider-paint/workshop-v2.html','ui://spider-paint/workshop-v3.html','ui://spider-paint/workshop-v4.html','ui://spider-paint/workshop-v5.html','ui://spider-paint/workshop-v6.html','ui://spider-paint/workshop-v7.html','ui://spider-paint/workshop-v8.html','ui://spider-paint/workshop-v9.html','ui://spider-paint/workshop-v10.html','ui://spider-paint/workshop-v11.html','ui://spider-paint/workshop-v12.html','ui://spider-paint/workshop-v13.html','ui://spider-paint/workshop-v14.html','ui://spider-paint/workshop-v15.html'];
+export const RESOURCE_URI='ui://spider-paint/workshop-v17.html';
+const LEGACY_RESOURCE_URIS=['ui://spider-paint/workshop-v1.html','ui://spider-paint/workshop-v2.html','ui://spider-paint/workshop-v3.html','ui://spider-paint/workshop-v4.html','ui://spider-paint/workshop-v5.html','ui://spider-paint/workshop-v6.html','ui://spider-paint/workshop-v7.html','ui://spider-paint/workshop-v8.html','ui://spider-paint/workshop-v9.html','ui://spider-paint/workshop-v10.html','ui://spider-paint/workshop-v11.html','ui://spider-paint/workshop-v12.html','ui://spider-paint/workshop-v13.html','ui://spider-paint/workshop-v14.html','ui://spider-paint/workshop-v15.html','ui://spider-paint/workshop-v16.html'];
 const version=buildInfo.version;
 const MAX_STEPS=400, MAX_PAYLOAD=250000, COMPACT_HISTORY_BYTES=32768;
 const displayTool={

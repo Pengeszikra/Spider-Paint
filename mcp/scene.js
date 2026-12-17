@@ -213,6 +213,9 @@ export const expandInstances = (scene) => {
   return { ...rest, version: 1, objects };
 };
 
+// the view switches an agent can set (the `view` step): the names of the viewer's switches and of the scene file's `view`
+export const VIEW_SWITCHES = ['studio', 'light', 'edges', 'smooth', 'glow'];
+
 export const createScene = () => {
   const objects = new Map();
   const listeners = new Set();
@@ -228,6 +231,9 @@ export const createScene = () => {
   let sketch = { strokes: [], tint: null }; // strokes: [{ pts, carrier: { kind: 'object', name } | { kind: 'sphere', center, radius } }]
   const sketchData = () => (sketch.strokes.length ? { vvSketch: { strokes: sketch.strokes, ...(sketch.tint ? { tint: sketch.tint } : {}) } } : {});
   const screens = new Map(); // material name -> { name, color, url | scene | image }: the screens (set_screen), the scene's palette
+  // the scene's view (the scene file's `view`: the viewer's switches, and what the viewer saved beside them: renderer, camera,
+  // air). The `view` step sets the switches; everything else in it is carried through unchanged.
+  let sceneView = null;
   // the palette: the built-in materials (the viewer's starting ones) and the ones made with the material step; a face names one
   // (`mat`) and keeps its colour as the fallback; the scene file carries the materials its faces use
   const materials = new Map(BUILTIN_MATERIALS.map((m) => [m.name, { ...m }]));
@@ -275,7 +281,7 @@ export const createScene = () => {
       return { name: n, mesh, ...g };
     });
     const v2 = Object.keys(used).length > 0;
-    return { format: '3draft-scene', version: v2 ? 2 : 1, rev, ...(v2 ? { prototypes: used } : {}), objects: out, ...(joints.length ? { joints } : {}), ...sketchData(), ...(((pal) => (pal.length ? { palette: pal } : {}))(paletteUsed())) };
+    return { format: '3draft-scene', version: v2 ? 2 : 1, rev, ...(v2 ? { prototypes: used } : {}), objects: out, ...(joints.length ? { joints } : {}), ...sketchData(), ...(sceneView ? { view: sceneView } : {}), ...(((pal) => (pal.length ? { palette: pal } : {}))(paletteUsed())) };
   };
   // the objects as the joints see them from inside the group `scope` (a path): every object's group is its unit there
   const linked = (scope = []) => [...objects.keys()].map((n) => ({ name: n, group: unitKey(groups.get(n), scope) ?? undefined }));
@@ -1233,6 +1239,18 @@ export const createScene = () => {
       },
     },
     {
+      name: 'view',
+      description: `The view switches of the scene, the same as the viewer's switches and its ${VIEW_SWITCHES.map((k) => `/${k}`).join(', ')} commands: studio (the studio light: key, fill and rim light that follow the camera; off: one fixed sun), light (off: no light at all, only emitting surfaces and the edge lines show), edges (the edge lines and points), smooth (smooth shading on materials with soft above 0), glow (the filmic look: emitting materials light their surroundings). Give true or false for the ones to set; the others stay as they are. They are kept in the scene (its \`view\`), so the viewer shows the scene with them. Without arguments: the switches set so far.`,
+      inputSchema: { type: 'object', properties: Object.fromEntries(VIEW_SWITCHES.map((k) => [k, { type: 'boolean' }])) },
+      run: (a) => {
+        for (const k of Object.keys(a)) if (!VIEW_SWITCHES.includes(k)) fail(`unknown view switch "${k}" (one of ${VIEW_SWITCHES.join(', ')})`);
+        const set = VIEW_SWITCHES.filter((k) => a[k] !== undefined);
+        for (const k of set) if (typeof a[k] !== 'boolean') fail(`${k}: true or false`);
+        if (set.length) sceneView = { ...(sceneView ?? {}), ...Object.fromEntries(set.map((k) => [k, a[k]])) };
+        return { view: Object.fromEntries(VIEW_SWITCHES.filter((k) => typeof sceneView?.[k] === 'boolean').map((k) => [k, sceneView[k]])), ...(set.length ? { set } : {}) };
+      },
+    },
+    {
       name: 'set_screen',
       description: 'Make faces of an object a screen in the viewer: give exactly one of `image` (a picture, .png .jpg .jpeg .webp .gif .avif .svg: laid on the face as a texture, cut to the face\'s shape, depth tested and seen in VR too; its server must allow cross-origin reading (CORS), else the desktop shows it as a page), `scene` (a 3Draft scene file .3draft / .json, played on the face turning round its middle) or `url` (a web page, shown in an iframe over the face on the desktop; not in VR, sites that forbid framing stay blank). Only four-cornered faces show it; seen from the front (the side the face\'s CCW winding faces). Without `face` every four-cornered face of the object becomes the screen (a box: all six sides), so for one side give its face index (get_mesh). The screen is a material (`material`, default "screen-<object>") kept in the scene\'s palette (export / import keep it); give none of image / scene / url to make the faces plain again.',
       inputSchema: {
@@ -1396,6 +1414,7 @@ export const createScene = () => {
         for (const o of parsed.objects) if (assetOf(o.asset)) assets.set(o.name, assetOf(o.asset));
         for (const o of parsed.objects) if (o.modular?.spec && typeof o.modular.spec === 'object') modulars.set(o.name, { spec: { ...o.modular.spec }, name: String(o.modular.name ?? groupLeaf(o.group) ?? o.name) });
         joints = Array.isArray(parsed.joints) ? parsed.joints.filter((j) => j && objects.has(j.a) && objects.has(j.b)) : [];
+        sceneView = parsed.view && typeof parsed.view === 'object' && !Array.isArray(parsed.view) ? JSON.parse(JSON.stringify(parsed.view)) : null;
         const vs = parsed.vvSketch;
         sketch = {
           strokes: (Array.isArray(vs?.strokes) ? vs.strokes : []).filter((st) => Array.isArray(st?.pts) && st.pts.length > 1 && (st.carrier?.kind === 'sphere' || (st.carrier?.kind === 'object' && objects.has(st.carrier.name)))),

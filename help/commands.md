@@ -44,6 +44,10 @@ Save the motion (the svg panel's turntable or story part) as an animated GIF / S
 
 Switch it; with `on` or `off` set it
 
+### `/ruler`
+
+The ruler (K): on or off; with `on` or `off` set it
+
 ### `/gpu webgpu · webgl · svg`
 
 The renderer

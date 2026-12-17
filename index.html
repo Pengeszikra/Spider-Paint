@@ -634,6 +634,23 @@
     }
     #gameHud .swatches button.more, #gameHud .swatches button.pip { background: transparent; font-size: 12px; display: grid; place-items: center; }
     /* the gg gizmo (the HUD): drawn over the view in the HUD's ink with a dark rim; the handles catch the pointer, the rest lets it through */
+    #ruler { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #ffd43b; }
+    #ruler * { pointer-events: none; }
+    #ruler .rl-band { fill: rgba(255, 212, 59, 0.16); stroke: rgba(255, 212, 59, 0.55); stroke-width: 1; }
+    #ruler .rl-band.hot { fill: rgba(255, 212, 59, 0.3); }
+    #ruler .rl-edge, #ruler .rl-tick, #ruler .rl-stub { fill: none; stroke: currentColor; stroke-width: 1.6; filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.9)); }
+    #ruler .rl-edge { stroke-width: 2.4; }
+    #ruler .rl-stub { stroke-width: 2.2; }
+    #ruler .rl-end { fill: #1b1b14; stroke: currentColor; stroke-width: 2.4; }
+    #ruler .rl-end.stuck { fill: currentColor; }
+    #ruler .rl-end.hot { r: 10px; }
+    #ruler .rl-nums text { fill: currentColor; font: 600 11px ui-monospace, Menlo, monospace; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0, 0, 0, 0.75); stroke-width: 3px; }
+    #ruler .rl-dim path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-dasharray: 6 4; filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.9)); }
+    #ruler .rl-dim circle { fill: currentColor; }
+    #ruler .rl-dim text { fill: currentColor; font: 700 12px ui-monospace, Menlo, monospace; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0, 0, 0, 0.8); stroke-width: 3.5px; }
+    #ruler .gg-x { color: #ff6b6b; } #ruler .gg-y { color: #69db7c; } #ruler .gg-z { color: #74c0fc; }
+    #ruler .rl-pill rect { fill: rgba(20, 20, 14, 0.82); stroke: currentColor; stroke-width: 1.2; }
+    #ruler .rl-pill text { fill: currentColor; font: 700 13px ui-monospace, Menlo, monospace; text-anchor: middle; dominant-baseline: central; }
     #ggGizmo { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: var(--hudInk, #f2ead3); }
     #ggGizmo .gg-line { fill: none; stroke: currentColor; stroke-width: 2.2; paint-order: stroke; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
     #ggGizmo .gg-dash { stroke-dasharray: 7 6; stroke-width: 1.8; }
@@ -934,7 +951,7 @@
     <p class="build"><span id="fps" title="Frames drawn in the last second (– while nothing moves: a still picture is not redrawn)">–</span> <span id="build" title="Build, YY.MM.DD.NNN">–</span></p>
   </header>
 
-  <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K the studio light. Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, Shift+H puts a random human on the surface under the cross; G G (with the HUD: the gg gizmo) handles a model at its origin, Ctrl+D copies it beside itself; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" hidden role="status"><div class="orb" aria-hidden="true"><i></i><b></b><b></b><b></b></div><span>loading…</span><em id="loaderStep"></em><s id="loaderBar"><u></u></s></div><div id="workNote" hidden aria-live="polite"></div></main>
+  <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K a ruler (its ends stick to surfaces). Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, Shift+H puts a random human on the surface under the cross; G G (with the HUD: the gg gizmo) handles a model at its origin, Ctrl+D copies it beside itself; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" hidden role="status"><div class="orb" aria-hidden="true"><i></i><b></b><b></b><b></b></div><span>loading…</span><em id="loaderStep"></em><s id="loaderBar"><u></u></s></div><div id="workNote" hidden aria-live="polite"></div></main>
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
@@ -1068,7 +1085,7 @@
         <span class="row">
           <button id="sceneBtn" type="button" class="sw" title="Open or close the store, a second 3D view beside the build (7)"><i></i><span>store</span></button>
           <button id="smooth" type="button" class="sw" title="Smooth shading: faces that meet at a shallow angle share their normals (N)"><i></i>smooth</button>
-          <button id="studio" type="button" class="sw" title="Studio light: key, fill and rim light that follow the camera (K)"><i></i>studio</button>
+          <button id="studio" type="button" class="sw" title="Studio light: key, fill and rim light that follow the camera (/studio)"><i></i>studio</button>
           <button id="filmic" type="button" class="sw" title="Glow: emitting materials light their surroundings as local lights, without shadows (C)"><i></i>glow</button>
           <button id="editSw" type="button" class="sw red" title="Edit mode on the object under the cross or the target (Q); red while editing"><i></i>edit</button>
         </span>
@@ -4140,7 +4157,7 @@
     let gpu = null;
     let lightAngle = 0.8;
     // ui.view.smooth (N): smooth shading on the WebGPU view (faces within 40 degrees share normals)
-    // ui.view.studio (K): studio light (key, fill, rim) that follows the camera
+    // ui.view.studio (/studio, the studio switch; no key by default): studio light (key, fill, rim) that follows the camera
     let sceneMaterial = {}; // saved scene lighting strengths, independent of surface materials
     // the installed app (or ?pwa) has no keyboard and is meant for small screens: no filmic look there
     const EMBED = /[?&]store\b/.test(location.search); // ?store: this page is the store pane of another one (its own engine, its own scene)
@@ -4320,6 +4337,7 @@
         stage.classList.toggle('frozen', v.frozen);
         stage.classList.toggle('clean', !v.edges);
         for (const [id, on] of [['filmic', v.glow], ['smooth', v.smooth], ['studio', v.studio], ['light', v.light], ['lines', v.edges], ['mergeSw', v.merge]]) document.getElementById(id)?.classList.toggle('on', on);
+        if (changes) workshopChanged(); // (the shared workshop scene carries the view switches: the agent's `view` step reads and sets them)
         try {
           localStorage.setItem('3draft.merge', v.merge ? '1' : '0');
         } catch {}
@@ -10431,6 +10449,7 @@
       filmic: { run: () => toggleFilmic(), once: true },
       smooth: { run: () => toggleSmooth(), once: true },
       studio: { run: () => toggleStudio(), once: true },
+      ruler: { run: () => toggleRuler(), once: true, plain: true },
       light: { run: () => turnLight() },
       target: { run: () => travelTo(), once: true },
       gizmo: { run: () => toggleGizmo(), once: true },
@@ -10443,7 +10462,7 @@
       orbit: { run: () => toggleOrbit(), once: true, plain: true },
       find: { run: () => openFind(), once: true, plain: true },
     };
-    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'studio', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
+    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'ruler', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
     const bindKey = (key, action) => (action ? (KEYMAP[key] = action) : delete KEYMAP[key]);
 
     // ---- Games (format '3draft-game', examples/*.game.json): a universe scene loaded as usual (the starship flies through it)
@@ -12549,6 +12568,298 @@
         e.stopImmediatePropagation();
         ggUp(e);
       }, true);
+    // ---- The ruler (K): a measuring rod between two points. Each end is grabbed like the gg gizmo's sticking dot: over a surface
+    // it sticks to it (and stands on its normal), off the surfaces it moves across the view. The rod itself (the band) moves both
+    // ends across the view. It is drawn on the screen, so it always faces the eye: the scale is on the band's upper side and the
+    // numbers stand upright whichever way the rod lies; the ticks follow the perspective (each one is a projected point).
+    const rulerSvg = document.createElementNS(SVGNS, 'svg');
+    rulerSvg.id = 'ruler';
+    rulerSvg.setAttribute('aria-hidden', 'true');
+    rulerSvg.style.display = 'none';
+    document.body.append(rulerSvg);
+    const rlEl = (tag, attrs, parent = rulerSvg) => ggEl(tag, attrs, parent);
+    const RL = {
+      band: rlEl('path', { class: 'rl-band' }),
+      ticks: rlEl('path', { class: 'rl-tick' }),
+      edge: rlEl('path', { class: 'rl-edge' }),
+      nums: rlEl('g', { class: 'rl-nums' }),
+      stubs: [rlEl('path', { class: 'rl-stub' }), rlEl('path', { class: 'rl-stub' })],
+      ends: [rlEl('circle', { class: 'rl-end', r: '7' }), rlEl('circle', { class: 'rl-end', r: '7' })],
+      pill: rlEl('g', { class: 'rl-pill' }),
+      dims: rlEl('g', { class: 'rl-dims' }),
+    };
+    const rlPillBox = rlEl('rect', { rx: '9', ry: '9' }, RL.pill);
+    const rlPillText = rlEl('text', {}, RL.pill);
+    // ends: [{ p: [x, y, z], n: the normal of the surface it sticks to, or null }]
+    let ruler = null;
+    let rulerDrag = null;
+    let rulerShape = null; // what is on screen: { A, B, band: [4 points] } (client pixels), for the grab by nearness
+    let rulerRaf = 0;
+    // a length as it reads: ly / AU / km in a star map, else mm, cm, m or km
+    const rulerText = (d) => {
+      if (vehicle === 'starship') return lyText(d);
+      const f = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, '');
+      return d < 0.01 ? `${f(d * 1000)} mm` : d < 1 ? `${f(d * 100)} cm` : d < 1000 ? `${f(d)} m` : `${f(d / 1000)} km`;
+    };
+    // the unit the scale's numbers are in (from its step) and its factor
+    const rulerUnit = (step) => (vehicle === 'starship' ? ['ly', 1] : step < 0.01 ? ['mm', 1000] : step < 1 ? ['cm', 100] : step < 1000 ? ['m', 1] : ['km', 0.001]);
+    const niceStep = (x) => {
+      const p = 10 ** Math.floor(Math.log10(x));
+      const m = x / p;
+      return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+    };
+    // the surface under a client point: { point, normal } or null (the whole scene; a tiled map only through the parts it crosses)
+    const rulerPick = (x, y) => {
+      if (!gcam || !scene.faces.length) return null;
+      const px = x - drawing.left;
+      const py = y - drawing.top;
+      const h = sceneParts.length > 1 ? pickParts(sceneParts, gcam, px, py, { cull: true }) : pick(scene, gcam, px, py, { cull: true });
+      return h ? { point: [...h.point], normal: vnormz(h.normal) } : null;
+    };
+    const rulerOn = () => {
+      if (viewOnly || !gcam) return false;
+      const at = pointer ? rulerPick(pointer.x, pointer.y) ?? (hit ? { point: [...hit.point], normal: vnormz(hit.normal) } : null) : null;
+      const cx = drawing.left + gcam.size / 2;
+      const cy = drawing.top + gcam.size / 2;
+      let A;
+      if (at) A = { p: at.point, n: at.normal };
+      else {
+        // nothing under the pointer: in front of the eye, at the distance of the scene's middle
+        const mid = rulerPick(cx, cy);
+        const dist = mid ? Math.hypot(...vsub(mid.point, gcam.eye)) : Math.max(Math.hypot(...vsub(fit.center, gcam.eye)), 1e-3);
+        A = mid ? { p: mid.point, n: mid.normal } : { p: vadd(gcam.eye, gcam.f.map((c) => c * dist)), n: null };
+      }
+      // the other end: a quarter of the view to the right, along the surface (the eye's right, laid into the surface)
+      const right = A.n ? vnormz(vsub(gcam.r, A.n.map((c) => c * vdot(gcam.r, A.n)))) : gcam.r;
+      const sa = ggScreen(A.p);
+      const s1 = ggScreen(vadd(A.p, right));
+      const pxPerUnit = sa && s1 ? Math.hypot(s1.x - sa.x, s1.y - sa.y) : 0;
+      const len = pxPerUnit > 1e-9 ? niceStep(Math.min(gcam.size, 900) / 4 / pxPerUnit) : 1;
+      const p1 = vadd(A.p, right.map((c) => c * len));
+      const s = ggScreen(p1);
+      const stuck = s && rulerPick(s.x, s.y);
+      const B = stuck && Math.hypot(...vsub(stuck.point, p1)) < len * 0.25 ? { p: stuck.point, n: stuck.normal } : { p: p1, n: A.n };
+      ruler = [A, B];
+      rulerSvg.style.display = 'block';
+      cancelAnimationFrame(rulerRaf);
+      const tick = () => {
+        if (!ruler) return;
+        rulerDims();
+        rulerDraw();
+        rulerRaf = requestAnimationFrame(tick);
+      };
+      rulerRaf = requestAnimationFrame(tick);
+      return true;
+    };
+    const rulerOff = () => {
+      ruler = rulerDrag = rulerShape = null;
+      cancelAnimationFrame(rulerRaf);
+      rulerSvg.style.display = 'none';
+      rulerHover(null);
+    };
+    const toggleRuler = (want) => {
+      const on = want ?? !ruler;
+      if (on && !ruler) {
+        if (!rulerOn()) sceneNote('the ruler needs the view');
+      } else if (!on && ruler) rulerOff();
+      return Boolean(ruler);
+    };
+    const rulerDraw = () => {
+      const [A, B] = ruler;
+      const a = ggScreen(A.p);
+      const b = ggScreen(B.p);
+      if (!a || !b) return void ((rulerSvg.style.visibility = 'hidden'), (rulerShape = null));
+      rulerSvg.style.visibility = 'visible';
+      const L = Math.hypot(...vsub(B.p, A.p));
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const sl = Math.hypot(dx, dy);
+      // along the rod on screen, and across it: the scale is always on the side that is up on the screen
+      const t = sl > 1e-6 ? { x: dx / sl, y: dy / sl } : { x: 1, y: 0 };
+      let nx = -t.y;
+      let ny = t.x;
+      if (ny > 0 || (ny === 0 && nx > 0)) ((nx = -nx), (ny = -ny));
+      // the numbers read from left to right: the angle of the rod, turned by half a turn when it would stand on its head
+      let ang = (Math.atan2(t.y, t.x) * 180) / Math.PI;
+      if (ang > 90) ang -= 180;
+      if (ang <= -90) ang += 180;
+      const W = 30;
+      const off = (p, k) => ({ x: p.x + nx * k, y: p.y + ny * k });
+      const band = [a, b, off(b, W), off(a, W)];
+      RL.band.setAttribute('d', `M${band.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`);
+      RL.edge.setAttribute('d', ggSeg(a, b));
+      // the scale: a major step at least ~70 px apart on average, minor ones of a tenth, a fifth or a half of it when they fit
+      let ticks = '';
+      RL.nums.replaceChildren();
+      if (L > 0 && sl > 24) {
+        const ppu = sl / L;
+        const major = niceStep(70 / ppu);
+        const minor = [10, 5, 2].map((k) => major / k).find((m) => m * ppu >= 7) ?? major;
+        const per = Math.round(major / minor);
+        const [unit, k] = rulerUnit(major);
+        const dir = vsub(B.p, A.p).map((c) => c / L);
+        const n = Math.min(Math.floor(L / minor + 1e-9), 600);
+        for (let i = 0; i <= n; i++) {
+          const s = i * minor;
+          const p = ggScreen(vadd(A.p, dir.map((c) => c * s)));
+          if (!p) continue;
+          const big = i % per === 0;
+          const half = !big && per === 10 && i % 5 === 0;
+          const h = big ? 14 : half ? 10 : 6;
+          const q = off(p, h);
+          ticks += `M${p.x.toFixed(1)},${p.y.toFixed(1)}L${q.x.toFixed(1)},${q.y.toFixed(1)}`;
+          if (big && (L - s) * ppu > 26) {
+            const c = off(p, 22);
+            const tx = rlEl('text', { x: c.x.toFixed(1), y: c.y.toFixed(1), transform: `rotate(${ang.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)})` }, RL.nums);
+            const v = +(s * k).toPrecision(6);
+            tx.textContent = i === 0 ? unit : String(v);
+          }
+        }
+      }
+      RL.ticks.setAttribute('d', ticks);
+      // the ends: a dot, and on a surface a short stroke along its normal (as the gizmo's foot stands on it)
+      [A, B].forEach((end, i) => {
+        const p = i ? b : a;
+        RL.ends[i].setAttribute('cx', p.x.toFixed(1));
+        RL.ends[i].setAttribute('cy', p.y.toFixed(1));
+        RL.ends[i].classList.toggle('stuck', Boolean(end.n));
+        const up = end.n && ggScreen(vadd(end.p, end.n.map((c) => c * Math.max(L, 1e-6) * 0.05)));
+        const ul = up ? Math.hypot(up.x - p.x, up.y - p.y) : 0;
+        RL.stubs[i].setAttribute('d', ul > 0.5 ? ggSeg(p, { x: p.x + ((up.x - p.x) / ul) * 16, y: p.y + ((up.y - p.y) / ul) * 16 }) : '');
+      });
+      // the length: a pill under the middle of the rod (on the side away from the scale), upright
+      const m = off({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, -16);
+      rlPillText.textContent = rulerText(L);
+      rlPillText.setAttribute('x', m.x.toFixed(1));
+      rlPillText.setAttribute('y', m.y.toFixed(1));
+      const tw = rlPillText.textContent.length * 8 + 16;
+      rlPillBox.setAttribute('x', (m.x - tw / 2).toFixed(1));
+      rlPillBox.setAttribute('y', (m.y - 11).toFixed(1));
+      rlPillBox.setAttribute('width', String(tw));
+      rlPillBox.setAttribute('height', '22');
+      RL.pill.setAttribute('transform', `rotate(${ang.toFixed(1)} ${m.x.toFixed(1)} ${m.y.toFixed(1)})`);
+      rulerShape = { A: a, B: b, band };
+    };
+    // With the ruler out and a target (T): the target's size along the three axes (x, y, z), on the edges of its box that meet at
+    // the bottom corner nearest the eye; a group's target: the whole group. The numbers stand upright, outside the box.
+    const rulerDims = () => {
+      const o = lockedObject();
+      const ms = o ? unitOf(o).map((x) => x.mesh).filter((m) => m.positions.length) : [];
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      for (const m of ms) for (const p of m.positions) for (let i = 0; i < 3; i++) ((lo[i] = Math.min(lo[i], p[i])), (hi[i] = Math.max(hi[i], p[i])));
+      if (!ms.length || !gcam) return void (RL.dims.style.display = 'none');
+      // the bottom corner nearest the eye, and from it one edge along each axis
+      const c = [0, 1, 2].map((i) => (i === 1 ? lo[1] : Math.abs(gcam.eye[i] - lo[i]) < Math.abs(gcam.eye[i] - hi[i]) ? lo[i] : hi[i]));
+      const mid = ggScreen(lo.map((v, i) => (v + hi[i]) / 2));
+      const C = ggScreen(c);
+      if (!mid || !C) return void (RL.dims.style.display = 'none');
+      RL.dims.style.display = '';
+      RL.dims.replaceChildren();
+      ['x', 'y', 'z'].forEach((name, i) => {
+        const size = hi[i] - lo[i];
+        const far = [...c];
+        far[i] = c[i] === lo[i] ? hi[i] : lo[i];
+        const F = ggScreen(far);
+        if (!F) return;
+        const g = rlEl('g', { class: `rl-dim gg-${name}` }, RL.dims);
+        rlEl('path', { d: ggSeg(C, F) }, g);
+        for (const p of [C, F]) rlEl('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: '3' }, g);
+        // the number beside the middle of the edge, across it on the side away from the box's middle, clear of the line
+        const m = { x: (C.x + F.x) / 2, y: (C.y + F.y) / 2 };
+        const el = Math.hypot(F.x - C.x, F.y - C.y);
+        let ox = el > 1 ? -(F.y - C.y) / el : i === 1 ? -1 : 0;
+        let oy = el > 1 ? (F.x - C.x) / el : i === 1 ? 0 : 1;
+        if (ox * (m.x - mid.x) + oy * (m.y - mid.y) < 0) ((ox = -ox), (oy = -oy));
+        const text = `${name} ${rulerText(Math.max(size, 0))}`;
+        const k = 9 + Math.abs(ox) * text.length * 3.8 + Math.abs(oy) * 9;
+        const t = rlEl('text', { x: (m.x + ox * k).toFixed(1), y: (m.y + oy * k).toFixed(1) }, g);
+        t.textContent = text;
+      });
+    };
+    // the handle nearest the pointer: an end (within 22 px), else the band (inside it, or within 8 px of the rod)
+    const rulerNearest = (e) => {
+      if (!rulerShape) return null;
+      const { A, B, band } = rulerShape;
+      const p = { x: e.clientX, y: e.clientY };
+      const dA = Math.hypot(p.x - A.x, p.y - A.y);
+      const dB = Math.hypot(p.x - B.x, p.y - B.y);
+      if (Math.min(dA, dB) <= 22) return { kind: 'end', k: dA <= dB ? 0 : 1 };
+      // inside the band (a convex quad, either winding)
+      let sign = 0;
+      let inside = true;
+      for (let i = 0; i < 4; i++) {
+        const u = band[i];
+        const v = band[(i + 1) % 4];
+        const c = (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x);
+        if (c !== 0) {
+          if (sign && Math.sign(c) !== sign) inside = false;
+          sign ||= Math.sign(c);
+        }
+      }
+      if (inside || ggSegDist(p, A, B) <= 8) return { kind: 'rod', k: -1 };
+      return null;
+    };
+    let rulerHot = null;
+    const rulerHover = (h) => {
+      const key = h ? `${h.kind}${h.k}` : null;
+      if (rulerHot === key) return;
+      rulerHot = key;
+      RL.ends.forEach((el, i) => el.classList.toggle('hot', key === `end${i}`));
+      RL.band.classList.toggle('hot', key === 'rod-1');
+      stage.style.cursor = h ? (h.kind === 'end' ? 'crosshair' : 'move') : '';
+    };
+    stage.addEventListener('pointerdown', (e) => {
+      if (!ruler || rulerDrag || e.button || !gcam) return;
+      const h = rulerNearest(e);
+      if (!h) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      stage.setPointerCapture?.(e.pointerId);
+      rulerHover(h);
+      const mid = vadd(ruler[0].p, vsub(ruler[1].p, ruler[0].p).map((c) => c / 2));
+      const plane = h.kind === 'end' ? ruler[h.k].p : mid;
+      const view = vnormz(vsub(plane, gcam.eye));
+      rulerDrag = { id: e.pointerId, ...h, plane, view, P0: ggOnPlane(e, plane, view), ends0: ruler.map((x) => ({ p: [...x.p], n: x.n })) };
+    }, true);
+    stage.addEventListener('pointermove', (e) => {
+      if (!ruler) return;
+      const d = rulerDrag;
+      if (!d) {
+        if (e.pointerType === 'mouse' && !e.buttons && !ggDrag) rulerHover(rulerNearest(e));
+        return;
+      }
+      if (e.pointerId !== d.id) return;
+      e.stopImmediatePropagation();
+      if (d.kind === 'end') {
+        // over a surface: sticks to it; off the surfaces: across the view, through where it was
+        const s = rulerPick(e.clientX, e.clientY);
+        if (s) ruler[d.k] = { p: s.point, n: s.normal };
+        else {
+          const P = ggOnPlane(e, d.plane, d.view);
+          if (P && d.P0) ruler[d.k] = { p: vadd(d.ends0[d.k].p, vsub(P, d.P0)), n: null };
+        }
+      } else {
+        const P = ggOnPlane(e, d.plane, d.view);
+        if (!P || !d.P0) return;
+        const off = vsub(P, d.P0);
+        ruler = d.ends0.map((x) => ({ p: vadd(x.p, off), n: null }));
+      }
+    }, true);
+    for (const type of ['pointerup', 'pointercancel'])
+      stage.addEventListener(type, (e) => {
+        if (!rulerDrag || e.pointerId !== rulerDrag.id) return;
+        e.stopImmediatePropagation();
+        rulerDrag = null;
+        if (ruler) sceneNote(`ruler: ${rulerText(Math.hypot(...vsub(ruler[1].p, ruler[0].p)))}`);
+      }, true);
+    // Esc puts the ruler away (before anything else Esc would do), unless an end is being dragged
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !ruler || rulerDrag || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      rulerOff();
+    }, true);
     // \ (ű on a Hungarian keyboard): the other gizmo; with the free one out, x y z lock the dot's move to that axis (again: free)
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '') || e.target?.isContentEditable) return;
@@ -13355,7 +13666,7 @@
       j: { cap: 'J', sub: 'pose', cat: 'red', text: 'Pose mode on the figure under the cross (or the target): 1 rest, 2 T, 3 wave, 4 sit, 5 phone, 6 walk, 7 run; Enter keeps the pose (one U takes it back), J or Esc leaves and the figure goes back as it was.' },
       h: { cap: 'H', sub: 'human', cat: 'red', text: 'Shift+H: a random human on the surface under the cross (in front of the camera over empty space), with the gg gizmo on it (with the HUD); Ctrl+D then puts another random human beside it.' },
       ';': { cap: ';', sub: 'freeze', title: '; (é on a Hungarian keyboard)', cat: 'teal', text: 'Freeze: everything that moves stands still (flying, orbiting, dragging the view), so the cursor can work. The speed is kept; the key again carries on with it.' },
-      k: { cap: 'K', sub: 'studio', cat: 'teal', text: 'Studio light: key, fill and rim light that follow the camera.' },
+      k: { cap: 'K', sub: 'ruler', cat: 'teal', text: 'Ruler: a measuring rod from the surface under the cross; drag an end and it sticks to the surface under the pointer (off the surfaces it moves across the view), drag the rod to move it. Its scale and length always face you. With a target (T) the target\'s size along x, y and z shows too. K or Esc puts it away.' },
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
       enter: { cap: 'Enter', sub: 'find', cat: 'teal', w: 2.2, title: 'Enter', text: 'Find: a box in the middle of the screen, type a name, Enter targets it. / starts a command: /l (load) searches the scene list.', edit: 'Saw: cuts along the marked plane. Shift+Enter: the find / command box in the edit mode too.' },
       shift: { cap: 'Shift', sub: 'paint', cat: 'slate', w: 2.4, title: 'Shift', text: 'Shift+Tab: previous target. Painting is Ctrl+click (Cmd on a Mac).', edit: 'Shift+click adds to the selection or takes from it. The arrows fly here too (as Shift+W A S D R F: plain, the letters are edit keys).', run: false },
@@ -14433,6 +14744,9 @@
         onOff('edges', 'edges'),
         onOff('light', 'light'),
         onOff('studio', 'studio'),
+        { names: ['ruler'], hint: 'ruler on / off: a measuring rod, its ends stick to surfaces (K)', bare: 'switch it',
+          choices: () => [{ label: 'on', value: 'on', right: ruler ? 'now' : '' }, { label: 'off', value: 'off', right: ruler ? '' : 'now' }],
+          run: (a) => `ruler: ${toggleRuler(a === 'on' ? true : a === 'off' ? false : undefined) ? `on, ${rulerText(Math.hypot(...vsub(ruler[1].p, ruler[0].p)))}` : 'off'}` },
         onOff('smooth', 'smooth'),
         onOff('glow', 'glow'),
         onOff('frozen', 'freeze'),
@@ -14704,6 +15018,7 @@
         pose: () => (posing ? { name: posing.name, anim: posing.anim, objects: posing.objs.map((o) => o.name), joints: posing.joints, skinned: skinned(), rigPx: rigPixels(posing.joints), sceneFaces: scene.faces.length } : null),
         hint: () => poseHint,
         meshes: () => allObjects().map((o) => o.mesh),
+        ruler: () => ruler && { dims: [...rulerSvg.querySelectorAll('.rl-dim text')].map((t) => t.textContent), ends: ruler.map((x) => ({ p: [...x.p], n: x.n && [...x.n] })), length: Math.hypot(...vsub(ruler[1].p, ruler[0].p)), screen: rulerShape && { A: rulerShape.A, B: rulerShape.B }, nums: [...rulerSvg.querySelectorAll('.rl-nums text')].map((t) => ({ text: t.textContent, rot: t.getAttribute('transform') })), pill: rlPillText.textContent }, // the ruler (K)
         gizmo: () => gg && { ids: [...gg.ids], free: Boolean(gg.free), tool: gg.tool, alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
