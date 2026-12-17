@@ -11584,7 +11584,8 @@
     //   surfaces under the pointer (the foot goes there, the up turns to the normal)
     //   the dashed line up the normal to a small circle: ▲ ▼ = size (a tap: one step, a drag up / down: freely), the circle and its
     //   four arrows = balance (drag: the model leans round its foot; a tap on an arrow: a few degrees that way)
-    // On with: M (with the HUD) on the prism it puts down, Shift+H on the random human it puts down, a double tap on a model, G G
+    // On with: M (with the HUD) on the prism it puts down, Shift+H (the standing one, with or without the HUD) on the random human
+    // it puts down, /import (the same) on the model it brings in, a double tap on a model, G G
     // with the HUD on; Ctrl+D: a copy beside it (a human: another random human) and the gizmo jumps onto it. Off: Esc, Enter.
     // It sits on the model's origin (obj.origin: { at, up }, kept with the model); a model without one gets it at the middle of its
     // bottom, up being up. A group (a character, a Ctrl+G group) is handled as one. Every drag is one undo step (U).
@@ -11651,7 +11652,9 @@
       for (const o of members) o.origin = { at: [...F], up: [...n], ...(u ? { x: ggPerp(n, u) } : {}) };
     };
     // the gizmo on a model (an object, or a list: its group) at its origin, or at `foot` / `normal` (then that is its origin)
-    const ggOn = (target, foot, normal) => {
+    // opts.stand: the standing (sticking) gizmo whichever kind was chosen last; opts.always: shown without the HUD too (a model just
+    // brought in: /import, Shift+H)
+    const ggOn = (target, foot, normal, opts = {}) => {
       const members = (Array.isArray(target) ? target : ggTargetOf(target)).map((o) => live(o) ?? o).filter(Boolean);
       if (members.some(isFixed)) return void fixedNote(members.find(isFixed));
       if (!members.length || viewOnly || (editing && !members.every((o) => o.temp))) return; // (in the edit mode: the blade only)
@@ -11664,7 +11667,7 @@
       const u = ggPerp(or.up, or.x ?? localAxesOf(members[0])?.[0] ?? (gg && gg.u));
       ggSetOrigin(members, or.at, or.up, u);
       const name = (members.length > 1 ? groupLeaf(unitPath(members[0])) : null) ?? members[0].name ?? ''; // (a whole human: its name; one object: its own)
-      gg = { ids: members.map((o) => o.id), name, F: or.at, n: or.up, u, free: ggFreeMode && !members.some((o) => o.temp), tool: 'move' };
+      gg = { ids: members.map((o) => o.id), name, F: or.at, n: or.up, u, free: ggFreeMode && !opts.stand && !members.some((o) => o.temp), tool: 'move', ...(opts.always ? { always: true } : {}) };
       ggGroupMemo = { meshes: [], obj: null };
       ggSvg.style.display = 'block';
       ggNote();
@@ -12025,7 +12028,7 @@
     const ggDraw = () => {
       const o = ggObj();
       const forBlade = Boolean(blade && gg.ids.includes(blade.id));
-      if (!o || (editing && !forBlade) || (!document.body.classList.contains('hud') && !forBlade) || viewOnly) return ggOff();
+      if (!o || (editing && !forBlade) || (!document.body.classList.contains('hud') && !forBlade && !gg.always) || viewOnly) return ggOff();
       if (!gcam) return;
       if (gg.free && !forBlade) return ggDrawFree(o);
       GF.root.setAttribute('visibility', 'hidden');
@@ -12906,8 +12909,7 @@
         return ms;
       });
       rebuild();
-      if (document.body.classList.contains('hud')) ggOn(members, foot, n);
-      else ggSetOrigin(members, foot, n);
+      ggOn(members, foot, n, { stand: true, always: true }); // (the standing gizmo puts it down, with or without the HUD)
       redraw();
       return members;
     };
@@ -13664,7 +13666,7 @@
       g: { cap: 'G', sub: 'grab', cat: 'red', text: 'Grab the target (T) or the object under the cross with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels. A group goes as one (G G places it, R and S turn and size it). Ctrl+D first makes a copy and grabs that. Ctrl+G groups the selection (B), also groups into a group; Ctrl+Shift+G ungroups one level.', edit: 'Grab: moves the selection with the pointer; X, Y or Z locks it to a world axis, a typed number is metres. Click or Enter confirms, Esc cancels.' },
       9: { cap: '9', sub: 'gpu', cat: 'teal', text: 'Switch between the SVG view and the WebGPU view.' },
       j: { cap: 'J', sub: 'pose', cat: 'red', text: 'Pose mode on the figure under the cross (or the target): 1 rest, 2 T, 3 wave, 4 sit, 5 phone, 6 walk, 7 run; Enter keeps the pose (one U takes it back), J or Esc leaves and the figure goes back as it was.' },
-      h: { cap: 'H', sub: 'human', cat: 'red', text: 'Shift+H: a random human on the surface under the cross (in front of the camera over empty space), with the gg gizmo on it (with the HUD); Ctrl+D then puts another random human beside it.' },
+      h: { cap: 'H', sub: 'human', cat: 'red', text: 'Shift+H: a random human on the surface under the cross (in front of the camera over empty space), with the standing gg gizmo on it to put it where it goes (with or without the HUD); Ctrl+D then puts another random human beside it.' },
       ';': { cap: ';', sub: 'freeze', title: '; (é on a Hungarian keyboard)', cat: 'teal', text: 'Freeze: everything that moves stands still (flying, orbiting, dragging the view), so the cursor can work. The speed is kept; the key again carries on with it.' },
       k: { cap: 'K', sub: 'ruler', cat: 'teal', text: 'Ruler: a measuring rod from the surface under the cross; drag an end and it sticks to the surface under the pointer (off the surfaces it moves across the view), drag the rod to move it. Its scale and length always face you. With a target (T) the target\'s size along x, y and z shows too. K or Esc puts it away.' },
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
@@ -14557,8 +14559,8 @@
       let helpList = [];
       // /import: models from public, key-free libraries (src/import/assets.js: OmniMod's Kenney + KayKit OBJ, 3DAssets.dev GLB),
       // a model URL (OBJ + MTL, glTF, GLB, STL, PLY) or a Protein Data Bank entry (pdb:1BNA). Geometry only: a textured model
-      // keeps its texture's colours as face colours. The chosen model floats at the cross like a model from the store (place
-      // mode: a click sticks it to a surface, G R S, Enter keeps it, Esc takes it back; M puts down more): that is its preview.
+      // keeps its texture's colours as face colours. The chosen model stands on the surface under the cross with the standing gg
+      // gizmo on it (the gizmo's dot slides it over the surfaces; Alt drags off a copy): that is its preview.
       // Each part is an instance of a prototype shared by every import of the same model, so copies are saved once.
       const imp = { lib: null, key: '', res: null, timer: 0, protos: new Map() };
       const impDecode = async (bytes, mime) => {
@@ -14588,14 +14590,17 @@
         }
         if (added) syncPalette();
       };
-      // a loaded model (assets.js load) -> ordinary objects floating at the cross, one instance per part
+      // a loaded model (assets.js load) -> ordinary objects standing upright on the surface under the cross (or in front of the
+      // eye over empty space), one instance per part, with the standing gg gizmo on them to put them where they go
       const impPlace = (m) => {
         impPalette(m.palette);
         const key = `asset:${m.meta.source}:${m.meta.id}`;
         if (!imp.protos.has(key)) imp.protos.set(key, new Map(m.parts.map((p) => [p.name, { halo: false, lods: [p.mesh] }])));
         const protos = imp.protos.get(key);
         const asset = { source: m.meta.source, id: m.meta.id, name: m.name, url: m.meta.url, license: m.meta.license, ...(m.meta.author ? { author: m.meta.author } : {}), ...(m.meta.home ? { home: m.meta.home } : {}) };
-        const { dist, at } = impAt();
+        // (upright, as the library made it: so it stays a plain instance of the prototype; the gizmo's dot stands it on a slope)
+        const at = hit && !aim ? [...hit.point] : impAt().at;
+        const n = [0, 1, 0];
         const base = m.name.replace(/[^\w.-]+/g, '-');
         const group = m.parts.length > 1 ? `${base}-${shortId()}` : null;
         const made = asOneStep(() =>
@@ -14606,13 +14611,7 @@
             return live(o) ?? o;
           }),
         );
-        if (made.length === 1) {
-          useBrush({ name: base, mesh: m.parts[0].mesh, inst: { key: `${key}/${m.parts[0].name}`, proto: protos.get(m.parts[0].name) }, asset });
-          startPlace(made[0], { foot: at, n: [0, 1, 0], dist, created: true, name: base });
-        } else {
-          picked = made.map((o) => o.id);
-          startPlace(groupObj(made), { foot: at, n: [0, 1, 0], dist, created: true, name: base });
-        }
+        ggOn(made.map((o) => live(o) ?? o), at, n, { stand: true, always: true });
         redraw();
         return made;
       };

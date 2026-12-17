@@ -1,6 +1,6 @@
 // /import in the real page (index.html on the stand-in DOM, bin/headless-page.mjs): the Enter box searches, Enter imports, the
-// model floats at the cross in place mode, Enter keeps it; M puts down another copy of the same prototype; a multi-part model is
-// a group; save and reopen without the provider; a PDB entry. The libraries are served from tests/fixtures/import (no network).
+// model stands on the surface under the cross with the standing gg gizmo on it (no place mode); the same model again is another
+// instance of the same prototype; a multi-part model is a group; save and reopen without the provider; a PDB entry. The libraries are served from tests/fixtures/import (no network).
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -56,7 +56,7 @@ const until = async (test, what, ms = 8000) => {
 await D.page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 80, y: 48, button: 'none', buttons: 0 });
 await sleep(300);
 
-// 1. the Enter box: /import chair lists the chairs, Enter imports the first, it floats; Enter keeps it
+// 1. the Enter box: /import chair lists the chairs, Enter imports the first: it stands under the cross with the standing gizmo
 await key('Enter');
 await sleep(100);
 await type('/import chair');
@@ -66,22 +66,30 @@ assert.match(list, /chair_A/);
 assert.match(list, /CC0-1\.0/, 'the licence shows');
 assert.match(list, /3dassets: not available/, 'an unreachable provider is named, the others answer');
 await key('Enter');
-await until(async () => (await ev('globalThis.__3draft.place()')) !== null, 'the model floats at the cross (place mode)');
-await sleep(300); // (the find box closes first: an Enter too soon still goes to it)
-await key('Enter');
-await until(async () => (await ev('globalThis.__3draft.place()')) === null, 'Enter kept it');
-assert.equal(await objects(), 9, 'one object more');
+await until(async () => (await objects()) === 9, 'one object more');
+assert.equal(await ev('globalThis.__3draft.place()'), null, 'no place mode');
+const giz = await ev('globalThis.__3draft.gizmo()');
+assert.ok(giz && giz.free === false, 'the standing gg gizmo is on it: ' + JSON.stringify(giz));
+const chairId = (await ev("globalThis.__3draft.objects().find((o) => o.name.startsWith('chair'))"))?.id;
+assert.deepEqual(giz.ids, [chairId], 'on the imported model');
+await sleep(300); // (the find box closes first)
+await key('Escape'); // (the gizmo goes)
+await until(async () => (await ev('globalThis.__3draft.gizmo()')) === null, 'Esc puts the gizmo away');
 let file = await ev("globalThis.__3draft.sceneFile('t')");
 const imported = file.objects.filter((o) => o.asset);
 assert.equal(imported.length, 1);
 assert.equal(imported[0].asset.license, 'CC0-1.0', 'the source and licence are kept with the object');
 assert.ok(imported[0].proto?.startsWith('asset:omnimod:'), 'saved as an instance of the model prototype');
 
-// 2. M: another copy of the same model, the same prototype
-await key('m');
-await sleep(400);
-if ((await ev('globalThis.__3draft.place()')) !== null) await key('Enter'), await sleep(200);
-assert.equal(await objects(), 10, 'M put down another copy');
+// 2. the same model again: another instance of the same prototype
+await key('Enter');
+await sleep(100);
+await type('/import chair');
+await until(async () => (await ev("document.getElementById('findList').textContent")).includes('triangles'), 'the search answered again');
+await key('Enter');
+await until(async () => (await objects()) === 10, 'the second chair');
+await sleep(300);
+await key('Escape');
 file = await ev("globalThis.__3draft.sceneFile('t')");
 const keys = file.objects.filter((o) => o.asset).map((o) => o.proto);
 assert.equal(keys.length, 2);
@@ -95,9 +103,10 @@ await sleep(100);
 await type(`/import ${OMNIMOD_BASE}/models/kenney/food-kit/radish.obj`);
 await sleep(200);
 await key('Enter');
-await until(async () => (await ev('globalThis.__3draft.place()')) !== null, 'the URL model floats');
-await key('Enter');
-await until(async () => (await objects()) === 11, 'the URL model kept');
+await until(async () => (await objects()) === 11, 'the URL model stands there');
+assert.ok((await ev('globalThis.__3draft.gizmo()'))?.free === false, 'with the standing gizmo');
+await sleep(300);
+await key('Escape');
 const radish = await ev("globalThis.__3draft.objects().find((o) => o.name.startsWith('radish'))");
 assert.ok(radish && new Set(radish.faces.map((f) => f[0])).size > 3, 'its faces carry the texture colours');
 

@@ -5,7 +5,7 @@ An optional part of the editor (`src/import/`, `mcp/assets.js`): a project witho
 
 ### `/import words [--max n] [--source s]`, `/imp`
 
-A free model: the list shows the matches of the libraries (OmniMod: Kenney + KayKit; 3DAssets.dev; Grab3D) with source, category, triangles, licence and size, the low-poly ones first; Enter imports the chosen one: it floats at the cross (a click sticks it, Enter keeps it, Esc takes it back, M puts down more copies of the same prototype). `--max 500`: at most 500 triangles; `--source kaykit` (omnimod, kenney, kaykit, 3dassets, grab3d): one library
+A free model: the list shows the matches of the libraries (OmniMod: Kenney + KayKit; 3DAssets.dev; Grab3D) with source, category, triangles, licence and size, the low-poly ones first; Enter imports the chosen one: it stands on the surface under the cross (in front of the eye over empty space) with the standing gg gizmo on it: drag its dot to slide it over the surfaces, the ring turns it, ▲ ▼ size it; Alt + the dot (or an arrow) drags off a copy of the same prototype; Esc or Enter puts the gizmo away, U takes the import back. `--max 500`: at most 500 triangles; `--source kaykit` (omnimod, kenney, kaykit, 3dassets, grab3d): one library
 
 ### `/import https://…/model.obj`
 
