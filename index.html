@@ -2974,6 +2974,7 @@
       if ((editing && !inEdit) || posing || xf || vr) return;
       findBox.hidden = false;
       findInput.value = '';
+      cmdHistAt = -1;
       foundAt = 0;
       findShow();
       findInput.focus();
@@ -2996,11 +2997,59 @@
       tabRound = null;
       lookAt(o);
     };
+    // The commands taken are remembered (the browser keeps the last 100, newest last); in the box ↑ / ↓ go back and forth in them
+    // while the input is empty or still shows the one recalled; once something is typed the arrows move in the list again.
+    const CMD_HISTORY_KEY = '3draft.cmdHistory';
+    let cmdHistory = [];
+    try {
+      const h = JSON.parse(localStorage.getItem(CMD_HISTORY_KEY) ?? '[]');
+      if (Array.isArray(h)) cmdHistory = h.filter((x) => typeof x === 'string' && x.startsWith('/')).slice(-100);
+    } catch {}
+    let cmdHistAt = -1; // the entry shown (an index into cmdHistory), -1: none
+    const cmdRemember = (text) => {
+      const t = text.trim().replace(/\s+/g, ' ');
+      if (!t.startsWith('/') || t === '/') return;
+      cmdHistory = cmdHistory.filter((x) => x !== t); // (once, at its newest place)
+      cmdHistory.push(t);
+      if (cmdHistory.length > 100) cmdHistory.splice(0, cmdHistory.length - 100);
+      try {
+        localStorage.setItem(CMD_HISTORY_KEY, JSON.stringify(cmdHistory));
+      } catch {}
+    };
+    // the command a taken row stands for, as it can be typed again: the row's own text when it is one (/ruler on), else the
+    // command and the row's label (/load globe, /gpu webgl)
+    const cmdOfRow = (r) => {
+      if (r.label.startsWith('/')) return r.label;
+      const m = /^\/(\S+)/.exec(findInput.value.trimStart());
+      const c = m && FIND_CMDS.find((x) => x.names.includes(fold(m[1])));
+      return c ? `/${c.names[0]} ${r.label}` : null;
+    };
+    // d: -1 older, +1 newer; returns whether the arrow was the history's
+    const cmdHistStep = (d) => {
+      const v = findInput.value;
+      const browsing = cmdHistAt >= 0 && v === cmdHistory[cmdHistAt];
+      if (!(browsing || v.trim() === '') || !cmdHistory.length) return false;
+      if (!browsing) {
+        if (d > 0) return false; // (↓ in an empty box: the list, as before)
+        cmdHistAt = cmdHistory.length;
+      }
+      const at = cmdHistAt + d;
+      if (at < 0) return true; // (the oldest: it stays)
+      cmdHistAt = at >= cmdHistory.length ? -1 : at;
+      findInput.value = cmdHistAt < 0 ? '' : cmdHistory[cmdHistAt];
+      findInput.setSelectionRange(findInput.value.length, findInput.value.length);
+      foundAt = 0;
+      findShow();
+      return true;
+    };
     const findTake = (i = foundAt) => {
       if (findRows) {
         const r = findRows[i];
         if (!r) return;
         if (r.keep) return r.take(); // (a command name: the box stays, its list opens)
+        const said = cmdOfRow(r);
+        if (said) cmdRemember(said);
+        cmdHistAt = -1;
         closeFind();
         return r.take();
       }
@@ -3046,6 +3095,7 @@
         return void (e.preventDefault(), findSlashEl.focus()); // ← at the start of the input: the / button
       if (k === 'Escape') return void (e.preventDefault(), closeFind());
       if (k === 'Enter') return void (e.preventDefault(), findTake());
+      if ((k === 'ArrowUp' || k === 'ArrowDown') && t === findInput && cmdHistStep(k === 'ArrowUp' ? -1 : 1)) return void e.preventDefault(); // (the commands taken before)
       if (k === 'ArrowDown' || (k === 'Tab' && !e.shiftKey)) return void (e.preventDefault(), findStep(1));
       if (k === 'ArrowUp' || (k === 'Tab' && e.shiftKey)) return void (e.preventDefault(), findStep(-1));
       if (t === findInput) return; // typing: the letter goes into the input
