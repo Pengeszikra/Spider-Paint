@@ -1,0 +1,302 @@
+; The organic field kernel (src/organic/field.hexaw): one rod or ball splatted into the distance grid.
+; Memory, for n grid points (all little-endian):
+;   0    f32[n]  F  the smoothed distance (start: FAR)
+;   4n   f32[n]  K  the blend reach met so far at the point (start: 0)
+;   8n   i32[n]  I  the nearest primitive's id (start: -1)
+;   12n  f32[n]  R  that nearest raw distance (start: FAR)   (256 pages: n up to a million points)
+; splat(ax ay az bx by bz r k  lox loy loz h : f64, ny nz i0 i1 j0 j1 k0 k1 id n : i32)
+;   a capsule from a to b of radius r (a ball: b = a), joined into F with the polynomial smooth minimum of reach k,
+;   over the grid points i0..i1, j0..j1, k0..k1 (point (i, j, k) is at lo + (i, j, k) * h).
+MEM 1 256
+EXPM "memory"
+EXP "splat" 0
+
+FN 0
+  DPAR 0
+  DPAR 1
+  DPAR 2
+  DPAR 3
+  DPAR 4
+  DPAR 5
+  DPAR 6
+  DPAR 7
+  DPAR 8
+  DPAR 9
+  DPAR 10
+  DPAR 11
+  PAR 12
+  PAR 13
+  PAR 14
+  PAR 15
+  PAR 16
+  PAR 17
+  PAR 18
+  PAR 19
+  PAR 20
+  PAR 21
+  LOC 22
+  LOC 23
+  LOC 24
+  LOC 25
+  DLOC 26
+  DLOC 27
+  DLOC 28
+  DLOC 29
+  DLOC 30
+  DLOC 31
+  DLOC 32
+  DLOC 33
+  DLOC 34
+  DLOC 35
+  DLOC 36
+  DLOC 37
+  DLOC 38
+  DLOC 39
+  DLOC 40
+  ; ab = b - a, L = |ab|^2 (+ a hair, so a ball divides 0 by it)
+  GET 3
+  GET 0
+  DSUB
+  SET 29
+  GET 4
+  GET 1
+  DSUB
+  SET 30
+  GET 5
+  GET 2
+  DSUB
+  SET 31
+  GET 29
+  GET 29
+  DMUL
+  GET 30
+  GET 30
+  DMUL
+  DADD
+  GET 31
+  GET 31
+  DMUL
+  DADD
+  DCONST 1e-300
+  DADD
+  SET 32
+  GET 14
+  SET 22
+  BLOCK
+  LOOP
+    GET 22
+    GET 15
+    GTS
+    BRIF 1
+    ; px - ax
+    GET 8
+    GET 22
+    DCONVERT
+    GET 11
+    DMUL
+    DADD
+    GET 0
+    DSUB
+    SET 26
+    GET 16
+    SET 23
+    BLOCK
+    LOOP
+      GET 23
+      GET 17
+      GTS
+      BRIF 1
+      GET 9
+      GET 23
+      DCONVERT
+      GET 11
+      DMUL
+      DADD
+      GET 1
+      DSUB
+      SET 27
+      GET 18
+      SET 24
+      BLOCK
+      LOOP
+        GET 24
+        GET 19
+        GTS
+        BRIF 1
+        GET 10
+        GET 24
+        DCONVERT
+        GET 11
+        DMUL
+        DADD
+        GET 2
+        DSUB
+        SET 28
+        ; t = clamp(ap . ab / L, 0, 1)
+        GET 26
+        GET 29
+        DMUL
+        GET 27
+        GET 30
+        DMUL
+        DADD
+        GET 28
+        GET 31
+        DMUL
+        DADD
+        GET 32
+        DDIV
+        DCONST 0
+        DMAX
+        DCONST 1
+        DMIN
+        SET 33
+        ; d = ap - ab t
+        GET 26
+        GET 29
+        GET 33
+        DMUL
+        DSUB
+        SET 34
+        GET 27
+        GET 30
+        GET 33
+        DMUL
+        DSUB
+        SET 35
+        GET 28
+        GET 31
+        GET 33
+        DMUL
+        DSUB
+        SET 36
+        ; e = |d| - r
+        GET 34
+        GET 34
+        DMUL
+        GET 35
+        GET 35
+        DMUL
+        DADD
+        GET 36
+        GET 36
+        DMUL
+        DADD
+        DSQRT
+        GET 6
+        DSUB
+        SET 37
+        ; the byte offset of the point: ((i ny + j) nz + k) * 4
+        GET 22
+        GET 12
+        MUL
+        GET 23
+        ADD
+        GET 13
+        MUL
+        GET 24
+        ADD
+        CONST 2
+        SHL
+        SET 25
+        ; the nearest one so far: R, I
+        GET 37
+        GET 25
+        GET 21
+        CONST 12
+        MUL
+        ADD
+        FLOAD
+        DPROMOTE
+        DLT
+        IF
+          GET 25
+          GET 21
+          CONST 12
+          MUL
+          ADD
+          GET 37
+          FDEMOTE
+          FSTORE
+          GET 25
+          GET 21
+          CONST 8
+          MUL
+          ADD
+          GET 20
+          STORE
+        END
+        ; kc = max(K, k, a hair)
+        GET 25
+        GET 21
+        CONST 4
+        MUL
+        ADD
+        FLOAD
+        DPROMOTE
+        GET 7
+        DMAX
+        DCONST 1e-12
+        DMAX
+        SET 39
+        GET 25
+        FLOAD
+        DPROMOTE
+        SET 38
+        ; s = max(kc - |F - e|, 0) / kc
+        GET 39
+        GET 38
+        GET 37
+        DSUB
+        DABS
+        DSUB
+        DCONST 0
+        DMAX
+        GET 39
+        DDIV
+        SET 40
+        ; F = min(F, e) - s s kc / 4
+        GET 25
+        GET 38
+        GET 37
+        DMIN
+        GET 40
+        GET 40
+        DMUL
+        GET 39
+        DMUL
+        DCONST 0.25
+        DMUL
+        DSUB
+        FDEMOTE
+        FSTORE
+        GET 25
+        GET 21
+        CONST 4
+        MUL
+        ADD
+        GET 39
+        FDEMOTE
+        FSTORE
+        GET 24
+        CONST 1
+        ADD
+        SET 24
+        BR 0
+      END
+      END
+      GET 23
+      CONST 1
+      ADD
+      SET 23
+      BR 0
+    END
+    END
+    GET 22
+    CONST 1
+    ADD
+    SET 22
+    BR 0
+  END
+  END
+END

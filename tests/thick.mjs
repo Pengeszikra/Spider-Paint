@@ -2,6 +2,7 @@
 // ends, exact walls at the corners), the hidden material ∅, edges as cylinders with spheres at the joints, points as spheres,
 // lengths as written, the slider, baking.
 import assert from 'node:assert/strict';
+import { fieldGrid } from '../src/organic/field.js';
 import { box } from '../engine/42d8bbd1bf71/mesh.js';
 import { thickMesh, bakeThick, parseLength, lengthText, thickToSlider, sliderToThick, NONE, lineMarks, needsThick } from '../src/thick.js';
 
@@ -156,13 +157,21 @@ assert.equal(needsThick(plain, pal), false);
   assert.ok(v0.mesh.faces.every((f) => f.mat === 'clay'));
   const B = [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]];
   const BF = [[4, 5, 6, 7], [1, 0, 3, 2], [1, 2, 6, 5], [0, 4, 7, 3], [3, 7, 6, 2], [0, 1, 5, 4]];
-  // a closed box with an organic wall: the outside stays where it was modelled (blend 0), the faces know their source face
-  const box = thickMesh({ positions: B, faces: BF.map((v) => ({ v, mat: 'clay' })) }, { clay: { thick: 0.1, organic: true, blend: 0 } });
-  let mx = -Infinity;
-  for (const f of box.mesh.faces) for (const i of f.v) mx = Math.max(mx, box.mesh.positions[i][0]);
-  assert.ok(Math.abs(mx - 0.5) < 0.02, `the outside at 0.5: ${mx}`);
-  assert.ok(Math.abs(vol(box.mesh) - (1 - 0.8 ** 3)) < 0.03, `the shell's volume ${vol(box.mesh)}`);
-  assert.deepEqual([...new Set(box.src)].sort(), [0, 1, 2, 3, 4, 5]);
+  // an organic material on a face: an ordinary wall (the organic body grows on edges and points only)
+  const box = thickMesh({ positions: B, faces: BF.map((v) => ({ v, mat: 'clay' })) }, { clay: { thick: 0.1, organic: true, blend: 0.5 } });
+  assert.equal(box.mesh.faces.length, 12);
+  assert.ok(Math.abs(vol(box.mesh) - (1 - 0.8 ** 3)) < 1e-9);
+  // the HEXAW kernel and the JS loop fill the same grid
+  {
+    const prims = [{ a: [0, 0, 0], b: [1, 0.2, 0], r: 0.1, k: 0.15 }, { a: [1, 0.2, 0], b: [1, 0.2, 0], r: 0.2, k: 0.3 }];
+    const grid = { lo: [-0.5, -0.5, -0.5], h: 0.02, n: [90, 40, 40] };
+    const w = fieldGrid(prims, grid), j = fieldGrid(prims, grid, { js: true });
+    let worst = 0, differ = 0;
+    for (let x = 0; x < w.F.length; x++) ((worst = Math.max(worst, Math.abs(w.F[x] - j.F[x]))), (differ += w.I[x] !== j.I[x]));
+    assert.ok(worst < 1e-5, `the kernel's field ${worst} from the JS one`);
+    assert.ok(differ < w.F.length * 1e-4, 'the same nearest pieces');
+    assert.ok(w.F.some((d) => d < 0) && w.I.some((i) => i === 1));
+  }
   // without the switch: the hard walls as before
   assert.equal(thickMesh({ positions: B, faces: BF.map((v) => ({ v, mat: 'clay' })) }, { clay: { thick: 0.1, blend: 1 } }).mesh.faces.length, 12);
 }

@@ -1036,7 +1036,7 @@
     <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
     <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
-    <label class="org" title="Organic: the walls, rods and balls of this material melt into one smooth body (a few points and edges become a creature, a branch, a blob of clay); the slider: how far they blend into each other. Needs a wall thickness">organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
+    <label class="org" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
     <label title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
@@ -7526,8 +7526,24 @@
     pickBtn.addEventListener('click', () => armPick(!picking));
     const paintFaces = (obj, faces) => {
       const m = materials[ui.paint.current];
+      // in Q with points or edges picked, the paint goes to them (every UI: the HUD's swatches, ctrl+click, the palette)
+      if (editing === obj && (sel.kind === 'vertex' || sel.kind === 'edge') && sel.items.length) return paintElements(obj, sel.kind, sel.items);
       const w = ownerOf(obj);
       const local = faces && new Set([...faces].map((f) => localFace(w, f)));
+      // an organic material goes onto the skeleton: the painted faces' edges and corners (its rods and balls), not the faces
+      if (m.organic && m.thick > 0) {
+        const fs = obj.mesh.faces.filter((_, i) => !faces || local.has(i));
+        const ed = faceEdges({ faces: fs });
+        const pts = [...new Set(fs.flatMap((f) => f.v))];
+        if (!ed.length && !pts.length) return;
+        const before = obj.mesh;
+        const inst0 = obj.inst;
+        if (obj.inst) delete obj.inst;
+        history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
+        change(obj, setElementMats(setElementMats(obj.mesh, 'edge', ed, () => m.name), 'vertex', pts, () => m.name));
+        redraw();
+        return (editing ? noteEdit : noteObj)(`${m.name} (organic): ${ed.length} edge${ed.length === 1 ? '' : 's'} and ${pts.length} point${pts.length === 1 ? '' : 's'}`);
+      }
       const before = obj.mesh;
       const inst0 = obj.inst;
       if (obj.inst) delete obj.inst; // (a painted instance is a model of its own: the others keep the prototype)
@@ -11421,7 +11437,7 @@
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
           <label class="mthick" title="wall thickness: 1 mm … 100 000 km, or typed (2cm, 0.5m, 50000km; 0: none)">wall <input type="range" data-thick min="0" max="1" step="0.001" value="${thickToSlider(m.thick ?? 0)}"><input type="text" data-thicktxt size="6" spellcheck="false" placeholder="0" value="${m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : ''}"></label>
-          <label class="morg" title="Organic: the walls, rods and balls of this material melt into one smooth body (a few points and edges become a creature, a branch, a blob of clay); the slider: how far they blend into each other. Needs a wall thickness">organic <span class="orgctl"><input type="checkbox" data-org${m.organic ? ' checked' : ''}><input type="range" data-blend min="0" max="1" step="0.05" value="${blendOf(m)}"${m.organic ? '' : ' disabled'}></span><span class="blendv">${blendOf(m).toFixed(2)}</span></label>
+          <label class="morg" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" data-org${m.organic ? ' checked' : ''}><input type="range" data-blend min="0" max="1" step="0.05" value="${blendOf(m)}"${m.organic ? '' : ' disabled'}></span><span class="blendv">${blendOf(m).toFixed(2)}</span></label>
           <label class="mproc">shader <select data-procsel>${['--', ...PROCEDURALS].map((k) => `<option value="${k}"${(m.procedural?.kind ?? '--') === k ? ' selected' : ''}>${k}</option>`).join('')}</select><span></span></label>
           ${m.procedural ? [['seed', 0, 99, 1], VOLUME_PROCEDURALS.includes(m.procedural.kind) ? ['scale', 0.02, VOL_SCALE_MAX, 0.005] : ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(k === 'scale' ? 3 : 2)}</span></label>`; }).join('') : ''}`;
       }
@@ -15445,6 +15461,7 @@
         gizmo: () => gg && { ids: [...gg.ids], free: Boolean(gg.free), tool: gg.tool, alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
+        paintWhole: (name, obj = 0) => ((ui.paint.current = materials.findIndex((m) => m.name === name)), paintFaces(owners[obj].obj, null), { edges: owners[obj].obj.mesh.edges?.length ?? 0, points: owners[obj].obj.mesh.points?.length ?? 0, faceMats: [...new Set(owners[obj].obj.mesh.faces.map((f) => f.mat))] }), // (the tests: paint a whole object)
         thick: () => ({ sceneFaces: scene.faces.length, pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
