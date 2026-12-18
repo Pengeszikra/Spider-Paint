@@ -124,4 +124,46 @@ assert.equal(needsThick(plain, pal), false);
   assert.equal(lm.lines[0].color, '#f00');
   assert.equal(lm.dots.length, 1);
 }
+// organic: the walls, rods and balls of such a material melt into one closed, outward-facing body
+{
+  const vol = (m) => {
+    let v = 0;
+    for (const f of m.faces) {
+      const p = f.v.map((i) => m.positions[i]);
+      for (let k = 1; k + 1 < p.length; k++) {
+        const [a, b, c] = [p[0], p[k], p[k + 1]];
+        v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+      }
+    }
+    return v;
+  };
+  const closedShell = (m) => {
+    const u = new Map();
+    for (const f of m.faces) f.v.forEach((a, k) => { const key = `${a},${f.v[(k + 1) % f.v.length]}`; u.set(key, (u.get(key) ?? 0) + 1); });
+    return [...u].every(([key, c]) => c === 1 && u.get(key.split(',').reverse().join(',')) === 1);
+  };
+  // a ball: about its true volume
+  const ball = thickMesh({ positions: [[0, 0, 0]], faces: [], points: [{ v: 0, mat: 'clay' }] }, { clay: { thick: 0.3, organic: true, blend: 0 } }).mesh;
+  const exact = (4 / 3) * Math.PI * 0.3 ** 3;
+  assert.ok(closedShell(ball), 'the organic ball is closed');
+  assert.ok(Math.abs(vol(ball) - exact) / exact < 0.12, `ball volume ${vol(ball)} ~ ${exact}`);
+  // two rods and a ball: one body, more blend, more volume
+  const skel = { positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0]], faces: [], edges: [{ v: [0, 1], mat: 'clay' }, { v: [1, 2], mat: 'clay' }], points: [{ v: 0, mat: 'clay' }] };
+  const v0 = thickMesh(skel, { clay: { thick: 0.1, organic: true, blend: 0 } });
+  const v1 = thickMesh(skel, { clay: { thick: 0.1, organic: true, blend: 1 } });
+  assert.ok(closedShell(v0.mesh) && closedShell(v1.mesh));
+  assert.ok(vol(v1.mesh) > vol(v0.mesh) * 1.02, 'blend adds the webs between the pieces');
+  assert.ok(v0.mesh.faces.every((f) => f.mat === 'clay'));
+  const B = [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]];
+  const BF = [[4, 5, 6, 7], [1, 0, 3, 2], [1, 2, 6, 5], [0, 4, 7, 3], [3, 7, 6, 2], [0, 1, 5, 4]];
+  // a closed box with an organic wall: the outside stays where it was modelled (blend 0), the faces know their source face
+  const box = thickMesh({ positions: B, faces: BF.map((v) => ({ v, mat: 'clay' })) }, { clay: { thick: 0.1, organic: true, blend: 0 } });
+  let mx = -Infinity;
+  for (const f of box.mesh.faces) for (const i of f.v) mx = Math.max(mx, box.mesh.positions[i][0]);
+  assert.ok(Math.abs(mx - 0.5) < 0.02, `the outside at 0.5: ${mx}`);
+  assert.ok(Math.abs(vol(box.mesh) - (1 - 0.8 ** 3)) < 0.03, `the shell's volume ${vol(box.mesh)}`);
+  assert.deepEqual([...new Set(box.src)].sort(), [0, 1, 2, 3, 4, 5]);
+  // without the switch: the hard walls as before
+  assert.equal(thickMesh({ positions: B, faces: BF.map((v) => ({ v, mat: 'clay' })) }, { clay: { thick: 0.1, blend: 1 } }).mesh.faces.length, 12);
+}
 console.log('thick: OK');

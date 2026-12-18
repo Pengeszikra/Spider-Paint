@@ -9,6 +9,12 @@
 //   a point with a material (mesh.points)-> a sphere of radius thick (50 000 km on a point: a small planet)
 //   the material "∅" (NONE)              -> nothing: the face, edge or point is not there (helper geometry for Q)
 //
+// Organic (the material's `organic` switch, with `blend` 0…1): the walls, rods and balls of such materials are not built one
+// by one but as one smooth body: a distance field (a ball round a point, a capsule round an edge, a slab round a face; a
+// closed mesh's slab sits inside it), joined with a smooth minimum whose reach grows with blend (0: they just melt into
+// one, 1: thick webs between them), and meshed (surface nets). So a few points and edges become a creature, a branch,
+// a blob of clay; Q still edits the thin skeleton.
+//
 // Edges and points are not there unless they have a material; with thick 0 they are drawn as lines and dots (lineMarks).
 // thickMesh(mesh, palette) -> { mesh, src } (src[k]: the face of the given mesh that face k was made from, -1 for a sphere or a
 // cylinder; null when nothing changed: then mesh is the given one itself).
@@ -60,6 +66,153 @@ export const sliderToThick = (s) => (s > 0 ? +(THICK_MIN * (THICK_MAX / THICK_MI
 const thickOf = (palette, mat) => {
   const t = mat !== undefined && mat !== null ? palette?.[mat]?.thick : 0;
   return typeof t === 'number' && Number.isFinite(t) && t > 0 ? t : 0;
+};
+const organicOf = (palette, mat) => mat !== undefined && mat !== null && mat !== NONE && palette?.[mat]?.organic === true && thickOf(palette, mat) > 0;
+export const blendOf = (m) => (typeof m?.blend === 'number' && Number.isFinite(m.blend) ? Math.max(0, Math.min(1, m.blend)) : 0.5);
+export const ORGANIC_CELLS = 80; // the most grid cells along the longest side of an organic body
+
+// ---- the organic body: distance-field primitives, a smooth union, surface nets
+const segDist = (p, a, b) => {
+  const ab = sub(b, a), ap = sub(p, a);
+  const L = dot(ab, ab);
+  const t = L > 0 ? Math.max(0, Math.min(1, dot(ap, ab) / L)) : 0;
+  return len(sub(ap, mul(ab, t)));
+};
+// a primitive: { d(p) (signed distance), box [min, max] (where it reaches, its blend included), k (blend reach), mat, color, src }
+const ballPrim = (c, r) => ({ d: (p) => len(sub(p, c)) - r, lo: c.map((x) => x - r), hi: c.map((x) => x + r), r });
+const rodPrim = (a, b, r) => ({ d: (p) => segDist(p, a, b) - r, lo: a.map((x, i) => Math.min(x, b[i]) - r), hi: a.map((x, i) => Math.max(x, b[i]) + r), r });
+const slabPrim = (pts, n, half) => {
+  // the distance to a planar polygon (convex or not), minus half the wall
+  const u = norm(Math.abs(n[1]) < 0.9 ? cross(n, [0, 1, 0]) : cross(n, [1, 0, 0]));
+  const w = cross(n, u);
+  const o = pts[0];
+  const q2 = pts.map((p) => [dot(sub(p, o), u), dot(sub(p, o), w)]);
+  const inside = (x, y) => {
+    let c = false;
+    for (let i = 0, j = q2.length - 1; i < q2.length; j = i++) {
+      const [xi, yi] = q2[i], [xj, yj] = q2[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const d = (p) => {
+    const rel = sub(p, o);
+    const h = dot(rel, n);
+    if (inside(dot(rel, u), dot(rel, w))) return Math.abs(h) - half;
+    let m = Infinity;
+    for (let i = 0; i < pts.length; i++) m = Math.min(m, segDist(p, pts[i], pts[(i + 1) % pts.length]));
+    return m - half;
+  };
+  return { d, lo: [0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i])) - half), hi: [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i])) + half), r: half };
+};
+// the polynomial smooth minimum (k: how far it reaches)
+const smin = (a, b, k) => {
+  if (!(k > 0)) return Math.min(a, b);
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - (h * h * k) / 4;
+};
+const organicBody = (prims, out) => {
+  if (!prims.length) return;
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  let rmin = Infinity;
+  for (const q of prims) {
+    for (let i = 0; i < 3; i++) ((q.lo[i] -= q.k), (q.hi[i] += q.k), (lo[i] = Math.min(lo[i], q.lo[i])), (hi[i] = Math.max(hi[i], q.hi[i])));
+    rmin = Math.min(rmin, q.r);
+  }
+  const ext = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+  const h = Math.max(rmin / 4, ext / ORGANIC_CELLS);
+  for (let i = 0; i < 3; i++) ((lo[i] -= 1.5 * h), (hi[i] += 1.5 * h));
+  const n = [0, 1, 2].map((i) => Math.max(2, Math.ceil((hi[i] - lo[i]) / h) + 1));
+  const [nx, ny, nz] = n;
+  const at = (i, j, k) => [lo[0] + i * h, lo[1] + j * h, lo[2] + k * h];
+  // the primitives in buckets of 8 cells, so a grid point only asks the ones that reach it
+  const B = 8;
+  const bn = n.map((c) => Math.ceil(c / B));
+  const buckets = new Map();
+  prims.forEach((q, qi) => {
+    const a = q.lo.map((x, i) => Math.max(0, Math.floor((x - lo[i]) / h / B)));
+    const b = q.hi.map((x, i) => Math.min(bn[i] - 1, Math.floor((x - lo[i]) / h / B)));
+    for (let i = a[0]; i <= b[0]; i++) for (let j = a[1]; j <= b[1]; j++) for (let k = a[2]; k <= b[2]; k++) {
+      const key = (i * bn[1] + j) * bn[2] + k;
+      (buckets.get(key) ?? buckets.set(key, []).get(key)).push(qi);
+    }
+  });
+  const FAR = h * 4;
+  const field = (p, near) => {
+    let d = FAR, kd = 0, best = -1, bd = Infinity;
+    for (const qi of near) {
+      const q = prims[qi];
+      const e = q.d(p);
+      if (e < bd) ((bd = e), (best = qi));
+      if (d === FAR && kd === 0) ((d = Math.min(FAR, e)), (kd = q.k));
+      else {
+        const k = Math.max(kd, q.k);
+        d = smin(d, e, k);
+        kd = k;
+      }
+    }
+    return [d, best];
+  };
+  const F = new Float32Array(nx * ny * nz).fill(FAR);
+  const vid = (i, j, k) => (i * ny + j) * nz + k;
+  for (const [key, near] of buckets) {
+    const bk = key % bn[2], bj = Math.floor(key / bn[2]) % bn[1], bi = Math.floor(key / bn[2] / bn[1]);
+    for (let i = bi * B; i < Math.min(nx, bi * B + B); i++)
+      for (let j = bj * B; j < Math.min(ny, bj * B + B); j++)
+        for (let k = bk * B; k < Math.min(nz, bk * B + B); k++) F[vid(i, j, k)] = field(at(i, j, k), near)[0];
+  }
+  // surface nets: one point per cell the surface goes through (the mean of its edges' crossings)
+  const cell = new Map();
+  const C = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const cid = (i, j, k) => (i * ny + j) * nz + k;
+  const pointOf = (i, j, k) => {
+    const key = cid(i, j, k);
+    if (cell.has(key)) return cell.get(key);
+    const v = C.map(([a, b, c]) => F[vid(i + a, j + b, k + c)]);
+    const s = [0, 0, 0];
+    let m = 0;
+    for (const [a, b] of E) {
+      if (v[a] < 0 === v[b] < 0) continue;
+      const t = v[a] / (v[a] - v[b]);
+      for (let x = 0; x < 3; x++) s[x] += C[a][x] + t * (C[b][x] - C[a][x]);
+      m++;
+    }
+    const p = at(i + s[0] / m, j + s[1] / m, k + s[2] / m);
+    const idx = out.positions.length;
+    out.positions.push(p);
+    cell.set(key, idx);
+    return idx;
+  };
+  const nearAt = (p) => {
+    const key = ((Math.floor((p[0] - lo[0]) / h / B) * bn[1] + Math.floor((p[1] - lo[1]) / h / B)) * bn[2]) + Math.floor((p[2] - lo[2]) / h / B);
+    return buckets.get(key) ?? prims.map((_, i) => i);
+  };
+  const quad = (v) => {
+    // the material of the primitive nearest the face's middle
+    const c = v.map((i) => out.positions[i]).reduce((s, p) => add(s, mul(p, 1 / v.length)), [0, 0, 0]);
+    const q = prims[field(c, nearAt(c))[1]] ?? prims[0];
+    out.faces.push({ v, ...(q.mat !== undefined ? { mat: q.mat } : {}), ...(q.color ? { color: q.color } : {}) });
+    out.src.push(q.src);
+  };
+  for (let i = 0; i < nx - 1; i++)
+    for (let j = 0; j < ny - 1; j++)
+      for (let k = 0; k < nz - 1; k++) {
+        const a = F[vid(i, j, k)] < 0;
+        // the three grid edges from this point (+x, +y, +z): where the sign changes, a quad of the four cells round the edge
+        if (j > 0 && k > 0 && a !== F[vid(i + 1, j, k)] < 0) {
+          const v = [pointOf(i, j - 1, k - 1), pointOf(i, j, k - 1), pointOf(i, j, k), pointOf(i, j - 1, k)];
+          quad(a ? v : v.reverse());
+        }
+        if (i > 0 && k > 0 && a !== F[vid(i, j + 1, k)] < 0) {
+          const v = [pointOf(i - 1, j, k - 1), pointOf(i - 1, j, k), pointOf(i, j, k), pointOf(i, j, k - 1)];
+          quad(a ? v : v.reverse());
+        }
+        if (i > 0 && j > 0 && a !== F[vid(i, j, k + 1)] < 0) {
+          const v = [pointOf(i - 1, j - 1, k), pointOf(i, j - 1, k), pointOf(i, j, k), pointOf(i - 1, j, k)];
+          quad(a ? v : v.reverse());
+        }
+      }
 };
 /** Does the mesh need making (a thick material, a hidden face, an edge or a point with a material)? */
 export const needsThick = (mesh, palette) =>
@@ -176,7 +329,8 @@ export const thickMesh = (mesh, palette) => {
     (uses.get(key) ?? uses.set(key, []).get(key)).push(fi);
   }));
   const closed = faces.length > 0 && [...uses.values()].every((u) => u.length === 2);
-  const shown = (f) => f.mat !== NONE;
+  const org = (mat) => organicOf(palette, mat);
+  const shown = (f) => f.mat !== NONE && !org(f.mat); // (an organic face goes into the organic body)
   const T = faces.map((f) => (shown(f) ? thickOf(palette, f.mat) : 0));
   const N = faces.map((f) => norm(newell(f.v.map((i) => P[i]))));
   // each vertex of a thick face: its inner (and, open, its outer) point, from the planes of the shown faces round it offset by
@@ -184,9 +338,10 @@ export const thickMesh = (mesh, palette) => {
   // moves along its normal)
   const around = new Map();
   faces.forEach((f, fi) => shown(f) && f.v.forEach((v) => (around.get(v) ?? around.set(v, []).get(v)).push(fi)));
-  const offsetAt = (v, side) => {
+  const offsetAt = (v, side, ar = around, TT = T) => {
     // side: -1 inward (closed: the whole thickness; open: half), +1 outward (open: half)
-    const fs = around.get(v) ?? [];
+    const T = TT;
+    const fs = ar.get(v) ?? [];
     const share = closed ? 1 : 0.5;
     const A = [[1e-9, 0, 0], [0, 1e-9, 0], [0, 0, 1e-9]], b = [0, 0, 0];
     let tmax = 0;
@@ -256,7 +411,7 @@ export const thickMesh = (mesh, palette) => {
   const degree = new Map();
   for (const e of mesh.edges ?? []) {
     const [a, b] = e?.v ?? [];
-    const r = e && e.mat !== NONE ? thickOf(palette, e.mat) : 0;
+    const r = e && e.mat !== NONE && !org(e.mat) ? thickOf(palette, e.mat) : 0;
     if (!(r > 0) || !P[a] || !P[b] || a === b) continue;
     cylinder(P[a], P[b], r, e.mat, e.color, out);
     for (const v of [a, b]) {
@@ -267,12 +422,38 @@ export const thickMesh = (mesh, palette) => {
   // 4. the points with a material and thickness: spheres (a point's own sphere also covers a joint there)
   const own = new Set();
   for (const p of mesh.points ?? []) {
-    const r = p && p.mat !== NONE ? thickOf(palette, p.mat) : 0;
+    const r = p && p.mat !== NONE && !org(p.mat) ? thickOf(palette, p.mat) : 0;
     if (!(r > 0) || !P[p.v]) continue;
     sphere(P[p.v], r, p.mat, p.color, out);
     own.add(p.v);
   }
   for (const [v, [r, mat, color]] of joint) if ((degree.get(v) ?? 0) >= 2 && !own.has(v)) sphere(P[v], r, mat, color, out);
+  // 5. the organic body: every organic face, edge and point of the mesh melted into one smooth surface
+  const prims = [];
+  // (a closed mesh: each organic face's slab is the middle of its wall, inset at the corners like the hard walls)
+  const TO = faces.map((f) => (org(f.mat) ? thickOf(palette, f.mat) : 0));
+  const orgAround = new Map();
+  faces.forEach((f, fi) => TO[fi] > 0 && f.v.forEach((v) => (orgAround.get(v) ?? orgAround.set(v, []).get(v)).push(fi)));
+  const tag = (q, mat, color, src) => Object.assign(q, { mat, color, src, k: blendOf(palette[mat]) * 3 * q.r });
+  faces.forEach((f, fi) => {
+    if (!org(f.mat) || f.v.length < 3) return;
+    const t = thickOf(palette, f.mat);
+    const pts = f.v.map((i) => P[i]);
+    const n = N[fi];
+    // (a closed mesh: the slab lies inside it, so the outside stays where it was modelled; an open one: centred)
+    const off = closed ? f.v.map((i) => mul(add(P[i], offsetAt(i, -1, orgAround, TO)), 0.5)) : pts;
+    prims.push(tag(slabPrim(off, n, t / 2), f.mat, f.color, fi));
+  });
+  for (const e of mesh.edges ?? []) {
+    const [a, b] = e?.v ?? [];
+    if (!e || !org(e.mat) || !P[a] || !P[b] || a === b) continue;
+    prims.push(tag(rodPrim(P[a], P[b], thickOf(palette, e.mat)), e.mat, e.color, -1));
+  }
+  for (const p of mesh.points ?? []) {
+    if (!p || !org(p.mat) || !P[p.v]) continue;
+    prims.push(tag(ballPrim(P[p.v], thickOf(palette, p.mat)), p.mat, p.color, -1));
+  }
+  organicBody(prims, out);
   // the points no face uses any more (a hidden face's own corners) stay: indices are kept as they were
   const { edges: _e, points: _p, ...rest } = mesh;
   return { mesh: { ...rest, positions: out.positions, faces: out.faces }, src: out.src };

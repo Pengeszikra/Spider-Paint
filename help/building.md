@@ -52,6 +52,8 @@ Outside Q, **,** puts a pipette on the surface under the cross: its material, it
 
 In **Q** you edit the thin model itself, and **,** gives the selection a thickness (by the mode: points with **1**, edges with **2**, faces with **3**; nothing selected: the face under the cross); **, ,** the whole mesh. The HUD's paint gives selected points and edges a material too (∅: none). Outside Q the view, the cross and the pipette see the solid.
 
+**Organic.** Under *wall* the material has an *organic* switch and a slider. Switched on, the material's walls, rods and balls are not built one by one but melt into one smooth body; the slider is how far they flow into each other (0: they just merge, 1: thick webs between them). So a few points (balls) and edges (rods) become a creature, a branch or a blob of clay, and Q still edits the thin skeleton. The bake button makes it plain geometry. Over MCP: `material { organic: true, blend: 0.6 }`.
+
 **Over MCP** the AI does the same: the `material` step takes a `thickness` ("2cm"), `thicken` is the `,` key (faces, edges, points of an object), `add_mesh` takes `edges` and `points` with materials (a frame of rods needs no faces), `bake_thickness` is the bake button, and `render` draws the solid.
 
 ### K

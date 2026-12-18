@@ -631,6 +631,11 @@
     #thickPop button.tp-val, #thickPop button.tp-bake, #thickPop form button { background: #2a2e35; color: #ffd43b; border: 1px solid #ffd43b66; border-radius: 6px; padding: 2px 8px; font: inherit; cursor: pointer; }
     #thickPop .tp-form { margin-top: 6px; display: flex; gap: 6px; }
     #thickPop .tp-form[hidden] { display: none; }
+    /* organic: the switch and the blend slider in one cell */
+    .orgctl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .orgctl input[type='range'] { flex: 1; min-width: 0; }
+    .orgctl input[type='checkbox'] { margin: 0; flex: none; }
+    .orgctl input:disabled { opacity: 0.35; }
     #thickPop .tp-form input { background: #0e1013; color: #fff; border: 1px solid #ffd43b88; border-radius: 6px; padding: 2px 6px; font: inherit; }
     #ruler { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #ffd43b; }
     #ruler * { pointer-events: none; }
@@ -1031,6 +1036,7 @@
     <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
     <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
+    <label class="org" title="Organic: the walls, rods and balls of this material melt into one smooth body (a few points and edges become a creature, a branch, a blob of clay); the slider: how far they blend into each other. Needs a wall thickness">organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
     <label title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
@@ -1269,7 +1275,7 @@
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
-    import { thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick } from './src/thick.js';
+    import { thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
     import { toHtml, codeCss } from './src/md/markdown.js';
@@ -1636,7 +1642,7 @@
     // ---- Thickness (src/thick.js): an object's mesh made solid by its materials' `thick`; cached per mesh and palette
     const thickCache = new WeakMap();
     let thickSig = '';
-    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE).map((m) => `${m.name}:${m.thick ?? 0}`).join('|');
+    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}`).join('|');
     const thickOf = (o) => {
       if (!o.mesh.edges?.length && !o.mesh.points?.length && !o.mesh.faces.some((f) => f.mat === NONE || paletteMap[f.mat]?.thick > 0)) return { mesh: o.mesh, src: null };
       const had = thickCache.get(o.mesh);
@@ -7024,6 +7030,10 @@
       }
       document.getElementById('p-thick').value = thickToSlider(m.thick ?? 0);
       if (document.activeElement !== document.getElementById('t-thick')) document.getElementById('t-thick').value = m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : '';
+      document.getElementById('p-org').checked = m.organic === true;
+      document.getElementById('p-blend').value = blendOf(m);
+      document.getElementById('p-blend').disabled = m.organic !== true;
+      document.getElementById('v-blend').textContent = blendOf(m).toFixed(2);
       document.getElementById('p-url').value = m.url ?? m.scene ?? m.image ?? '';
       const procSel = document.getElementById('p-proc');
       if (!procSel.options.length) procSel.innerHTML = ['--', ...PROCEDURALS].map((k) => `<option value="${k}">${k}</option>`).join('');
@@ -7038,6 +7048,22 @@
       swatchSig = '';
       redraw();
     };
+    // organic: the switch and how far the pieces blend (src/thick.js)
+    const setOrganic = (m, on, blend) => {
+      if (on) m.organic = true;
+      else delete m.organic;
+      if (blend !== undefined) m.blend = blend;
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      if (!paletteEl.hidden) showPalette();
+    };
+    document.getElementById('p-org').addEventListener('change', (e) => setOrganic(materials[ui.paint.current], e.target.checked));
+    document.getElementById('p-blend').addEventListener('input', (e) => {
+      const m = materials[ui.paint.current];
+      document.getElementById('v-blend').textContent = Number(e.target.value).toFixed(2);
+      setOrganic(m, m.organic === true, Number(e.target.value));
+    });
     document.getElementById('p-thick').addEventListener('input', (e) => {
       const m = materials[ui.paint.current];
       const t = sliderToThick(Number(e.target.value));
@@ -11395,6 +11421,7 @@
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
           <label class="mthick" title="wall thickness: 1 mm … 100 000 km, or typed (2cm, 0.5m, 50000km; 0: none)">wall <input type="range" data-thick min="0" max="1" step="0.001" value="${thickToSlider(m.thick ?? 0)}"><input type="text" data-thicktxt size="6" spellcheck="false" placeholder="0" value="${m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : ''}"></label>
+          <label class="morg" title="Organic: the walls, rods and balls of this material melt into one smooth body (a few points and edges become a creature, a branch, a blob of clay); the slider: how far they blend into each other. Needs a wall thickness">organic <span class="orgctl"><input type="checkbox" data-org${m.organic ? ' checked' : ''}><input type="range" data-blend min="0" max="1" step="0.05" value="${blendOf(m)}"${m.organic ? '' : ' disabled'}></span><span class="blendv">${blendOf(m).toFixed(2)}</span></label>
           <label class="mproc">shader <select data-procsel>${['--', ...PROCEDURALS].map((k) => `<option value="${k}"${(m.procedural?.kind ?? '--') === k ? ' selected' : ''}>${k}</option>`).join('')}</select><span></span></label>
           ${m.procedural ? [['seed', 0, 99, 1], VOLUME_PROCEDURALS.includes(m.procedural.kind) ? ['scale', 0.02, VOL_SCALE_MAX, 0.005] : ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(k === 'scale' ? 3 : 2)}</span></label>`; }).join('') : ''}`;
       }
@@ -11441,6 +11468,15 @@
       const m = materials[ui.paint.current];
       if (!m || !(el instanceof HTMLInputElement)) return;
       if (el.dataset.thicktxt !== undefined) return; // (a length typed: on change)
+      if (el.dataset.org !== undefined || el.dataset.blend !== undefined) {
+        if (el.dataset.org !== undefined) {
+          if (el.checked) m.organic = true;
+          else delete m.organic;
+          el.nextElementSibling.disabled = !el.checked;
+        } else ((m.blend = Number(el.value)), (el.closest('label').querySelector('.blendv').textContent = Number(el.value).toFixed(2)));
+        saveMaterial(m);
+        return matEditAfter(m);
+      }
       if (el.dataset.thick !== undefined) {
         const t = sliderToThick(Number(el.value));
         el.nextElementSibling.value = t > 0 ? lengthText(t).replace(/\s+/g, '') : '';
@@ -15476,7 +15512,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];

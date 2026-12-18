@@ -85,4 +85,18 @@ assert.equal(obj('frame').mesh.edges, undefined);
 assert.ok(obj('frame').mesh.faces.length > 40);
 assert.ok(obj('frame').mesh.faces.every((f) => !/·/.test(f.mat)));
 
+// organic: the switch and the blend on the material; the thick copies keep it
+const og = call('material', { name: 'clay', like: 'plaster', thickness: '5cm', organic: true, blend: 0.7 });
+assert.equal(og.organic, true);
+assert.equal(og.blend, 0.7);
+fails('material', { name: 'clay', blend: 2 }, /blend/);
+fails('material', { name: 'clay', organic: 'yes' }, /true or false/);
+call('add_mesh', { name: 'worm', positions: [[0, 0, 5], [1, 0.3, 5], [2, 0, 5]], faces: [], edges: [{ v: [0, 1], mat: 'clay' }, { v: [1, 2], mat: 'clay' }], points: [{ v: 0, mat: 'clay' }] });
+const worm = thickMesh(obj('worm').mesh, pal()).mesh;
+assert.ok(worm.faces.length > 200, 'one smooth body');
+call('thicken', { name: 'crate2', thickness: '1cm' });
+call('material', { name: 'clay', organic: false });
+assert.equal(pal().clay.organic, undefined);
+assert.equal(pal().clay.blend, 0.7, 'the blend is kept for the next time');
+
 console.log('thick over MCP: OK');
