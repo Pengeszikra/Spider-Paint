@@ -255,22 +255,6 @@
     /* pop-ups are modals: one at a time, over a scrim; a tap on the scrim (or Esc) closes it */
     #scrim { position: fixed; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.62); }
     #scrim[hidden] { display: none; }
-    #storePane { position: fixed; left: 0; top: 0; height: 100%; width: var(--splitW, 33.333vw); border: 0; border-right: 2px solid #34382f; background: #0c0d0b; z-index: 2; }
-    #storePane[hidden] { display: none; }
-    body.split { --splitW: 33.333vw; }
-    body.split.focusStore #storePane { outline: 2px solid #2fb8c0; outline-offset: -2px; }
-    body.split:not(.focusStore) #stage::before { content: ''; position: absolute; inset: 0; border: 2px solid #2fb8c0; pointer-events: none; z-index: 5; }
-    body.split:not(.pwa) header.bar { left: calc(var(--splitW) + 14px); }
-    body.split:not(.nope) #stage, body.split.pwa #stage { left: var(--splitW); }
-    body.split:not(.pwa) footer.console { left: var(--splitW); }
-    body.split:not(.pwa) footer.console .read, body.split #editbar { left: calc(50% + var(--splitW) / 2); }
-    body.split #hud { left: calc(var(--splitW) + 10px); }
-    @media (max-width: 640px) {
-      body.split { --splitW: 0px; --splitH: 38vh; }
-      #storePane { width: 100%; height: var(--splitH, 38vh); border-right: 0; border-bottom: 2px solid #34382f; }
-      body.split:not(.nope) #stage, body.split.pwa #stage { top: var(--splitH); left: 0; }
-      body.split #hud { top: calc(var(--splitH) + 8px); left: 8px; }
-      body.split.pwa #enterBtn { top: calc(var(--splitH) + 8px); }
     }
     body.dropping, body.dropping #stage { cursor: copy; }
     body.embed { padding: 0; gap: 0; }
@@ -577,7 +561,10 @@
     body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
     /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
     body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
-    body.hud footer.console > :not(.read) { display: none !important; }
+    body.hud footer.console > :not(.read):not(#uiSwitch) { display: none !important; }
+    /* the red mark at the bottom: a click switches between the HUD and the classic UI */
+    #uiSwitch { position: absolute; top: -7px; left: 14px; width: 104px; height: 18px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; z-index: 8; }
+    #uiSwitch:hover, #uiSwitch:focus-visible { outline: 1px dashed #ff6b4a88; outline-offset: -3px; }
     body.hud footer.console .read { position: fixed !important; top: auto !important; bottom: max(2px, env(safe-area-inset-bottom, 0px)) !important; left: 50% !important; transform: translateX(-50%) !important; display: flex !important; flex-wrap: nowrap !important; gap: 2px 12px !important; max-width: calc(100vw - 12px); overflow: hidden; white-space: nowrap; margin: 0; pointer-events: none; color: var(--hudInk, #f2ead3); opacity: 0.85; }
     body.hud footer.console .read > span { border: 0 !important; padding: 0 !important; font-size: 9px !important; color: inherit; flex: 0 0 auto; }
     body.hud footer.console .read b { color: inherit; font-size: 10px; }
@@ -591,7 +578,10 @@
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
-    #gameHud { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); }
+    body { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); } /* (on the body: the material panel keeps clear of the right stick) */
+    /* the material panel with the HUD: down to just above the right stick (it scrolls inside), the HUD's swatch column hidden under it */
+    body.hud #palette.side { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--stickW) + 70px); max-height: none; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 56px); padding-bottom: 14px; border-width: 1.5px 0 1.5px 1.5px; border-radius: 14px 0 0 14px; }
+    body.hud:has(#palette:not([hidden])) #gameHud :is(.swatches, .fold.side) { display: none; }
     #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 400px; height: 128px; }
     /* driving: the top of a see-through steering wheel above the round keys (it turns with the wheel), so the mode is plain to see */
     #gameHud .carwheel { display: none; position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 134px); width: 300px; height: 118px; transform: translateX(-50%); overflow: hidden; pointer-events: none; opacity: 0.5; }
@@ -608,18 +598,17 @@
     body.blading #gameHud .mid button.bladekey { background: color-mix(in srgb, currentColor 26%, transparent); font-size: 18px; }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
-    #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
+    #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 4px; background: var(--c); }
     #gameHud .swatches button.on { background: var(--c); outline: 2px solid currentColor; outline-offset: 3px; }
     /* a short view: the swatches smaller and from the top, clear of the Shift+X over the right stick */
     @media (max-height: 820px) {
       #gameHud .swatches { top: 96px; transform: none; gap: 4px; }
       #gameHud .swatches button { width: 26px; height: 26px; }
       #gameHud .fold.side { top: 62px !important; height: 30px; }
-      #gameHud .matedit { top: 96px; transform: none; max-height: calc(100dvh - 120px); }
     }
     /* a very narrow frame (a Reddit post's mobile view is ~325 px): smaller round keys and sticks, so they still fit side by side */
     @media (max-width: 380px) {
-      body.hud #gameHud { --stickW: 74px; }
+      body.hud { --stickW: 74px; }
       body.hud #gameHud .mid { width: 158px !important; height: 128px !important; }
       body.hud #gameHud .mid button { width: 35px !important; height: 35px !important; font-size: 10px !important; }
       body.hud #gameHud .mid button[data-key='q'], body.hud #gameHud .mid button[data-key='Escape'], body.hud #gameHud .mid button.ggkey { left: 0 !important; }
@@ -641,6 +630,7 @@
     #thickPop .tp-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #thickPop button.tp-val, #thickPop button.tp-bake, #thickPop form button { background: #2a2e35; color: #ffd43b; border: 1px solid #ffd43b66; border-radius: 6px; padding: 2px 8px; font: inherit; cursor: pointer; }
     #thickPop .tp-form { margin-top: 6px; display: flex; gap: 6px; }
+    #thickPop .tp-form[hidden] { display: none; }
     #thickPop .tp-form input { background: #0e1013; color: #fff; border: 1px solid #ffd43b88; border-radius: 6px; padding: 2px 6px; font: inherit; }
     #ruler { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #ffd43b; }
     #ruler * { pointer-events: none; }
@@ -718,7 +708,7 @@
     /* a phone (or a narrow window: a Reddit post's own frame is ~625 px wide even on a desktop): smaller sticks, the round keys closer,
        still between them */
     @media (max-width: 780px) {
-      #gameHud { --stickW: clamp(84px, 24vw, 124px); }
+      body { --stickW: clamp(84px, 24vw, 124px); }
       #gameHud .stick.l { left: 8px; } #gameHud .stick.r { right: 8px; }
       #gameHud .mid { width: 176px; height: 150px; }
       #gameHud .mid button { width: 40px !important; height: 40px !important; font-size: 11px; }
@@ -736,26 +726,28 @@
     #gameHud.botclosed .stick, #gameHud.botclosed .mid { display: none; }
     #gameHud.botclosed .fold.bot { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip)); }
     #gameHud .fold.side { right: max(8px, env(safe-area-inset-right, 0px)); top: max(64px, calc(50% - 262px)); width: 22px; height: 40px; }
-    #gameHud.swclosed .swatches, #gameHud.swclosed .matedit { display: none !important; }
+    #gameHud.swclosed .swatches { display: none !important; }
     /* the edit buttons (Q: the tool column, 1 2 3, X Y Z) fold away to the left: their switch sits after the modes, top left */
     #gameHud .fold.tools { display: none; position: static; width: 22px; height: 26px; border-radius: 7px; }
     #gameHud.editing .fold.tools { display: block; }
     #gameHud.toolsclosed .etools, #gameHud.toolsclosed .etop { display: none !important; }
     /* the HUD's own material setter (… on the swatches): the current material's colour and surface, beside the swatches */
-    #gameHud .matedit { position: absolute; right: calc(max(12px, env(safe-area-inset-right, 0px)) + 48px); top: 50%; transform: translateY(-55%); width: min(240px, calc(100vw - 80px)); max-height: 70vh; overflow-y: auto; pointer-events: auto; padding: 10px; border: 1.5px solid currentColor; border-radius: 12px; background: color-mix(in srgb, #000 45%, transparent); backdrop-filter: blur(6px); display: grid; gap: 6px; font-size: 11px; }
-    #gameHud .matedit[hidden] { display: none; }
-    #gameHud .matedit .mh { display: flex; gap: 6px; align-items: center; }
-    #gameHud .matedit .mh b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #gameHud .matedit .mh button { min-width: 0; width: 32px; height: 28px; padding: 0; }
-    #gameHud .matedit .mall { display: flex; flex-wrap: wrap; gap: 5px; max-height: 64px; overflow-y: auto; }
-    #gameHud .matedit .mall button { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); border-width: 1px; }
-    #gameHud .matedit .mall button.on { outline: 2px solid currentColor; outline-offset: 2px; }
-    #gameHud .matedit label { display: grid; grid-template-columns: 4.2em 1fr 2.6em; gap: 6px; align-items: center; }
-    #gameHud .matedit input[type=range] { width: 100%; accent-color: currentColor; pointer-events: auto; touch-action: none; height: 22px; }
-    #gameHud .matedit .hue input { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); border-radius: 6px; height: 12px; -webkit-appearance: none; appearance: none; }
-    #gameHud .matedit select { pointer-events: auto; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; font: inherit; padding: 2px 4px; }
-    #gameHud .matedit select option { color: #111; }
-    #gameHud .matedit .chip { height: 22px; border-radius: 6px; border: 1px solid currentColor; background: var(--c); }
+    #thickPop .matedit { display: grid; gap: 6px; margin-top: 8px; width: min(250px, calc(100vw - 60px)); max-height: min(60dvh, 420px); overflow-y: auto; font-weight: 500; }
+    #thickPop .matedit[hidden] { display: none; }
+    #thickPop .matedit .mh { display: flex; gap: 6px; align-items: center; }
+    #thickPop .matedit .mh b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #thickPop .matedit .mh button { min-width: 0; width: 32px; height: 28px; padding: 0; }
+    #thickPop .matedit .mall { display: none; grid-template-columns: repeat(8, 1fr); gap: 4px; max-height: 120px; overflow-y: auto; }
+    #thickPop .matedit.choose .mall { display: grid; }
+    #thickPop .matedit .mh .mname { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
+    #thickPop .matedit .mall button { width: 100%; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 3px; background: var(--c); border: 1px solid #ffffff33; }
+    #thickPop .matedit .mall button.on { outline: 2px solid currentColor; outline-offset: 2px; }
+    #thickPop .matedit label { display: grid; grid-template-columns: 4.2em 1fr 2.6em; gap: 6px; align-items: center; }
+    #thickPop .matedit input[type=range] { width: 100%; accent-color: currentColor; pointer-events: auto; touch-action: none; height: 22px; }
+    #thickPop .matedit .hue input { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); border-radius: 6px; height: 12px; -webkit-appearance: none; appearance: none; }
+    #thickPop .matedit select { pointer-events: auto; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; font: inherit; padding: 2px 4px; }
+    #thickPop .matedit select option { color: #111; }
+    #thickPop .matedit .chip { height: 22px; border-radius: 6px; border: 1px solid currentColor; background: var(--c); }
     /* the HUD in the edit mode (Q), as Blender's touch layout: a tool column on the left (a tool is armed, then a drag on the view
        does it: the press starts it where the finger is, the lift confirms it), the select modes and axis locks along the top */
     #gameHud .etools, #gameHud .etop { display: none; position: absolute; gap: 6px; }
@@ -891,7 +883,6 @@
       body.pal:not(.pwa) header.bar { right: calc(var(--palR) + 14px); }
       body.pal:not(.pwa) footer.console { right: var(--palR); }
       body.pal:not(.pwa) footer.console .read, body.pal #editbar { left: calc(50% - var(--palR) / 2); }
-      body.split.pal:not(.pwa) footer.console .read, body.split.pal #editbar { left: calc(50% + (var(--splitW) - var(--palR)) / 2); }
     }
     #cmdToast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 40; max-width: min(640px, 92vw); padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 0.9em; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
     #cmdToast.busy { background: #24303a; color: #cfe6f0; }
@@ -1070,6 +1061,7 @@
   </aside>
 
   <footer class="bar console">
+    <button id="uiSwitch" type="button" aria-label="Switch between the HUD and the classic interface" title="the HUD ↔ the classic interface"></button>
     <p class="read">
       <span>yaw <b id="yaw">–</b></span>
       <span>pitch <b id="pitch">–</b></span>
@@ -1092,7 +1084,6 @@
           <button id="paletteBtn" type="button" class="sw" title="The material palette: paint with Ctrl+click (P)"><i></i>palette</button>
         </span>
         <span class="row">
-          <button id="sceneBtn" type="button" class="sw" title="Open or close the store, a second 3D view beside the build (7)"><i></i><span>store</span></button>
           <button id="smooth" type="button" class="sw" title="Smooth shading: faces that meet at a shallow angle share their normals (N)"><i></i>smooth</button>
           <button id="studio" type="button" class="sw" title="Studio light: key, fill and rim light that follow the camera (/studio)"><i></i>studio</button>
           <button id="filmic" type="button" class="sw" title="Glow: emitting materials light their surroundings as local lights, without shadows (C)"><i></i>glow</button>
@@ -4300,7 +4291,7 @@
     // ui.view.studio (/studio, the studio switch; no key by default): studio light (key, fill, rim) that follows the camera
     let sceneMaterial = {}; // saved scene lighting strengths, independent of surface materials
     // the installed app (or ?pwa) has no keyboard and is meant for small screens: no filmic look there
-    const EMBED = /[?&]store\b/.test(location.search); // ?store: this page is the store pane of another one (its own engine, its own scene)
+    const EMBED = false; // (the store pane is gone: the page is never the store of another one)
     if (EMBED) document.body.classList.add('embed');
     // ?show=<scene file>: this page is a scene screen of another one (a material's `scene`): no panels, the scene turns round its middle
     const SHOW = (() => {
@@ -7313,106 +7304,14 @@
       showPalette();
       syncPalette();
     });
-    // ---- Two scenes, two engines: the build (this page) and the store (loose objects, the timber stock), which is this same page loaded
-    // in an iframe (?store) on the left, a third of the width, while B has it open. Each engine has its own objects, undo steps and
-    // camera, so nothing is copied between them; the keys go to the one the pointer is over (it takes the keyboard focus, the clicked
-    // one too). In the store: target an object (T) and press M, and the model goes to the build as the brush M puts down.
-    const sceneName = EMBED ? 'store' : 'build';
-    const sceneBtn = document.getElementById('sceneBtn');
+    const sceneName = 'build'; // (the store pane beside the build is gone: one scene, this one)
+    // the middle of a mesh's base (x and z: the middle, y: the lowest)
     const baseCentre = (mesh) => {
       const lo = [Infinity, Infinity, Infinity];
       const hi = [-Infinity, -Infinity, -Infinity];
       for (const q of mesh.positions) q.forEach((c, i) => ((lo[i] = Math.min(lo[i], c)), (hi[i] = Math.max(hi[i], c))));
       return [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
     };
-    const seedStore = () => {
-      const wood = materials.find((m) => m.name === 'wood');
-      // loose on the floor: name, size (m), where
-      for (const [name, size, at] of [
-        ['lath', [2, 0.03, 0.05], [-0.2, 0, -1.5]],
-        ['board', [2, 0.025, 0.2], [0.3, 0, -0.9]],
-        ['plank', [2, 0.05, 0.3], [0, 0, -0.2]],
-        ['beam', [2, 0.1, 0.1], [-0.4, 0, 0.5]],
-        ['plywood', [2.44, 0.012, 1.22], [0.2, 0, 1.6]],
-      ]) {
-        const mesh = box({ size, at: [at[0], size[1] / 2, at[2]], color: wood?.color });
-        mesh.faces.forEach((f) => (f.mat = 'wood'));
-        create(name, mesh);
-      }
-      history.splice(0); // the stock is not an undo step
-    };
-    let storeFrame = null;
-    const focusPane = (store) => {
-      if (store) storeFrame?.contentWindow?.focus();
-      else {
-        storeFrame?.blur();
-        window.focus();
-      }
-      document.body.classList.toggle('focusStore', Boolean(store));
-    };
-    // a host page (spider-diorama on Reddit): no store at all (no pane, no 7, no /store, no button)
-    const STORE_OFF = Boolean(globalThis.SPIDER_HOST) || /[?&]nostore\b/.test(location.search);
-    if (STORE_OFF) sceneBtn.hidden = true;
-    const toggleStore = (on = !document.body.classList.contains('split')) => {
-      if (STORE_OFF) return void (on && sceneNote('the store is off here'));
-      if (EMBED) return void parent.postMessage({ type: 'store-toggle' }, location.origin); // 7 in the store closes it
-      if (editing && on) leaveEdit();
-      if (on && !storeFrame) {
-        const u = new URL(location.href);
-        u.hash = '';
-        u.searchParams.set('store', '1');
-        storeFrame = document.createElement('iframe');
-        storeFrame.id = 'storePane';
-        storeFrame.title = 'store';
-        storeFrame.src = u.href;
-        storeFrame.addEventListener('load', () => document.body.classList.contains('focusStore') && focusPane(true)); // focus given before it loaded is lost
-        document.body.append(storeFrame);
-      }
-      document.body.classList.toggle('split', on);
-      if (storeFrame) storeFrame.hidden = !on;
-      sceneBtn.classList.toggle('on', on);
-      focusPane(on);
-      redraw();
-    };
-    if (!EMBED) {
-      // the keyboard follows the pointer: over the store it goes there, over the build it comes back
-      document.addEventListener('pointermove', () => {
-        if (storeFrame && document.activeElement === storeFrame) focusPane(false);
-      });
-      window.addEventListener('message', (e) => {
-        if (e.origin !== location.origin || e.source !== storeFrame?.contentWindow) return;
-        const d = e.data ?? {};
-        if (d.type === 'focus') focusPane(true);
-        else if (d.type === 'store-toggle') {
-          toggleStore(false);
-          focusPane(false);
-        } else if (d.type === 'drag-start' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) });
-          document.body.classList.add('dropping');
-          pointer = { x: d.x, y: d.y };
-          redraw();
-        } else if (d.type === 'drag-move') {
-          pointer = { x: d.x, y: d.y };
-          redraw();
-        } else if (d.type === 'drag-end' || d.type === 'drag-cancel') {
-          document.body.classList.remove('dropping');
-          const over = d.type === 'drag-end' && stage.getBoundingClientRect().left <= d.x && d.x <= innerWidth && d.y >= stage.getBoundingClientRect().top;
-          dropBrush(d.x, d.y, over);
-          focusPane(false);
-        } else if (d.type === 'brush-place' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          placeBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) }); // gg in the store: a copy floats here, to be stuck down
-        } else if (d.type === 'brush' && Array.isArray(d.mesh?.positions) && Array.isArray(d.mesh?.faces)) {
-          useBrush({ name: String(d.name).slice(0, 40), mesh: d.mesh, parts: partsIn(d.parts) });
-          const label = sceneBtn.querySelector('span');
-          label.textContent = `M: ${brush.name}`;
-          setTimeout(() => (label.textContent = 'store'), 1400);
-        }
-      });
-    } else {
-      const claim = () => parent.postMessage({ type: 'focus' }, location.origin); // the parent hands the keyboard over
-      document.addEventListener('pointermove', () => document.hasFocus() || claim());
-      document.addEventListener('pointerdown', claim);
-    }
     // The brush: the model that M puts down in the build scene. Target an object in the store (T) and it becomes the brush, either when
     // you press M there or when you switch to the build; M then places a copy of it (base middle at the cross), every time. The chip
     // next to the place button names it; a click on the chip goes back to the plain prism.
@@ -7568,7 +7467,6 @@
       if (!xf?.place) pointer = null; // (placing: the pointer is over the build and carries on from here)
       redraw();
     };
-    sceneBtn.addEventListener('click', () => toggleStore());
     // Pick material (the eyedropper): the material of the face under the cross becomes the selected one. A face that only
     // has a colour selects the entry with that colour, or starts a new entry from it.
     let picking = false;
@@ -10611,7 +10509,6 @@
       zen: { run: () => toggleZen(), once: true, plain: true },
       isolate: { run: () => isolate(), once: true },
       palette: { run: () => togglePalette(), once: true },
-      scene: { run: () => toggleStore(), once: true },
       view: { run: () => toggleMode() },
       pick: { run: () => pickMaterial(), once: true },
       filmic: { run: () => toggleFilmic(), once: true },
@@ -10631,7 +10528,7 @@
       orbit: { run: () => toggleOrbit(), once: true, plain: true },
       find: { run: () => openFind(), once: true, plain: true },
     };
-    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'ruler', ',': 'thick', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
+    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'ruler', ',': 'thick', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
     const bindKey = (key, action) => (action ? (KEYMAP[key] = action) : delete KEYMAP[key]);
 
     // ---- Games (format '3draft-game', examples/*.game.json): a universe scene loaded as usual (the starship flies through it)
@@ -11323,7 +11220,6 @@
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
-      <div class="matedit" hidden aria-label="The material"></div>
       <button type="button" class="fold bot" title="the sticks and the round keys: down, up">▾</button>
       <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
@@ -11472,13 +11368,16 @@
       if (sig === swatchSig) return;
       swatchSig = sig;
       swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>' + `<button type="button" class="pip${picking ? ' on' : ''}" title="the pipette: tap a face, its material becomes the current one (and paints on, P)" aria-label="pipette"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button>`;
-      swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), matEdit(matEditEl.hidden)));
+      swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), togglePalette())); // (… : the material panel, as P)
       swatchEl.querySelector('.pip').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), armPick(!picking), picking && hudPaintMode(false), hudModes()));
       if (!matEditEl.hidden) matEditShow();
     };
     // The HUD's material setter (not the palette): every material to choose, the current one's colour (hue, saturation,
     // brightness) and surface (metal, rough, alpha, emit, soft), + a new one (a copy). Changes go where the palette's go.
-    const matEditEl = gameHudEl.querySelector('.matedit');
+    // (the setter lives in the , pipette: the material of the surface, edited on the spot; matEditFor: what choosing another does)
+    const matEditEl = Object.assign(document.createElement('div'), { className: 'matedit', hidden: true });
+    matEditEl.setAttribute('aria-label', 'The material');
+    let matEditFor = null; // { choose(i), close() }
     const ME_PROPS = [['metal', 0, 1, 0.05], ['rough', 0, 1, 0.05], ['alpha', 0, 1, 0.05], ['emit', 0, 5, 0.1], ['soft', 0, 1, 0.05]];
     let matEditSig = '';
     const matEditShow = () => {
@@ -11488,7 +11387,7 @@
       const c = hexToHsv(m.color);
       if (sig !== matEditSig || !matEditEl.firstChild) {
         matEditSig = sig;
-        matEditEl.innerHTML = `<div class="mh"><b>${m.name}</b><button type="button" data-me="new" title="a new material: a copy of this one">+</button><button type="button" data-me="close" title="close">✕</button></div>
+        matEditEl.innerHTML = `<div class="mh"><button type="button" class="mname" data-me="list" title="choose another material">${m.name} ▾</button><button type="button" data-me="new" title="a new material: a copy of this one">+</button><button type="button" data-me="close" title="close">✕</button></div>
           <div class="mall">${materials.map((x, i) => `<button type="button" data-mi="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${x.color}" title="${x.name}"></button>`).join('')}</div>
           <div class="chip" style="--c:${m.color}"></div>
           <label class="hue">hue <input type="range" data-hsv="h" min="0" max="359" step="1" value="${Math.round(c.h)}"><span>${Math.round(c.h)}</span></label>
@@ -11506,6 +11405,7 @@
       if (on) matEditShow();
     };
     const matEditAfter = (m) => {
+      matEditFor?.refresh?.();
       if (!paletteEl.hidden) showPalette();
       syncPalette();
       swatchSig = '';
@@ -11516,8 +11416,12 @@
       const b = e.target.closest('button');
       if (!b) return;
       e.preventDefault();
-      if (b.dataset.mi !== undefined) ((ui.paint.current = Number(b.dataset.mi)), hudPaintMode(true), (matEditSig = ''), matEditAfter(), matEditShow());
-      else if (b.dataset.me === 'close') matEdit(false);
+      if (b.dataset.mi !== undefined) {
+        matEditEl.classList.remove('choose');
+        if (matEditFor?.choose) return matEditFor.choose(Number(b.dataset.mi));
+        ((ui.paint.current = Number(b.dataset.mi)), hudPaintMode(true), (matEditSig = ''), matEditAfter(), matEditShow());
+      } else if (b.dataset.me === 'list') matEditEl.classList.toggle('choose');
+      else if (b.dataset.me === 'close') matEditFor?.close ? matEditFor.close() : matEdit(false);
 
       else if (b.dataset.me === 'new') {
         let n = materials.length;
@@ -11527,6 +11431,7 @@
         ui.paint.current = materials.length - 1;
         saveMaterial(m);
         matEditSig = '';
+        if (matEditFor?.choose) return matEditFor.choose(materials.length - 1); // (on the spot: the surface takes the new one)
         matEditAfter();
         matEditShow();
       }
@@ -11754,6 +11659,7 @@
       const on = hudWanted && !document.body.classList.contains('story');
       if (on !== document.body.classList.contains('hud')) hudShow(on);
     };
+    document.getElementById('uiSwitch').addEventListener('click', (e) => (e.stopPropagation(), setHud(!document.body.classList.contains('hud'))));
     const setHud = (on) => {
       hudWanted = on;
       try {
@@ -13064,7 +12970,12 @@
     document.body.append(thickPop);
     let thickPopAt = null; // the world point it is pinned to (the pipette), or null (fixed on the screen)
     let lastComma = 0;
-    const thickClose = () => ((thickPop.hidden = true), (thickPopAt = null), stage.focus?.({ preventScroll: true }));
+    const thickClose = () => {
+      thickPop.hidden = true;
+      thickPopAt = null;
+      if (matEditFor) ((matEditFor = null), matEdit(false), matEditEl.classList.remove('choose'), matEditEl.remove());
+      stage.focus?.({ preventScroll: true });
+    };
     const thickPlace = () => {
       if (thickPop.hidden) return;
       const s = thickPopAt && ggScreen(thickPopAt);
@@ -13104,14 +13015,45 @@
       return made;
     };
     // the field: a colour chip, the material's name, the thickness; a click on the chip or the number opens the input
-    const thickAsk = ({ color, name, value, title, at, bake, onSet }) => {
+    // edit: { index, choose(i) }: a click on the chip opens the material's setter on the spot (only this material; its name: choose another)
+    const thickAsk = ({ color, name, value, title, at, bake, onSet, edit }) => {
+      if (matEditFor) ((matEditFor = null), matEdit(false), matEditEl.classList.remove('choose'), matEditEl.remove());
       thickPopAt = at ?? null;
-      thickPop.innerHTML = `<div class="tp-head">${title}</div><div class="tp-row"><button type="button" class="tp-chip" style="--c:${color}" title="set the thickness of ${name}"></button><span class="tp-name"></span><button type="button" class="tp-val" title="set the thickness">${value > 0 ? lengthText(value) : '0'}</button>${bake ? '<button type="button" class="tp-bake" title="bake: this object\'s solid as plain geometry (its thickness is no longer a parameter)">bake</button>' : ''}</div><form class="tp-form" hidden><input type="text" size="9" spellcheck="false" aria-label="thickness: 2cm, 0.5m, 50000km (0: none)" placeholder="2cm, 0.5m, 0"><button type="submit">ok</button></form>`;
+      thickPop.innerHTML = `<div class="tp-head">${title}</div><div class="tp-row"><button type="button" class="tp-chip" style="--c:${color}" title="set the thickness of ${name}"></button><span class="tp-name"></span><button type="button" class="tp-val" title="set the thickness">${value > 0 ? lengthText(value) : '0'}</button>${bake ? '<button type="button" class="tp-bake" title="bake: this object\'s solid as plain geometry (its thickness is no longer a parameter)">bake</button>' : ''}</div><form class="tp-form" hidden><input type="text" size="9" spellcheck="false" aria-label="thickness: 2cm, 0.5m, 50000km (0: none)" placeholder="2cm, 0.5m, 0"><button type="submit">ok</button></form><div class="tp-more"></div>`;
       thickPop.querySelector('.tp-name').textContent = name;
       const form = thickPop.querySelector('.tp-form');
       const input = form.querySelector('input');
       const open = () => ((form.hidden = false), (input.value = value > 0 ? lengthText(value).replace(/\s+/g, '') : ''), input.focus(), input.select());
-      thickPop.querySelector('.tp-chip').addEventListener('click', open);
+      const more = thickPop.querySelector('.tp-more');
+      const chip = thickPop.querySelector('.tp-chip');
+      const refresh = () => {
+        const m = materials[ui.paint.current];
+        if (!m) return;
+        chip.style.setProperty('--c', m.color);
+        thickPop.querySelector('.tp-name').textContent = m.name;
+        thickPop.querySelector('.tp-val').textContent = m.thick > 0 ? lengthText(m.thick) : '0';
+      };
+      const collapse = () => ((matEditFor = null), matEdit(false), matEditEl.classList.remove('choose'), matEditEl.remove(), thickPlace());
+      const expand = () => {
+        if (!edit) return open();
+        if (matEditFor) return collapse();
+        ui.paint.current = edit.index;
+        matEditFor = {
+          choose: (i) => {
+            edit.choose(i);
+            ui.paint.current = i;
+            matEditSig = '';
+            matEditShow();
+            refresh();
+          },
+          close: collapse,
+          refresh,
+        };
+        more.append(matEditEl);
+        matEdit(true);
+        thickPlace();
+      };
+      chip.addEventListener('click', expand);
       thickPop.querySelector('.tp-val').addEventListener('click', open);
       thickPop.querySelector('.tp-bake')?.addEventListener('click', () => (bake(), thickClose()));
       form.addEventListener('submit', (e) => {
@@ -13155,6 +13097,20 @@
       redraw();
       noteObj(`${obj.name}: baked, ${baked.faces.length} faces`);
     };
+    // what had material `from` on an object (faces, edges, points) gets `to` (one undo step) -> to's name
+    const swapMat = (obj, from, to) => {
+      if (!to || to.name === from) return from;
+      if (isFixed(obj)) return (fixedNote(obj), from);
+      const o = live(obj) ?? obj;
+      const before = o.mesh, inst0 = o.inst;
+      if (o.inst) delete o.inst;
+      history.push(() => has(o) && (change(o, before), inst0 && ((live(o) ?? o).inst = inst0)));
+      const sw = (x) => (x.mat === from ? { ...x, mat: to.name, ...(x.color !== undefined ? { color: to.color } : {}) } : x);
+      const m = o.mesh;
+      change(o, { ...m, faces: m.faces.map(sw), ...(m.edges ? { edges: m.edges.map(sw) } : {}), ...(m.points ? { points: m.points.map(sw) } : {}) });
+      redraw();
+      return to.name;
+    };
     // outside Q: the pipette
     const thickPipette = () => {
       if (!hit) return noteObj('aim the cross at a surface: , shows its material and thickness');
@@ -13163,6 +13119,7 @@
       const face = scene.faces[hit.face];
       const m = materials.find((x) => x.name === face?.mat);
       const t = m?.thick > 0 ? m.thick : 0;
+      let cur = m?.name;
       const open = thickAsk({
         title: `${obj.name}${m?.base ? ` · ${m.base}` : ''}`,
         color: m?.color ?? face?.color ?? '#c8c8c8',
@@ -13170,6 +13127,8 @@
         value: t,
         at: [...hit.point],
         bake: needsThick(obj.mesh, paletteMap) && !viewOnly ? () => bakeObj(obj) : null,
+        // the chip: this material's setter on the spot; choosing another one gives it to what had this one on the object
+        edit: m && !viewOnly ? { index: materials.indexOf(m), choose: (i) => (cur = swapMat(obj, cur, materials[i])) } : null,
         onSet: (v) => {
           if (viewOnly) return;
           if (t > 0 && m) {
@@ -13227,6 +13186,18 @@
         name: m.name,
         value: m.thick > 0 ? m.thick : 0,
         at: null,
+        edit: {
+          index: materials.indexOf(m),
+          choose: (i) => {
+            const to = materials[i];
+            const before = obj.mesh;
+            history.push(() => has(obj) && change(obj, before));
+            const idx = new Set(items);
+            const next = kind === 'face' ? { ...obj.mesh, faces: obj.mesh.faces.map((f, k) => (idx.has(k) ? { ...f, mat: to.name, color: to.color } : f)) } : setElementMats(obj.mesh, kind, items, () => to.name);
+            change(obj, next);
+            redraw();
+          },
+        },
         onSet: (v) => {
           if (isFixed(obj)) return fixedNote(obj);
           const before = obj.mesh;
@@ -14083,7 +14054,7 @@
       x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode; a group goes whole (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },
       c: { cap: 'C', sub: 'glow', cat: 'teal', text: 'Glow: emitting materials light their surroundings as local lights (no shadows). With the light off, only they light the scene.' },
       v: { cap: 'V', sub: 'bar', cat: 'red', text: 'Spider bar: joins two surface points with a thin bar; on the same surface the bars chain, each end starting the next (V, V, V…). In a star map (starship): a star line, a light yellow glowing bar from the centre of one object to the centre of another (V on the first, V on the second); the sky group\'s lines switch shows or hides them.', edit: 'In the lathe (6): puts a contour point on the face plane. Sketches a line from point to point on the surface (sketch mode, 5; Enter then makes faces and lines of the drawing). In saw mode (4): puts a saw point (two on one face: a cut square to it; three: a cut through the triangle).' },
-      7: { cap: '7', sub: 'store', cat: 'teal', text: 'Open or close the store: a second 3D view on the left (a third of the width) with the loose objects (timber stock). The keys go to the view the pointer is over. In the store: target one (T) and press M, and it becomes the model M puts down in the build view.' },
+      7: { cap: '7', sub: 'free', cat: 'free', text: 'Free (in VV: straight lines or free hand; posing: run).' },
       n: { cap: 'N', sub: 'smooth', cat: 'teal', text: 'Smooth shading: faces that meet at a shallow angle share their normals.' },
       m: { cap: 'M', sub: 'place', cat: 'red', text: 'Puts a prism down at the cross (or shoots one into empty space).', solo: 'In isolated mode the prism is a bullet: where it lands it carves A−B out of the surface; if it misses it disappears.' },
       arrowleft: { cap: '←', sub: '', cat: 'cream', title: 'Arrow left', text: 'Rotate the view left, in steps.' },
@@ -15255,7 +15226,6 @@
           setHud(!off);
           return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
-        { names: ['store'], hint: 'the store beside the build (7); again: back', run: () => (STORE_OFF ? 'the store is off here' : (toggleStore(), document.body.classList.contains('split') ? 'store: open' : 'store: closed')) },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
         { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it)', choices: () => materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })), run: (a) => {
           ui.paint.current = Number(a);
@@ -19350,7 +19320,6 @@
     setTimeout(xrAutoOffer, 0);
     if (!navigator.xr) xrSay('no WebXR in this browser');
 
-    if (EMBED) seedStore();
     // the starting scene is the deep sky (?empty starts with nothing; a recording to play, a show or an artifact keep their own start)
     let startScene = null;
     // ?scene=<a value of the + scene list> starts with that one instead (deepsky, stars, sky:trappist-1, story:…; sky.md links here)

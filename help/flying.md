@@ -78,7 +78,7 @@ On the ground (not in a star map) the flying pace grows with the height over the
 
 ## The HUD (/hud)
 
-The HUD is the face the program starts with: it lies over the view (`/hud off` takes it away and brings the classic bars back, `/hud` puts it on again; the browser keeps the choice). A story takes it away while it plays (the story's player is in the console), the store pane keeps the bars, and embedded in a chat the program starts in zen: leaving zen there shows the HUD. It is its own layer: the touch pad and the console are hidden while it is on. Its buttons are see-through, only their rim and label show, in an ink that reads on the background colour.
+The HUD is the face the program starts with: it lies over the view (`/hud off` takes it away and brings the classic bars back, `/hud` puts it on again; a click on the red mark at the very bottom of the screen switches between the two too; the browser keeps the choice). **P** (or the HUD's **…**) opens the material panel, the same one in both: on the HUD it ends above the right stick and scrolls inside. A story takes it away while it plays (the story's player is in the console), and embedded in a chat the program starts in zen: leaving zen there shows the HUD. It is its own layer: the touch pad and the console are hidden while it is on. Its buttons are see-through, only their rim and label show, in an ink that reads on the background colour.
 
 - top right: **zen** (Z: only the model; the HUD hides too, the see-through **Zoff** button at the bottom, Z or Esc brings it back) and **enter** (the Enter box)
 - bottom left: a stick for **W A S D** (forward, back, sideways), bottom right: a stick for **R F [ ]** (up, down, the roll of the starship)

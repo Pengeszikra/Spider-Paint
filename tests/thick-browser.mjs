@@ -71,7 +71,7 @@ try {
   await page.keyboard.press(',');
   await sleep(200);
   assert.match((await T()).pop, /5 cm/);
-  await page.click('#thickPop .tp-chip');
+  await page.click("#thickPop .tp-val");
   await page.keyboard.type('10cm');
   await page.keyboard.press('Enter');
   await sleep(400);

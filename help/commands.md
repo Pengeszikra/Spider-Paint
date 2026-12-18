@@ -99,10 +99,6 @@ The VV sketch's colour (`/tint` alone: orange again). Saved with the scene.
 
 VR in or out, as the VR button (a headset's browser, WebXR).
 
-### `/store`
-
-The store beside the build (7); again: closed
-
 ### `/mat name`
 
 Choose the material (a list with the colours)
