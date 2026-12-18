@@ -21,6 +21,8 @@ Tools:
 | `find` | searches the Deep Sky catalogue (stars, galaxies, nebulae, planets) → name, kind, distance and a `?scene=deepsky&target=…` link |
 | `examples` | the bundled scenes with their links |
 | `sky_guide` | the sky catalogue guide (sky.md) |
+| `area` | a **real place** as a model: `place` ("Pomáz 2km", "47.6475 19.002 3km", or south west north east; at most 8 km a side), `res` 1 … 6 → its terrain (Copernicus DEM), roads and buildings (OpenStreetMap), in metres; made on the server to report what is there (buildings, roads, triangles, credits; `check: false` skips that), and an `open_url` (`?area=<the box>`) with which the editor makes the same model from the same open data (too big for a link or the workshop's steps) |
+| `search_assets`, `list_assets`, `import_asset` | the free model libraries of `/import` (see help/import.md): search by words; **list_assets** shows the file list itself (a source's packs and categories with counts, then the models of a pack or category, a page at a time); `import_asset` (and the `import_asset` step of build_model / open_workshop / workshop_edit) places one |
 
 Links hold the scene in the URL fragment (deflate-raw, base64url), so they never reach a server; very large scenes (over ~200 KB of link) are refused.
 

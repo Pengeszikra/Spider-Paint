@@ -1299,6 +1299,41 @@
       if (WORKSHOP_EMBED) window.parent.postMessage({ source: 'spider-paint-native', phase, ...data }, '*');
     };
     const workshopSessionId = WORKSHOP_EMBED ? new URLSearchParams(location.hash.slice(1)).get('session') : null;
+    // ---- A file handed over (/download, the f↓ button, a VR recording). In the conversation's workshop (an MCP App) the
+    // widget gives it to the chat app (ui/download-file: the app asks the user where to save it). Embedded in another page,
+    // the page may take it: { type: '3draft-download', id, name, mime, text } to the parent, which answers within 1.5 s with
+    // { type: '3draft-download-taken', id, ok: true }. Alone, or when nobody takes it: the browser's own download.
+    const browserDownload = (name, text, mime = 'application/json') => {
+      const url = URL.createObjectURL(new Blob([text], { type: mime }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    };
+    const handWaits = new Map();
+    let handSerial = 0;
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (e.source !== window.parent || window.parent === window) return;
+      if ((d?.source === 'spider-paint-workshop' && d.phase === 'download_result') || d?.type === '3draft-download-taken') handWaits.get(d.id)?.(d);
+    });
+    const handOver = async (name, text, mime = 'application/json') => {
+      const embedded = window.parent !== window && !EMBED; // (EMBED: the store inside this editor, not a host)
+      if (!embedded) return browserDownload(name, text, mime);
+      const id = `dl-${Date.now().toString(36)}-${++handSerial}`;
+      const answer = new Promise((done) => {
+        const t = setTimeout(() => done(null), WORKSHOP_EMBED ? 600000 : 1500); // (the chat app's dialog may stay open long)
+        handWaits.set(id, (d) => (clearTimeout(t), done(d)));
+      });
+      if (WORKSHOP_EMBED) workshopNotice('native_download', { id, name, mime, text });
+      else window.parent.postMessage({ type: '3draft-download', id, name, mime, text }, '*');
+      const a = await answer;
+      handWaits.delete(id);
+      if (a?.ok) return sceneNote(WORKSHOP_EMBED ? `${name}: handed to the chat app (it asks where to save it)` : `${name}: handed to the page around the editor`);
+      if (a?.ok === false && a.reason) sceneNote(`${name}: ${a.reason}; the browser's own download instead`);
+      browserDownload(name, text, mime);
+    };
     let workshopSceneReady = false;
     let workshopDirtyTimer = 0;
     // The native editor remains authoritative for human edits and all original key bindings.
@@ -13975,12 +14010,7 @@
     document.getElementById('sceneDown').addEventListener('click', () => {
       if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
-      const url = URL.createObjectURL(new Blob([JSON.stringify(sceneFile(name))], { type: 'application/json' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: `${name.replace(/[^\w.-]+/g, '-')}.3draft` });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      handOver(`${name.replace(/[^\w.-]+/g, '-')}.3draft`, JSON.stringify(sceneFile(name))); // (in a chat app or another page: handed to it)
     });
     // ---- svg export (the svg button): the view as one SVG picture, or an animated SVG: a turntable round the middle (from / to
     // in degrees), or a part of the loaded story's timeline (from / to in seconds). Every frame is drawn by renderView, as
@@ -14676,7 +14706,7 @@
           }
           impPlace(m);
           const s = m.stats;
-          cmdToast('ok', `${m.name}: ${s.parts} part${s.parts > 1 ? 's' : ''}, ${s.triangles} triangles, ${s.size.map((c) => +c.toFixed(2)).join(' × ')} · ${m.meta.license} · click: stick, Enter: keep, Esc: drop${s.parts === 1 ? ', M: more' : ''}${m.meta.notes?.length ? ` · ${m.meta.notes[0]}` : ''}`);
+          cmdToast('ok', `${m.name}: ${s.parts} part${s.parts > 1 ? 's' : ''}, ${s.triangles} triangles, ${s.size.map((c) => +c.toFixed(2)).join(' × ')} · ${m.meta.license} · the gizmo's dot puts it where it goes, Alt drags off a copy${m.meta.notes?.length ? ` · ${m.meta.notes[0]}` : ''}`);
         } catch (e) {
           cmdToast('err', `/import: ${e.message}`);
         }
@@ -14721,6 +14751,23 @@
         () => false,
       );
       globalThis.__importReady = importReady;
+      // ---- /area: a real place as a model (src/area/area.js, the same code as the MCP's area tool): the terrain (Copernicus
+      // DEM GLO-30), the roads and the buildings (OpenStreetMap), in metres; it opens alone (U brings the scene before back)
+      const areaLib = () => import('./src/area/area.js');
+      const AREA_HINT = '/area Pomáz 2km · /area 47.6475 19.002 3km res 3 · /area south west north east (at most 8 km a side; res 1 … 6, 2 the default)';
+      const areaOpen = async (words, name = null) => {
+        const A = await areaLib();
+        cmdToast('busy', `/area ${words}: where is it…`);
+        const r = await A.parseArea(words, { find: A.nominatim() });
+        if (name) r.label = name; // (a link's own name for its box)
+        const step = (t) => (loaderStep(t), cmdToast('busy', `/area ${r.label}: ${t}`));
+        const { scene, said } = await withLoader(`/area ${r.label}`, () => A.buildArea(r, { onStep: step, made: 'spider-paint /area' }));
+        await loadScene(scene, true);
+        const m = scene.metadata, st = A.areaStats(scene);
+        return `/area ${r.label}: ${m.buildings} buildings, ${m.roads} roads, terrain res ${m.resolution} (${m.terrainGridMetres} m), ${st.triangles} triangles${said} · © OpenStreetMap contributors, Copernicus DEM`;
+      };
+      FIND_CMDS.push({ names: ['area'], hint: 'a real place as a model: its terrain, roads and buildings (OpenStreetMap, Copernicus DEM), in metres', free: true, bare: 'how to write it', run: (a) => (a.trim() ? areaOpen(a) : AREA_HINT) });
+      globalThis.__area = { open: areaOpen }; // (the tests)
       FIND_CMDS.push(
         { names: ['save', 's'], hint: 'save the scene here under a name', free: true, bare: 'save it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'overwrite' })), run: (a) => {
           if (a) nameEl.value = a;
@@ -17231,14 +17278,7 @@
       TSH_JOINTS.forEach((n, i) => o.j[i * 3] !== null && o.j[i * 3] !== undefined && (joints[n] = [o.j[i * 3], o.j[i * 3 + 1], o.j[i * 3 + 2]]));
       return { joints, wrist: o.w, ...(o.p ? { palm: o.p } : {}) };
     };
-    const downloadText = (name, text) => {
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: name });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    };
+    const downloadText = (name, text) => handOver(name, text);
     const vrTape = (() => {
       let rec = null; // { head: the start, frames, t0 }
       let t0 = 0; // the link's frame clock
@@ -19048,6 +19088,16 @@
         if (!(await globalThis.__importReady)) return;
         const m = /^([a-z0-9]+):(.+)$/i.exec(importParam);
         globalThis.__import?.take(/^https?:/i.test(importParam) ? { url: importParam } : m && m[1].toLowerCase() !== 'pdb' ? { source: m[1].toLowerCase(), id: m[2] } : { source: 'pdb', id: (m?.[2] ?? importParam).toUpperCase() });
+      }, 50);
+
+    // ?area=<the words of /area> (the MCP's area tool links here): the place is made into a model once the page is up
+    const areaParam = !EMBED && !SHOW ? new URLSearchParams(location.search).get('area') : null;
+    if (areaParam)
+      setTimeout(async () => {
+        for (let i = 0; i < 100 && loading > 0; i++) await new Promise((r) => setTimeout(r, 100));
+        globalThis.__area
+          .open(areaParam, new URLSearchParams(location.search).get('name'))
+          .then((said) => cmdToast('ok', said), (e) => cmdToast('err', `/area: ${e.message}`));
       }, 50);
 
     draw();

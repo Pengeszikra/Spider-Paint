@@ -61,6 +61,7 @@ const errorNode=document.getElementById('error');
 let bridgeOutput=null,bridgeInput=null,bridgeReady=false;
 let activeTrace=null,serial=0,modelCounts={objects:0,faces:0};
 let nativeEditorReady=false,nativeSceneReady=false,nativeKeySeen=false;
+let hostCaps=null; // (the chat app's capabilities from ui/initialize: downloadFile, …)
 // The native frame's origin as seen here: APP_ORIGIN, or 'null' when the host sandboxes the widget without
 // allow-same-origin (Claude) and the child inherits an opaque origin. Messages are still tied to frame.contentWindow.
 let nativeOrigin=null;
@@ -262,6 +263,17 @@ async function hostRequest(msg){
   }
 }
 
+// /download in the native editor: the file goes to the chat app (ui/download-file), which asks the user where to save it;
+// a host without it answers no at once, and the editor falls back to the browser's own download.
+function hostDownload(d){
+  const reply=(ok,reason)=>{try{frame.contentWindow.postMessage({source:'spider-paint-workshop',phase:'download_result',id:d.id,ok,...(reason?{reason}:{})},nativeOrigin===APP_ORIGIN?APP_ORIGIN:'*')}catch(e){}};
+  if(!bridgeReady||!hostCaps?.downloadFile)return reply(false,'this chat app takes no files from the view');
+  const name=String(d.name||'scene.3draft').replace(/[^\w. -]+/g,'-').slice(0,120)||'scene.3draft';
+  const id='spider-paint-download-'+(++rpcSerial);
+  rpcPending.set(id,{resolve:()=>reply(true),reject:()=>reply(false,'not saved (cancelled or refused)')});
+  bridgeSend('ui/download-file',{contents:[{type:'resource',resource:{uri:'file:///'+name,mimeType:String(d.mime||'application/json'),text:String(d.text??'')}}]},id);
+  report('download_requested');
+}
 function bridgeSend(method,params={},id){
   if(window.parent===window)return;
   window.parent.postMessage({jsonrpc:'2.0',...(id===undefined?{}:{id}),method,params},'*');
@@ -445,6 +457,8 @@ window.addEventListener('message',event=>{
       errorNode.textContent='spider-paint could not import the workshop scene';
       status.hidden=true;
       report('widget_error');
+    }else if(d.phase==='native_download'){
+      hostDownload(d);
     }else if(d.phase==='native_key_seen' && !nativeKeySeen){
       nativeKeySeen=true;
       report('native_key_seen');
@@ -476,6 +490,7 @@ window.addEventListener('message',event=>{
       const h=msg.result.hostInfo||msg.result.serverInfo||{};
       diag.host=[h.name,h.version].filter(Boolean).join('@').slice(0,60)||'unknown';
       diag.hostProtocol=msg.result.protocolVersion||null;
+      hostCaps=msg.result.hostCapabilities||null;
       bridgeSend('ui/notifications/initialized');
       bridgeSend('notifications/tools/list_changed');
       reportSize();

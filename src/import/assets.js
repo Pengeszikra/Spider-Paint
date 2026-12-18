@@ -380,5 +380,22 @@ export const createAssetLibrary = ({ fetch: fetchFn = (...a) => globalThis.fetch
     return hit.p.load(ref.id !== undefined && ref.source && !ref.cdnUrl ? ref.id : ref, opts);
   };
 
-  return { providers, search, load, readModel, providerOf };
+  /**
+   * The whole catalogue of a source that has one (omnimod, or kenney / kaykit of it; grab3d), as search results without a
+   * score: what list_assets browses by pack and category. Others (3dassets, polyhaven) are only searched.
+   */
+  const list = async (source) => {
+    const hit = providerOf(source ?? 'omnimod');
+    if (!hit) throw new Error(`unknown source "${source}" (one of ${providers.map((p) => p.id).join(', ')}, kenney, kaykit)`);
+    const { p, alias } = hit;
+    if (p.id === 'omnimod')
+      return (await p.catalog())
+        .filter((m) => !alias || m.source === alias)
+        .map((m) => ({ source: 'omnimod', id: m.id, name: m.name, category: m.category ?? '', pack: `${m.source}/${m.pack}`, tris: Number.isFinite(m.tri) ? m.tri : null, size: m.size ?? null, license: 'CC0-1.0', author: OMNIMOD_AUTHOR[m.source] ?? m.source }));
+    if (p.id === 'grab3d')
+      return (await p.catalog()).map((m) => ({ source: 'grab3d', id: m.slug, name: nameOf(m.name), category: m.categoryName ?? m.category ?? '', pack: m.kit ?? '', tris: Number.isFinite(m.specs?.trianglesLight ?? m.specs?.triangles) ? m.specs?.trianglesLight ?? m.specs?.triangles : null, size: null, license: m.license ?? 'CC0-1.0', author: 'Grab3D' }));
+    throw new Error(`${p.id} has no catalogue to list: search it (search_assets)`);
+  };
+
+  return { providers, search, load, readModel, providerOf, list };
 };

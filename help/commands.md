@@ -24,7 +24,12 @@ Save the scene online (the store)
 
 ### `/dl`, `/open`, `/new`
 
-Download the scene (.3draft), add one from a file, empty the scene (U brings it back)
+Download the scene (.3draft), add one from a file, empty the scene (U brings it back). When the editor is inside something, `/download` hands the file to it: in a chat app's workshop (an MCP App) the app gets it and asks where to save it; inside another web page that page may take it (see *Saving and exporting*); otherwise it is the browser's own download
+
+### `/area place`
+
+A real place as a model, from open data, the same every time: its terrain (Copernicus DEM GLO-30, ~30 m), its roads and its buildings (OpenStreetMap; heights from their tags), in metres (X east, Y up, Z south), in 500 m tiles; it opens alone (U brings the scene before back), and the HUD reads km/h and metres. `/area Pomáz 2km` (a name: Nominatim finds it), `/area 47.6475 19.002 3km` (latitude, longitude, size), `/area 47.62 18.95 47.67 19.05` (south west north east); at most 8 km a side; `res 1` … `res 6` sets the terrain grid (50, 25, 12, 8, 5, 3 m; 2 the default). Where nothing is mapped it is the terrain alone; without heights a flat model (it says so). `?area=<the same words>` in the address does it once the page is up. The credits (© OpenStreetMap contributors, ODbL; Copernicus WorldDEM-30) are kept in the scene file's metadata. The MCP has it as the **area** tool
+
 
 ### `/forget name`
 

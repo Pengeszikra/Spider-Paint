@@ -21,6 +21,8 @@ const MAX_URL = 200000; // characters: longer links are refused (browsers and ch
 
 // The asset library (mcp/assets.js, src/import/) is an optional part: without it no import_asset step, and no word of it.
 const HAS_ASSETS = await import('./assets.js').then(() => true, () => false);
+// /area (mcp/area.js, src/area/area.js): a real place as a model; optional the same way
+const AREA = await import('./area.js').catch(() => null);
 const INSTRUCTIONS = [
   'spider-paint is a no-install 3D viewer in the browser (3Draft engine): a modeller, and a first-person universe browser with real-scale stars, planets, exoplanets, black holes and galaxies.',
   'This server keeps no state and cannot reach the user\'s browser: every tool that makes something returns open_url, a link that opens the viewer with exactly that scene. Give the user the link.',
@@ -29,6 +31,7 @@ const INSTRUCTIONS = [
   'Space: sky_scene makes a scene from a sky catalogue (format 3draft-sky: stars, planets, moons, exoplanets, black holes, galaxies in astronomers\' units; read sky_guide first). find searches the bundled deep sky (the Solar System, 3000 stars, 500 exoplanets, 400 black holes, 1000 galaxies) and links straight to an object. examples lists the bundled scenes.',
   SKILL_NOTE,
   LEGAL_NOTE,
+  ...(AREA ? ['A real place: area { place: "Pomáz 2km" | "lat lon 3km" | "south west north east", res } makes its terrain, roads and buildings from OpenStreetMap and Copernicus DEM (in metres), reports what is there, and its open_url opens the editor with it.'] : []),
   ...(HAS_ASSETS ? ['Free models: search_assets finds low-poly CC0 models (Kenney, KayKit, 3DAssets.dev, Grab3D) and Protein Data Bank molecules; an import_asset step among the build_model / open_workshop steps places one (its foot at `at`), the same model again becomes an instance copy. Model what the libraries lack yourself.'] : []),
 ].join(' ');
 
@@ -251,6 +254,7 @@ export const publicTools = () => [
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (a, ctx) => ({ text: await ctx.fetchText('/sky.md') }),
   },
+  ...(AREA ? [AREA.areaTool] : []),
 ];
 
 // the deep sky catalogue, read once per warm instance

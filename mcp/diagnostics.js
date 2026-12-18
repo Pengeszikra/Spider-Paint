@@ -11,7 +11,7 @@ const fields = new Set(['stepCount','objects','vertices','faces','payloadBytes',
 // Widget phases that describe the MCP Apps host handshake. They exist so a
 // missing editor can be located: no tool result, rejected init, failed calls.
 export const WIDGET_PHASES = ['widget_loaded','widget_rendered','widget_error','widget_empty','native_frame_loaded','native_editor_ready','native_key_seen',
-  'widget_boot','bridge_ready','bridge_init_rejected','tool_input_received','tool_result_received','tool_output_missing','host_call_failed','context_push_failed','native_boot','native_boot_error'];
+  'widget_boot','bridge_ready','bridge_init_rejected','tool_input_received','tool_result_received','tool_output_missing','host_call_failed','context_push_failed','native_boot','native_boot_error','download_requested'];
 const phases = new Set(['request_received','steps_validated','model_started','model_finished','scene_unpacked','response_ready','request_failed',...WIDGET_PHASES]);
 // One id per server process. Two calls that disagree about it reached two
 // different processes (Cloud Run instance, restarted local server, other host).

@@ -44,6 +44,47 @@ export const searchAssetsTool = {
   },
 };
 
+// list_assets: the catalogue itself, as the /import list shows it: an overview (the packs and categories with their counts),
+// or the models of a pack / category, a page at a time
+export const listAssetsTool = {
+  name: 'list_assets',
+  description: `The file list of the free model libraries (the same as the editor's /import): without pack or category an overview of a source (default omnimod: Kenney + KayKit) with its packs, their categories and model counts; with pack and / or category the models in it, a page at a time ({ source, id, name, category, pack, tris, size }), ready for import_asset { source, id }. Sources with a catalogue: omnimod (kenney, kaykit), grab3d. search_assets searches by words across all sources.`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      source: { type: 'string', description: 'omnimod (default), kenney, kaykit or grab3d' },
+      pack: { type: 'string', description: 'a pack from the overview, e.g. kenney/furniture-kit' },
+      category: { type: 'string', description: 'a category from the overview, e.g. furniture' },
+      max_triangles: { type: 'integer', description: 'only models with at most this many triangles (known counts)' },
+      offset: { type: 'integer', description: 'skip this many (the next page)' },
+      limit: { type: 'integer', description: 'at most this many models (default 100, at most 500)' },
+    },
+  },
+  annotations: { readOnlyHint: true, openWorldHint: true },
+  run: async (a) => {
+    const source = a.source ? String(a.source) : 'omnimod';
+    const all = await assetLibrary().list(source);
+    const fold = (t) => String(t ?? '').toLowerCase().trim();
+    if (!a.pack && !a.category) {
+      const packs = new Map();
+      for (const m of all) {
+        const p = packs.get(m.pack) ?? { pack: m.pack, models: 0, categories: {} };
+        p.models++;
+        if (m.category) p.categories[m.category] = (p.categories[m.category] ?? 0) + 1;
+        packs.set(m.pack, p);
+      }
+      const categories = {};
+      for (const m of all) if (m.category) categories[m.category] = (categories[m.category] ?? 0) + 1;
+      return { source, models: all.length, packs: [...packs.values()].sort((x, y) => x.pack.localeCompare(y.pack)), categories, hint: 'list_assets { pack } or { category } lists the models; import_asset { source, id } brings one in' };
+    }
+    const pack = fold(a.pack), cat = fold(a.category), max = Number(a.max_triangles) || null;
+    const hits = all.filter((m) => (!pack || fold(m.pack) === pack || fold(m.pack).endsWith(`/${pack}`)) && (!cat || fold(m.category) === cat) && (!max || (m.tris ?? Infinity) <= max));
+    const offset = Math.max(0, Number(a.offset) || 0), limit = Math.max(1, Math.min(500, Number(a.limit) || 100));
+    const models = hits.slice(offset, offset + limit);
+    return { source, total: hits.length, offset, models, ...(offset + models.length < hits.length ? { next: { offset: offset + models.length } } : {}), ...(hits.length ? {} : { hint: 'nothing here: list_assets without pack and category shows the packs and categories' }) };
+  },
+};
+
 const importArgs = {
   source: { type: 'string', description: 'the library of a search_assets result (omnimod, 3dassets, polyhaven); default omnimod' },
   id: { type: 'string', description: 'the model id from search_assets' },

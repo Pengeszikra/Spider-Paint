@@ -19,7 +19,7 @@ addEventListener('message', (e) => {
   const m = e.data;
   if (!m || m.jsonrpc !== '2.0') return;
   if (m.method === 'ui/initialize') {
-    w.contentWindow.postMessage({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'TestHost', version: '1' } } }, '*');
+    w.contentWindow.postMessage({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'TestHost', version: '1' }, hostCapabilities: { downloadFile: {} } } }, '*');
   } else if (m.method === 'ui/notifications/initialized') {
     w.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: {
       trace_id: 'inline-browser', session_id: 'c'.repeat(40), revision: 0, baseScene: null,
@@ -28,6 +28,9 @@ addEventListener('message', (e) => {
     calls.push(m.params);
     const r = m.params.name === 'workshop_publish' ? { revision: (m.params.arguments.revision || 0) + 1 } : m.params.name === 'workshop_poll' ? { pending: null } : { ok: true };
     w.contentWindow.postMessage({ jsonrpc: '2.0', id: m.id, result: { structuredContent: r } }, '*');
+  } else if (m.method === 'ui/download-file') {
+    window.__downloads = [...(window.__downloads || []), m.params];
+    w.contentWindow.postMessage({ jsonrpc: '2.0', id: m.id, result: { isError: false } }, '*');
   } else if (m.id) {
     w.contentWindow.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*');
   }
@@ -81,6 +84,21 @@ try {
   assert.equal(v?.studio, false, 'the studio switch of the editor reaches the shared scene');
   assert.equal(await native.evaluate(() => KEYMAP.k), 'ruler', 'K is the ruler, not the studio light');
   console.log('view switches over the widget: OK');
+  // /download in the embedded editor: the file goes to the chat app (ui/download-file), not to a blocked browser download
+  await native.evaluate(() => document.getElementById('sceneDown').click());
+  let dl = null;
+  for (let i = 0; i < 40 && !dl; i++) ((dl = await page.evaluate(() => window.__downloads?.[0] ?? null)), await page.waitForTimeout(150));
+  assert.ok(dl, 'the host got a ui/download-file request');
+  const res = dl.contents[0].resource;
+  assert.match(res.uri, /^file:\/\/\/[\w. -]+\.3draft$/, res.uri);
+  assert.equal(res.mimeType, 'application/json');
+  const file = JSON.parse(res.text);
+  assert.equal(file.format, '3draft-scene');
+  assert.ok(file.objects.some((o) => o.name === 'Cube'), 'the scene itself');
+  let noteText = '';
+  for (let i = 0; i < 20 && !/handed to the chat app/.test(noteText); i++) ((noteText = await native.evaluate(() => document.getElementById('live')?.textContent ?? '')), await page.waitForTimeout(150));
+  assert.match(noteText, /handed to the chat app/, 'the editor says where it went: ' + noteText);
+  console.log('/download hands the file to the chat app: OK');
   await page.screenshot({ path: '/tmp/inline-widget.png' });
   console.log('inline widget browser test passed');
 } finally {

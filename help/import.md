@@ -1,7 +1,7 @@
 # Free models (/import)
 
 An optional part of the editor (`src/import/`, `mcp/assets.js`): a project without those files has no `/import` and no
-`search_assets` / `import_asset`.
+`search_assets` / `list_assets` / `import_asset`.
 
 ### `/import words [--max n] [--source s]`, `/imp`
 
@@ -19,7 +19,7 @@ A molecule from the Protein Data Bank: the real atoms (one instanced sphere per 
 
 /import brings only the shape: positions, polygons (a quad stays a quad), the parts (an OBJ's o / g, a glTF's nodes, as a group), the materials' colour, see-through, metal and glow. A textured model's faces take the colour of their texture where they point; the texture itself is not kept. Every imported object is an ordinary one (edit, paint, group, animate, save), and it keeps where it came from: its source, address, author and licence are saved with it (`asset` in the .3draft file), so a saved scene opens without the library. A URL model's licence is unknown: check its source.
 
-## Over MCP: `search_assets`, `import_asset` and the `import_asset` step
+## Over MCP: `search_assets`, `list_assets`, `import_asset` and the `import_asset` step
 
 Public, key-free model libraries behind one small provider interface (`src/import/assets.js`, the same code as the editor's `/import`):
 
@@ -47,6 +47,7 @@ Any model file · **format:** OBJ (+ MTL, textures beside it), glTF, GLB, STL, P
 
 [Protein Data Bank](https://www.rcsb.org/docs/programmatic-access/web-apis-overview) (`files.rcsb.org/download/<id>.pdb`) · **format:** PDB · **notes:** real coordinates; 1 unit = 1 nm
 
+- `list_assets { source, pack, category, max_triangles, offset, limit }` → the file list itself: without pack and category an overview (`{ source, models, packs: [{ pack, models, categories }], categories }`), with them the models in that pack or category, a page at a time (`{ total, offset, models, next }`). Sources with a catalogue: omnimod (kenney, kaykit) and grab3d.
 - `search_assets { query, maxTriangles, source, license, limit }` → `{ results: [{ source, id, name, category, pack, tris, license, author, bytes, size }], errors }`. Low-poly first among equally good matches; an unknown triangle count is `null`, never `0`. A provider that does not answer is listed in `errors`, the others still answer.
 - `import_asset { source, id | query (+ max_triangles) | url | pdb, name, at, scale | height, rotate_y, copies, from }` answers like `build_model` (render, `open_url`) plus `assets` (source, id, licence, author, triangles).
 - The **`import_asset` step** works among the ordinary steps of `build_model`, `open_workshop`, `workshop_edit` and `build_story`. The server expands it into `material` + `add_mesh` (+ `group` for a multi-part model) steps before validation, so the browser workshop replays plain steps offline and the `workshop_token` / `open_url` carries the geometry itself (a saved scene reopens without the provider). The same model again in one request, and `copies`, become `instance` copies of the first placement: one prototype, a compact link.

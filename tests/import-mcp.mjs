@@ -50,6 +50,22 @@ assert.equal(all.results.length, 2);
 assert.equal(all.errors[0].source, '3dassets', 'an unreachable provider is reported beside the results');
 say('search_assets');
 
+// list_assets: the file list (as /import shows it): the overview of packs and categories, then a pack's models
+assert.ok(list.result.tools.some((x) => x.name === 'list_assets'), 'list_assets');
+const over = (await call('list_assets', {})).result.structuredContent;
+assert.equal(over.models, 5, 'the whole catalogue');
+assert.ok(over.packs.some((p) => p.pack === 'kenney/furniture-kit' && p.models === 1), JSON.stringify(over.packs));
+assert.equal(over.categories.furniture, 2);
+const kit = (await call('list_assets', { pack: 'furniture-kit' })).result.structuredContent;
+assert.deepEqual(kit.models.map((m) => m.id), ['kenney/furniture-kit/chair']);
+const furn = (await call('list_assets', { category: 'furniture', limit: 1 })).result.structuredContent;
+assert.equal(furn.total, 2);
+assert.equal(furn.models.length, 1);
+assert.deepEqual(furn.next, { offset: 1 });
+const kay = (await call('list_assets', { source: 'kaykit' })).result.structuredContent;
+assert.equal(kay.models, 1);
+say('list_assets');
+
 // import_asset: a chair, as build_model answers (open_url, render), its source kept with it
 const chair = await call('import_asset', { source: 'omnimod', id: 'kenney/furniture-kit/chair', name: 'Chair', at: [1, 0, 2] });
 assert.ok(!chair.result.isError, JSON.stringify(chair.result.content?.[0]));

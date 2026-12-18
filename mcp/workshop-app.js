@@ -13,6 +13,9 @@ import { WORKSHOP_TOOLS } from './workshop-tools.js';
 // The asset library (mcp/assets.js, src/import/) is an optional part: a project without it has no search_assets,
 // import_asset or import_asset step, and says nothing of them.
 const ASSETS=await import('./assets.js').catch(()=>null);
+// What the editor in the widget may reach: the models (3draft-models), /import's libraries, /area's open data.
+const AREA_MOD=await import('../src/area/area.js').catch(()=>null);
+const WIDGET_CONNECT=['https://pengeszikra.github.io','https://raw.githubusercontent.com',...(ASSETS?['https://3dassets.dev','https://grab3d.com','https://api.polyhaven.com','https://dl.polyhaven.org','https://files.rcsb.org']:[]),...(AREA_MOD?AREA_MOD.AREA_HOSTS:[])];
 const STEP_ENUM=ASSETS?[...WORKSHOP_TOOLS,'import_asset']:WORKSHOP_TOOLS; // (import_asset is expanded on the server into the others)
 import { startTrace, recordTrace, readTrace, recentTraces, linkTraceSession, instanceInfo, WIDGET_PHASES, safeErrorCode } from './diagnostics.js';
 import { createWorkshopSession, readWorkshopSession, publishWorkshopScene, enqueueWorkshopEdit, rejectWorkshopEdit, workshopSessionExists, workshopSessionCount } from './workshop-session.js';
@@ -21,8 +24,8 @@ import { SKILL_HINT, SKILL_NOTE, SKILL_POINTER, getSkillPrompt, readSkill, skill
 
 // Which UI resources hosts actually read from this process (a host may keep an older cached one).
 const resourceReads=[];
-export const RESOURCE_URI='ui://spider-paint/workshop-v17.html';
-const LEGACY_RESOURCE_URIS=['ui://spider-paint/workshop-v1.html','ui://spider-paint/workshop-v2.html','ui://spider-paint/workshop-v3.html','ui://spider-paint/workshop-v4.html','ui://spider-paint/workshop-v5.html','ui://spider-paint/workshop-v6.html','ui://spider-paint/workshop-v7.html','ui://spider-paint/workshop-v8.html','ui://spider-paint/workshop-v9.html','ui://spider-paint/workshop-v10.html','ui://spider-paint/workshop-v11.html','ui://spider-paint/workshop-v12.html','ui://spider-paint/workshop-v13.html','ui://spider-paint/workshop-v14.html','ui://spider-paint/workshop-v15.html','ui://spider-paint/workshop-v16.html'];
+export const RESOURCE_URI='ui://spider-paint/workshop-v18.html';
+const LEGACY_RESOURCE_URIS=['ui://spider-paint/workshop-v1.html','ui://spider-paint/workshop-v2.html','ui://spider-paint/workshop-v3.html','ui://spider-paint/workshop-v4.html','ui://spider-paint/workshop-v5.html','ui://spider-paint/workshop-v6.html','ui://spider-paint/workshop-v7.html','ui://spider-paint/workshop-v8.html','ui://spider-paint/workshop-v9.html','ui://spider-paint/workshop-v10.html','ui://spider-paint/workshop-v11.html','ui://spider-paint/workshop-v12.html','ui://spider-paint/workshop-v13.html','ui://spider-paint/workshop-v14.html','ui://spider-paint/workshop-v15.html','ui://spider-paint/workshop-v16.html','ui://spider-paint/workshop-v17.html'];
 const version=buildInfo.version;
 const MAX_STEPS=400, MAX_PAYLOAD=250000, COMPACT_HISTORY_BYTES=32768;
 const displayTool={
@@ -200,8 +203,8 @@ function fromHistory(from) {
 const ASSET_STEP_TOOLS=new Set(['build_model','open_workshop','workshop_edit','build_story']);
 async function assetAware(request,ctx){
   const {id,params={}}=request;
-  if(params.name==='search_assets'){
-    try{const out=await ASSETS.searchAssetsTool.run(params.arguments||{});return answer(id,{content:[{type:'text',text:JSON.stringify(out)}],structuredContent:out});}
+  if(params.name==='search_assets'||params.name==='list_assets'){
+    try{const out=await (params.name==='list_assets'?ASSETS.listAssetsTool:ASSETS.searchAssetsTool).run(params.arguments||{});return answer(id,{content:[{type:'text',text:JSON.stringify(out)}],structuredContent:out});}
     catch(e){return answer(id,{isError:true,content:[{type:'text',text:String(e?.message||e).slice(0,300)}]});}
   }
   let name=params.name,args={...(params.arguments||{})};
@@ -231,12 +234,12 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
   if(!request||Array.isArray(request)||request.jsonrpc!=='2.0'||typeof request.method!=='string')return err(request?.id??null,-32600,'invalid request');
   const {id,method,params={}}=request;
   if(id===undefined||id===null)return null;
-  if(ASSETS&&method==='tools/call'&&!params._assetsExpanded&&((ASSET_STEP_TOOLS.has(params.name)&&Array.isArray(params.arguments?.steps)&&params.arguments.steps.some(s=>s?.tool==='import_asset'))||params.name==='search_assets'||params.name==='import_asset'))return assetAware(request,{origin,fetchText});
+  if(ASSETS&&method==='tools/call'&&!params._assetsExpanded&&((ASSET_STEP_TOOLS.has(params.name)&&Array.isArray(params.arguments?.steps)&&params.arguments.steps.some(s=>s?.tool==='import_asset'))||params.name==='search_assets'||params.name==='list_assets'||params.name==='import_asset'))return assetAware(request,{origin,fetchText});
   if(method==='tools/list'){
     // Legacy tools remain available, but are only imported for discovery/use.
     const { publicTools }=await import('./http.js');
     const { exportSvgTool }=await import('./svg-export.js');
-    return answer(id,{tools:[...publicTools().map(withPngRender).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations})),displayTool,storyTool,exportSvgTool,debugTool,widgetEventTool,...sharedTools,...(ASSETS?[ASSETS.searchAssetsTool,ASSETS.importAssetTool]:[]).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations}))]});
+    return answer(id,{tools:[...publicTools().map(withPngRender).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations})),displayTool,storyTool,exportSvgTool,debugTool,widgetEventTool,...sharedTools,...(ASSETS?[ASSETS.searchAssetsTool,ASSETS.listAssetsTool,ASSETS.importAssetTool]:[]).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations}))]});
   }
   if(method==='prompts/list')return answer(id,{prompts:skillPrompts()});
   if(method==='prompts/get'){const p=getSkillPrompt(params.name,params.arguments);return p?answer(id,p):err(id,-32602,`no prompt: ${params.name}`);}
@@ -246,13 +249,13 @@ export async function handleWorkshopMcp(request,{origin,fetchText}) {
     if(params.uri!==RESOURCE_URI&&!LEGACY_RESOURCE_URIS.includes(params.uri))return err(id,-32002,'resource not found');
     resourceReads.push({uri:params.uri,at:new Date().toISOString()});if(resourceReads.length>10)resourceReads.shift();
     console.log(JSON.stringify({severity:'INFO',component:'spider-paint-mcp',phase:'resource_read',resource:String(params.uri).slice(0,64),payloadBytes:Buffer.byteLength(widgetHTML)}));
-    return answer(id,{contents:[{uri:params.uri,mimeType:'text/html;profile=mcp-app',text:widgetHTML,_meta:{ui:{csp:{frameDomains:[APP_ORIGIN],connectDomains:['https://pengeszikra.github.io','https://raw.githubusercontent.com']}}}}]});
+    return answer(id,{contents:[{uri:params.uri,mimeType:'text/html;profile=mcp-app',text:widgetHTML,_meta:{ui:{csp:{frameDomains:[APP_ORIGIN],connectDomains:WIDGET_CONNECT}}}}]});
   }
   if(method==='initialize')return answer(id,{
     protocolVersion:params.protocolVersion||'2025-06-18',
     capabilities:{tools:{},resources:{listChanged:false},prompts:{listChanged:false}},
     serverInfo:{name:'spider-paint',title:'spider-paint',version},
-    instructions:'spider-paint builds scenes locally inside its MCP Apps widget in the conversation (ChatGPT, Claude and other hosts) and embeds the full native editor from its own origin. open_workshop relays modeling steps, not computed meshes. Model a repeated thing once and place copies with the instance step (source: an object or group; copies: [{ at, scale, rotate_y, color }]). Continue by passing the previous workshop_token as from. The server is the MCP bridge only. '+SKILL_NOTE+' '+LEGAL_NOTE+(ASSETS?' Free models: search_assets, then { tool: "import_asset", args: { source, id, name, at } } steps (expanded on the server into plain steps; the same model again becomes an instance copy).':'')
+    instructions:'spider-paint builds scenes locally inside its MCP Apps widget in the conversation (ChatGPT, Claude and other hosts) and embeds the full native editor from its own origin. open_workshop relays modeling steps, not computed meshes. Model a repeated thing once and place copies with the instance step (source: an object or group; copies: [{ at, scale, rotate_y, color }]). Continue by passing the previous workshop_token as from. The server is the MCP bridge only. '+(ASSETS?'Free models: list_assets shows the model libraries\' file list (packs, categories), search_assets searches them, an import_asset step places one. ':'')+'A real place: the area tool (terrain, roads, buildings from OpenStreetMap and Copernicus DEM) reports what is there and links the editor that makes it. '+SKILL_NOTE+' '+LEGAL_NOTE+(ASSETS?' Free models: search_assets, then { tool: "import_asset", args: { source, id, name, at } } steps (expanded on the server into plain steps; the same model again becomes an instance copy).':'')
   });
   if(method==='tools/call'&&sharedTools.some(x=>x.name===params.name)){
     const args=params.arguments||{};
