@@ -44,6 +44,14 @@ Pose mode on the figure under the cross or the target (see Pose mode)
 
 Text: on the face under the cross, or in front of the camera (see **Text** below)
 
+### ,
+
+Wall thickness. A thickness belongs to a **material** (`wall` in the palette and in the HUD's material setter: a slider from 1 mm to 100 000 km, or typed: `2cm`, `0.5m`, `50000km`; 0: none). A face with such a material is a **wall** that thick: in a closed model it grows **inward** (the outside stays what you modelled), on an open surface it is centred; where a wall ends, a rim closes it, and at the corners every wall keeps its own thickness. An **edge** with a material is a **rod** of that radius (a joint of rods gets a ball, a free end is flat), a **point** with a material a **ball** of that radius. Edges and points have no material unless given one; with a material but no thickness they are drawn as lines and small crosses. The material **∅** (the last swatch) hides what has it: a face, an edge or a point with ∅ is not there (helper geometry, seen faintly in Q).
+
+Outside Q, **,** puts a pipette on the surface under the cross: its material, its colour and its thickness (0: none). A click on the colour or the number opens a field: for a material that has a thickness it changes that material, wherever it is used; for one that has none it makes a thick copy (`wood · 2 cm`) for this object's faces that had it. **bake** makes the object's solid plain geometry (its thickness is no longer a parameter; U brings it back).
+
+In **Q** you edit the thin model itself, and **,** gives the selection a thickness (by the mode: points with **1**, edges with **2**, faces with **3**; nothing selected: the face under the cross); **, ,** the whole mesh. The HUD's paint gives selected points and edges a material too (∅: none). Outside Q the view, the cross and the pipette see the solid.
+
 ### K
 
 The ruler: a measuring rod from the surface under the cross, its length in the middle. Drag an end: over a surface it sticks to it (as the gg gizmo's dot), over empty space it moves across the view. Drag the rod to move it whole. It always faces you: the scale is on its upper side and the numbers stand upright whichever way it lies; the zero mark names the unit. With a target (T), the target's size along x, y and z shows too, on the edges of its box (a group: the whole group). K again or Esc puts it away (`/ruler`)

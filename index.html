@@ -634,6 +634,14 @@
     }
     #gameHud .swatches button.more, #gameHud .swatches button.pip { background: transparent; font-size: 12px; display: grid; place-items: center; }
     /* the gg gizmo (the HUD): drawn over the view in the HUD's ink with a dark rim; the handles catch the pointer, the rest lets it through */
+    #thickPop { position: fixed; z-index: 40; background: rgba(18, 20, 24, 0.94); color: #e8e4d8; border: 1px solid #ffd43b88; border-radius: 10px; padding: 6px 8px; font: 600 12px ui-monospace, Menlo, monospace; box-shadow: 0 4px 18px #0008; }
+    #thickPop .tp-head { color: #a9b0ba; font-weight: 500; margin-bottom: 4px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #thickPop .tp-row { display: flex; align-items: center; gap: 6px; }
+    #thickPop .tp-chip { width: 22px; height: 22px; border-radius: 50%; background: var(--c); border: 2px solid #fff8; cursor: pointer; padding: 0; }
+    #thickPop .tp-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #thickPop button.tp-val, #thickPop button.tp-bake, #thickPop form button { background: #2a2e35; color: #ffd43b; border: 1px solid #ffd43b66; border-radius: 6px; padding: 2px 8px; font: inherit; cursor: pointer; }
+    #thickPop .tp-form { margin-top: 6px; display: flex; gap: 6px; }
+    #thickPop .tp-form input { background: #0e1013; color: #fff; border: 1px solid #ffd43b88; border-radius: 6px; padding: 2px 6px; font: inherit; }
     #ruler { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #ffd43b; }
     #ruler * { pointer-events: none; }
     #ruler .rl-band { fill: rgba(255, 212, 59, 0.16); stroke: rgba(255, 212, 59, 0.55); stroke-width: 1; }
@@ -1031,6 +1039,7 @@
     <label>emit <input type="range" id="p-emit" min="0" max="5" step="0.1" /><span id="v-emit"></span></label>
     <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
+    <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
     <label title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
@@ -1269,6 +1278,7 @@
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
+    import { thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
     import { toHtml, codeCss } from './src/md/markdown.js';
@@ -1623,11 +1633,44 @@
       if (storySkin && ui.render.mode === 'gpu' && gpu) objs = objs.filter((o) => !storySkin.names.has(o.name) && !isHole(o.inst));
       if (!skyShow.mine || !skyShow.iau) objs = objs.filter((o) => !o.skyLine || skyShow[o.skyLine]); // the sky switches
       let n = 0;
-      owners = objs.map((o) => ({ obj: o, start: n, end: (n += o.mesh.faces.length) }));
-      sceneParts = objs.map((o) => (scope.length && !inScope(o) && o !== editing ? dimmed(o.mesh) : o.mesh));
+      // what is shown of an object: its mesh made solid by its materials' thickness (src/thick.js); the one in Q: its own mesh
+      const made = objs.map((o) => (o === editing ? { mesh: o.mesh, src: null } : thickOf(o)));
+      owners = objs.map((o, k) => ({ obj: o, start: n, end: (n += made[k].mesh.faces.length), mesh: made[k].mesh, src: made[k].src }));
+      sceneParts = objs.map((o, k) => (scope.length && !inScope(o) && o !== editing ? dimmed(made[k].mesh) : made[k].mesh));
+      thickLines = null;
       scene = merge(nothing, ...sceneParts);
       placedVer++;
       workshopChanged();
+    };
+    // ---- Thickness (src/thick.js): an object's mesh made solid by its materials' `thick`; cached per mesh and palette
+    const thickCache = new WeakMap();
+    let thickSig = '';
+    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE).map((m) => `${m.name}:${m.thick ?? 0}`).join('|');
+    const thickOf = (o) => {
+      if (!o.mesh.edges?.length && !o.mesh.points?.length && !o.mesh.faces.some((f) => f.mat === NONE || paletteMap[f.mat]?.thick > 0)) return { mesh: o.mesh, src: null };
+      const had = thickCache.get(o.mesh);
+      if (had && had.sig === thickSig) return had;
+      const out = { ...thickMesh(o.mesh, paletteMap), sig: thickSig };
+      thickCache.set(o.mesh, out);
+      return out;
+    };
+    // the face of an object's own mesh that a face of the scene was made from (-1: a sphere or a cylinder of an edge or point)
+    const ownerOf = (obj) => owners.find((w) => w.obj === obj);
+    const localFace = (w, face) => (w ? (w.src ? (w.src[face - w.start] ?? -1) : face - w.start) : -1);
+    // the edges and points with a material but no thickness: lines and dots in the view (marks), per colour
+    let thickLines = null;
+    const thickMarks = () => {
+      if (!thickLines) {
+        const byColor = new Map(), dots = [];
+        for (const w of owners) {
+          if (!w.obj.mesh.edges?.length && !w.obj.mesh.points?.length) continue;
+          const lm = lineMarks(w.obj.mesh, paletteMap, { all: w.obj === editing });
+          for (const l of lm.lines) (byColor.get(l.color) ?? byColor.set(l.color, []).get(l.color)).push(l.pts);
+          dots.push(...lm.dots);
+        }
+        thickLines = { lines: [...byColor].map(([color, lines]) => ({ name: 'mat-lines', color, width: 2, opacity: 1, lines })), dots };
+      }
+      return thickLines;
     };
     const shifted = (mesh, d) => ({ ...mesh, positions: mesh.positions.map((q) => [q[0] + d[0], q[1] + d[1], q[2] + d[2]]) });
     // how far a flying prism still is from where it lands, as a fraction of its flight
@@ -3334,7 +3377,7 @@
         const verts = new Int32Array(total);
         ps.faces.forEach((f, i) => verts.set(f.v, start[i]));
         picker.ver++;
-        picker.owners.set(picker.ver, { map, list: owners.map((w) => ({ id: w.obj.id, mesh: w.obj.mesh, start: w.start, end: w.end })) });
+        picker.owners.set(picker.ver, { map, list: owners.map((w) => ({ id: w.obj.id, mesh: w.mesh, start: w.start, end: w.end })) });
         for (const v of picker.owners.keys()) if (v < picker.ver - 4) picker.owners.delete(v);
         picker.worker.postMessage({ type: 'scene', ver: picker.ver, pos, start, verts, cam: { ...cam } }, [pos.buffer, start.buffer, verts.buffer]);
         picker.sent = ps;
@@ -3350,7 +3393,7 @@
       if (L.ver === picker.ver) return { ...L.hit, face };
       // an answer for an older scene: still good for an object whose mesh is the same; its faces now start elsewhere
       const old = then.list.find((w) => face >= w.start && face < w.end);
-      const now = old && owners.find((w) => w.obj.id === old.id && w.obj.mesh === old.mesh);
+      const now = old && owners.find((w) => w.obj.id === old.id && w.mesh === old.mesh);
       return now ? { ...L.hit, face: now.start + (face - old.start) } : null;
     };
     if (typeof Worker !== 'undefined' && !new URLSearchParams(location.search).has('nopickworker')) startPicker();
@@ -3653,7 +3696,7 @@
       if (out.some((x) => !x.hole)) redraw(); // a scene turns: the next frame comes
       return out;
     };
-    const screenKey = (fi, o) => `${o?.id ?? ''}:${fi - (owners.find((w) => w.obj === o)?.start ?? 0)}`;
+    const screenKey = (fi, o) => `${o?.id ?? ''}:${localFace(ownerOf(o), fi)}`;
     const homography = (q, w, h) => {
       // maps (0,0) (w,0) (w,h) (0,h) onto the four points q (x, y): the 8 unknowns of a projective map, by Gaussian elimination
       const src = [[0, 0], [w, 0], [w, h], [0, h]];
@@ -3906,6 +3949,18 @@
       };
       const marks = [...skyMarks(), ...(fore.lines?.length ? [{ name: 'fore', color: '#9aa3ad', width: 1, opacity: 0.45, lines: fore.lines }] : []), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
       vvHooks.marks?.(marks, gcam);
+      // the edges and points with a material but no thickness: lines, and small crosses for the points (as big on screen anywhere)
+      const tm = thickMarks();
+      if (tm.lines.length) marks.push(...tm.lines);
+      if (tm.dots.length) {
+        const byColor = new Map();
+        for (const d of tm.dots) {
+          const r = Math.hypot(...d.at.map((c, i) => c - eye0[i])) * 0.006 / zoomNow;
+          const cross = [0, 1, 2].map((k) => [d.at.map((c, j) => c - (j === k ? r : 0)), d.at.map((c, j) => c + (j === k ? r : 0))]);
+          (byColor.get(d.color) ?? byColor.set(d.color, []).get(d.color)).push(...cross);
+        }
+        for (const [color, lines] of byColor) marks.push({ name: 'mat-dots', color, width: 3, opacity: 1, lines });
+      }
       if (planet) marks.push(planetEdges());
       lastMarks = marks;
       // four short 45° ticks in the corners round a middle (R px on screen), drawn with the marks
@@ -6916,6 +6971,8 @@
     // The material palette is data: { name, color, metal, rough, alpha, emit, soft } per entry (the built-in ones a little soft, 0.3). A face points at an entry by
     // name (`face.mat`), so editing an entry changes every face made of it. With a db the palette is the collection
     // "palette" (one document per material), so Claude can read and write it the same way.
+    // ∅: no material. A face, an edge or a point with it is not there (it is helper geometry, seen only in Q, faintly)
+    const NONE_MAT = { name: NONE, color: '#9aa3ad', metal: 0, rough: 1, alpha: 0.12, emit: 0, soft: 0 };
     const MATERIALS = [
       { name: 'plaster', color: '#e9e4d8', metal: 0, rough: 0.9, alpha: 1, emit: 0, soft: 0.3 },
       { name: 'sand', color: '#c9b79a', metal: 0, rough: 0.95, alpha: 1, emit: 0, soft: 0.3 },
@@ -6933,12 +6990,14 @@
       { name: 'lacquer-blue', color: '#2257b8', metal: 0.15, rough: 0.12, alpha: 1, emit: 0, soft: 0.3 },
       { name: 'lamp', color: '#ffd36b', metal: 0, rough: 0.5, alpha: 1, emit: 1, soft: 0.3 },
       { name: 'monitor', color: '#101418', metal: 0.1, rough: 0.3, alpha: 1, emit: 0.3, soft: 0.3, url: 'https://example.com' },
+      NONE_MAT,
     ];
     let materials = MATERIALS.map((m) => ({ ...m }));
-    const toMap = () => Object.fromEntries(materials.map(({ name, ...m }) => [name, m]));
+    const toMap = () => (materials.some((m) => m.name === NONE) || materials.push({ ...NONE_MAT }), Object.fromEntries(materials.map(({ name, ...m }) => [name, m])));
     let paletteMap = toMap(); // what the renderers get: a NEW object on every change, so they rebuild
     const syncPalette = () => {
       paletteMap = toMap();
+      thickSig = thickSigNow();
       rebuild();
       redraw();
     };
@@ -6972,11 +7031,35 @@
         document.getElementById(`p-${k}`).value = m[k] ?? 0;
         document.getElementById(`v-${k}`).textContent = (m[k] ?? 0).toFixed(2);
       }
+      document.getElementById('p-thick').value = thickToSlider(m.thick ?? 0);
+      if (document.activeElement !== document.getElementById('t-thick')) document.getElementById('t-thick').value = m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : '';
       document.getElementById('p-url').value = m.url ?? m.scene ?? m.image ?? '';
       const procSel = document.getElementById('p-proc');
       if (!procSel.options.length) procSel.innerHTML = ['--', ...PROCEDURALS].map((k) => `<option value="${k}">${k}</option>`).join('');
       procSel.value = m.procedural?.kind ?? '--';
     };
+    // the wall thickness (metres): the slider (logarithmic) or a length typed in; 0: none
+    const setThick = (m, t) => {
+      if (t > 0) m.thick = t;
+      else delete m.thick;
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      redraw();
+    };
+    document.getElementById('p-thick').addEventListener('input', (e) => {
+      const m = materials[ui.paint.current];
+      const t = sliderToThick(Number(e.target.value));
+      document.getElementById('t-thick').value = t > 0 ? lengthText(t).replace(/\s+/g, '') : '';
+      setThick(m, t);
+    });
+    document.getElementById('t-thick').addEventListener('change', (e) => {
+      const t = parseLength(e.target.value.trim() === '' ? '0' : e.target.value);
+      if (t === null) return void (e.target.value = '');
+      setThick(materials[ui.paint.current], t);
+      document.getElementById('p-thick').value = thickToSlider(t);
+    });
+    document.getElementById('t-thick').addEventListener('keydown', (e) => e.stopPropagation()); // (typing a length is not a command)
     document.getElementById('p-proc').addEventListener('change', (e) => {
       const m = materials[ui.paint.current];
       const k = e.target.value;
@@ -7519,12 +7602,13 @@
     pickBtn.addEventListener('click', () => armPick(!picking));
     const paintFaces = (obj, faces) => {
       const m = materials[ui.paint.current];
-      const base = owners.find((o) => o.obj === obj).start;
+      const w = ownerOf(obj);
+      const local = faces && new Set([...faces].map((f) => localFace(w, f)));
       const before = obj.mesh;
       const inst0 = obj.inst;
       if (obj.inst) delete obj.inst; // (a painted instance is a model of its own: the others keep the prototype)
       history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
-      change(obj, { ...obj.mesh, faces: obj.mesh.faces.map((f, i) => (!faces || faces.has(i + base) ? { ...f, color: m.color, mat: m.name } : f)) });
+      change(obj, { ...obj.mesh, faces: obj.mesh.faces.map((f, i) => (!faces || local.has(i) ? { ...f, color: m.color, mat: m.name } : f)) });
       redraw();
     };
     // /: only the model under the cross stays in the picture; / again brings the whole scene back.
@@ -7570,9 +7654,8 @@
     const scrub = () => {
       if (!hit || !paintArmed()) return;
       const obj = owner(hit.face);
-      const base = owners.find((o) => o.obj === obj)?.start;
-      if (!obj || base === undefined) return;
-      const i = hit.face - base;
+      const i = localFace(ownerOf(obj), hit.face);
+      if (!obj || i < 0) return;
       const f = obj.mesh.faces[i];
       const m = materials[ui.paint.current];
       if (!f || (f.color === m.color && f.mat === m.name)) return;
@@ -10535,6 +10618,7 @@
       smooth: { run: () => toggleSmooth(), once: true },
       studio: { run: () => toggleStudio(), once: true },
       ruler: { run: () => toggleRuler(), once: true, plain: true },
+      thick: { run: () => thickKey(), plain: true },
       light: { run: () => turnLight() },
       target: { run: () => travelTo(), once: true },
       gizmo: { run: () => toggleGizmo(), once: true },
@@ -10547,7 +10631,7 @@
       orbit: { run: () => toggleOrbit(), once: true, plain: true },
       find: { run: () => openFind(), once: true, plain: true },
     };
-    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'ruler', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
+    const KEYMAP = { '?': 'help', z: 'zen', '/': 'isolate', p: 'palette', 7: 'scene', 9: 'view', i: 'pick', c: 'filmic', n: 'smooth', k: 'ruler', ',': 'thick', l: 'light', t: 'target', o: 'pickable', 0: 'orbit', 'ö': 'orbit', h: 'human', e: 'clean', u: 'undo', Backspace: 'undo', j: 'pose', Enter: 'find' };
     const bindKey = (key, action) => (action ? (KEYMAP[key] = action) : delete KEYMAP[key]);
 
     // ---- Games (format '3draft-game', examples/*.game.json): a universe scene loaded as usual (the starship flies through it)
@@ -11356,6 +11440,7 @@
       const base = owners.find((o) => o.obj === obj)?.start;
       if (base === undefined) return;
       let faces = null;
+      if (editing && (sel.kind === 'vertex' || sel.kind === 'edge') && sel.items.length) return paintElements(obj, sel.kind, sel.items);
       if (editing && sel.kind === 'face' && sel.items.length) {
         const keys = new Set(sel.items.map((k) => k.join(',')));
         faces = new Set();
@@ -11410,6 +11495,7 @@
           <label>sat <input type="range" data-hsv="s" min="0" max="1" step="0.01" value="${c.s.toFixed(2)}"><span>${c.s.toFixed(2)}</span></label>
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
+          <label class="mthick" title="wall thickness: 1 mm … 100 000 km, or typed (2cm, 0.5m, 50000km; 0: none)">wall <input type="range" data-thick min="0" max="1" step="0.001" value="${thickToSlider(m.thick ?? 0)}"><input type="text" data-thicktxt size="6" spellcheck="false" placeholder="0" value="${m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : ''}"></label>
           <label class="mproc">shader <select data-procsel>${['--', ...PROCEDURALS].map((k) => `<option value="${k}"${(m.procedural?.kind ?? '--') === k ? ' selected' : ''}>${k}</option>`).join('')}</select><span></span></label>
           ${m.procedural ? [['seed', 0, 99, 1], VOLUME_PROCEDURALS.includes(m.procedural.kind) ? ['scale', 0.02, VOL_SCALE_MAX, 0.005] : ['scale', 0.02, 2, 0.01], ['amount', 0, 1, 0.01]].map(([k, lo, hi, st]) => { const v = m.procedural[k] ?? PROCEDURAL_DEFAULTS[k]; return `<label>${k} <input type="range" data-pp="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${k === 'seed' ? v : Number(v).toFixed(k === 'scale' ? 3 : 2)}</span></label>`; }).join('') : ''}`;
       }
@@ -11449,6 +11535,15 @@
       const el = e.target;
       const m = materials[ui.paint.current];
       if (!m || !(el instanceof HTMLInputElement)) return;
+      if (el.dataset.thicktxt !== undefined) return; // (a length typed: on change)
+      if (el.dataset.thick !== undefined) {
+        const t = sliderToThick(Number(el.value));
+        el.nextElementSibling.value = t > 0 ? lengthText(t).replace(/\s+/g, '') : '';
+        if (t > 0) m.thick = t;
+        else delete m.thick;
+        saveMaterial(m);
+        return matEditAfter(m);
+      }
       const v = Number(el.value);
       el.nextElementSibling.textContent = el.dataset.hsv === 'h' || el.dataset.pp === 'seed' ? String(v) : v.toFixed(el.dataset.pp === 'scale' ? 3 : 2);
       if (el.dataset.prop) m[el.dataset.prop] = v;
@@ -11463,9 +11558,19 @@
       }
       matEditAfter(m);
     });
+    matEditEl.addEventListener('keydown', (e) => e.target?.dataset?.thicktxt !== undefined && e.stopPropagation(), true); // (typing a length)
     matEditEl.addEventListener('change', (e) => {
       const m = materials[ui.paint.current];
       if (!m) return;
+      if (e.target?.dataset?.thicktxt !== undefined) {
+        const t = parseLength(e.target.value.trim() === '' ? '0' : e.target.value);
+        if (t === null) return void (e.target.value = m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : '');
+        if (t > 0) m.thick = t;
+        else delete m.thick;
+        e.target.previousElementSibling.value = thickToSlider(t);
+        saveMaterial(m);
+        return matEditAfter(m);
+      }
       // the shader (a procedural surface), or -- : the plain material
       if (e.target instanceof HTMLSelectElement && e.target.dataset.procsel !== undefined) {
         const k = e.target.value;
@@ -12948,6 +13053,221 @@
       e.stopImmediatePropagation();
       rulerOff();
     }, true);
+    // ---- , : wall thickness (src/thick.js). Thickness belongs to a material ("wood · 2 cm"): a face with it is a wall that
+    // thick (a closed mesh grows inward), an edge a rod, a point a ball. Outside Q, , puts a pipette on the surface under the
+    // cross: its material, its colour, its thickness (0: none); a click on them opens a field: a thickness for a material that has
+    // one changes it (wherever it is used), for one that has none makes a thick copy of it for the faces of that object that had
+    // it. bake: the object's solid as plain geometry. In Q, , gives the selection (points, edges or faces, by the mode; nothing
+    // selected: the face under the cross) a thickness, , , the whole mesh. Esc or , again closes the field.
+    const thickPop = Object.assign(document.createElement('div'), { id: 'thickPop', hidden: true });
+    thickPop.setAttribute('role', 'dialog');
+    document.body.append(thickPop);
+    let thickPopAt = null; // the world point it is pinned to (the pipette), or null (fixed on the screen)
+    let lastComma = 0;
+    const thickClose = () => ((thickPop.hidden = true), (thickPopAt = null), stage.focus?.({ preventScroll: true }));
+    const thickPlace = () => {
+      if (thickPop.hidden) return;
+      const s = thickPopAt && ggScreen(thickPopAt);
+      if (thickPopAt && !s) return void (thickPop.style.visibility = 'hidden');
+      thickPop.style.visibility = '';
+      const x = s ? s.x : innerWidth / 2, y = s ? s.y : innerHeight / 2;
+      thickPop.style.left = `${Math.max(8, Math.min(innerWidth - thickPop.offsetWidth - 8, x + 14))}px`;
+      thickPop.style.top = `${Math.max(8, Math.min(innerHeight - thickPop.offsetHeight - 8, y - thickPop.offsetHeight - 10))}px`;
+    };
+    (function thickFollow() {
+      thickPlace();
+      requestAnimationFrame(thickFollow);
+    })();
+    // the material m with thickness t: an existing one if there is (its thin original, or a sibling "· t"), else a new copy
+    const thickVariant = (m, t) => {
+      const baseName = m.thick > 0 ? (m.base ?? m.name) : m.name;
+      const base = materials.find((x) => x.name === baseName) ?? m;
+      if (!(t > 0)) {
+        const thin = materials.find((x) => x.name === baseName && !(x.thick > 0));
+        if (thin) return thin;
+        const { thick: _t, base: _b, ...rest } = base;
+        let name = `${baseName} solid`;
+        for (let n = 2; materials.some((x) => x.name === name); n++) name = `${baseName} solid ${n}`;
+        const made = { ...rest, name };
+        materials.push(made);
+        saveMaterial(made);
+        return made;
+      }
+      const had = materials.find((x) => x.thick === t && (x.base === baseName || x.name === baseName));
+      if (had) return had;
+      let name = `${baseName} · ${lengthText(t)}`;
+      for (let n = 2; materials.some((x) => x.name === name); n++) name = `${baseName} · ${lengthText(t)} ${n}`;
+      const { thick: _t, base: _b, ...rest } = base;
+      const made = { ...rest, name, thick: t, base: baseName };
+      materials.push(made);
+      saveMaterial(made);
+      return made;
+    };
+    // the field: a colour chip, the material's name, the thickness; a click on the chip or the number opens the input
+    const thickAsk = ({ color, name, value, title, at, bake, onSet }) => {
+      thickPopAt = at ?? null;
+      thickPop.innerHTML = `<div class="tp-head">${title}</div><div class="tp-row"><button type="button" class="tp-chip" style="--c:${color}" title="set the thickness of ${name}"></button><span class="tp-name"></span><button type="button" class="tp-val" title="set the thickness">${value > 0 ? lengthText(value) : '0'}</button>${bake ? '<button type="button" class="tp-bake" title="bake: this object\'s solid as plain geometry (its thickness is no longer a parameter)">bake</button>' : ''}</div><form class="tp-form" hidden><input type="text" size="9" spellcheck="false" aria-label="thickness: 2cm, 0.5m, 50000km (0: none)" placeholder="2cm, 0.5m, 0"><button type="submit">ok</button></form>`;
+      thickPop.querySelector('.tp-name').textContent = name;
+      const form = thickPop.querySelector('.tp-form');
+      const input = form.querySelector('input');
+      const open = () => ((form.hidden = false), (input.value = value > 0 ? lengthText(value).replace(/\s+/g, '') : ''), input.focus(), input.select());
+      thickPop.querySelector('.tp-chip').addEventListener('click', open);
+      thickPop.querySelector('.tp-val').addEventListener('click', open);
+      thickPop.querySelector('.tp-bake')?.addEventListener('click', () => (bake(), thickClose()));
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const t = parseLength(input.value.trim() === '' ? '0' : input.value);
+        if (t === null) return void (input.setCustomValidity('a length: 2cm, 0.5m, 50000km, 0'), input.reportValidity());
+        onSet(t);
+        thickClose();
+      });
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') (e.preventDefault(), thickClose());
+      });
+      thickPop.hidden = false;
+      thickPlace();
+      return open;
+    };
+    // the faces of a mesh given thickness t over their own materials (null: all of them); the edges and points likewise
+    const thickFaces = (mesh, idx, t) => ({
+      ...mesh,
+      faces: mesh.faces.map((f, i) => {
+        if (idx && !idx.has(i)) return f;
+        if (f.mat === NONE) return f;
+        const m = materials.find((x) => x.name === f.mat) ?? materials[ui.paint.current];
+        const v = thickVariant(m, t);
+        return { ...f, mat: v.name, color: v.color };
+      }),
+    });
+    const bakeObj = (obj) => {
+      if (isFixed(obj)) return fixedNote(obj);
+      const solid = (name) => {
+        const m = materials.find((x) => x.name === name);
+        return m ? thickVariant(m, 0).name : name;
+      };
+      const before = obj.mesh, inst0 = obj.inst;
+      const baked = bakeThick(obj.mesh, paletteMap, solid);
+      if (obj.inst) delete obj.inst;
+      history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
+      syncPalette();
+      change(obj, baked);
+      redraw();
+      noteObj(`${obj.name}: baked, ${baked.faces.length} faces`);
+    };
+    // outside Q: the pipette
+    const thickPipette = () => {
+      if (!hit) return noteObj('aim the cross at a surface: , shows its material and thickness');
+      const obj = owner(hit.face);
+      if (!obj) return;
+      const face = scene.faces[hit.face];
+      const m = materials.find((x) => x.name === face?.mat);
+      const t = m?.thick > 0 ? m.thick : 0;
+      const open = thickAsk({
+        title: `${obj.name}${m?.base ? ` · ${m.base}` : ''}`,
+        color: m?.color ?? face?.color ?? '#c8c8c8',
+        name: m?.name ?? face?.color ?? 'no material',
+        value: t,
+        at: [...hit.point],
+        bake: needsThick(obj.mesh, paletteMap) && !viewOnly ? () => bakeObj(obj) : null,
+        onSet: (v) => {
+          if (viewOnly) return;
+          if (t > 0 && m) {
+            // a thick material: its thickness changes wherever it is used
+            const was = m.thick;
+            history.push(() => ((m.thick = was), saveMaterial(m), syncPalette(), redraw()));
+            if (v > 0) m.thick = v;
+            else delete m.thick;
+            saveMaterial(m);
+            syncPalette();
+            redraw();
+            return noteObj(`${m.name}: ${v > 0 ? lengthText(v) : 'no thickness'} wherever it is used`);
+          }
+          if (!(v > 0)) return;
+          if (isFixed(obj)) return fixedNote(obj);
+          // a thin one: a thick copy of it, for this object's faces that had it
+          const name = face?.mat;
+          const idx = new Set(obj.mesh.faces.flatMap((f, i) => ((name !== undefined ? f.mat === name : f.color === face?.color) ? [i] : [])));
+          const before = obj.mesh, inst0 = obj.inst;
+          if (obj.inst) delete obj.inst;
+          history.push(() => has(obj) && (change(obj, before), inst0 && ((live(obj) ?? obj).inst = inst0)));
+          const next = thickFaces(obj.mesh, idx, v);
+          syncPalette();
+          change(obj, next);
+          redraw();
+          noteObj(`${obj.name}: ${idx.size} face${idx.size === 1 ? '' : 's'} ${lengthText(v)} thick (${next.faces[[...idx][0]]?.mat})`);
+        },
+      });
+      return open;
+    };
+    // in Q: the selection, or with , , the whole mesh
+    const thickInQ = (whole) => {
+      const obj = editing;
+      const mesh = obj.mesh;
+      const kind = sel.items.length && !whole ? sel.kind : ui.edit.mode === 'vertex' || ui.edit.mode === 'edge' ? ui.edit.mode : 'face';
+      let items;
+      if (whole) items = kind === 'vertex' ? mesh.positions.map((_, i) => i) : kind === 'edge' ? faceEdges(mesh) : mesh.faces.map((_, i) => i);
+      else if (sel.items.length) {
+        if (kind === 'face') {
+          const keys = new Set(sel.items.map((k) => k.join(',')));
+          items = mesh.faces.flatMap((f, i) => (keys.has(faceKey(f).join(',')) ? [i] : []));
+        } else items = sel.items;
+      } else {
+        const w = ownerOf(obj);
+        const fi = hit && owner(hit.face) === obj ? localFace(w, hit.face) : -1;
+        items = fi >= 0 ? [fi] : [];
+      }
+      if (!items.length) return noteEdit('select points (1), edges (2) or faces (3), or aim at a face: , gives them a thickness; , , the whole mesh');
+      const first = kind === 'vertex' ? mesh.points?.find((p) => p.v === items[0])?.mat : kind === 'edge' ? mesh.edges?.find((e) => edgeKey(...e.v) === edgeKey(...items[0]))?.mat : mesh.faces[items[0]]?.mat;
+      const m = materials.find((x) => x.name === first) ?? materials[ui.paint.current];
+      const what = `${items.length} ${kind === 'vertex' ? 'point' : kind === 'edge' ? 'edge' : 'face'}${items.length === 1 ? '' : 's'}${whole ? ' (all)' : ''}`;
+      const open = thickAsk({
+        title: `${obj.name}: ${what}`,
+        color: m.color,
+        name: m.name,
+        value: m.thick > 0 ? m.thick : 0,
+        at: null,
+        onSet: (v) => {
+          if (isFixed(obj)) return fixedNote(obj);
+          const before = obj.mesh;
+          history.push(() => has(obj) && change(obj, before));
+          // points and edges take the thickness over their own material, or the palette's when they have none
+          const matOf = (name) => thickVariant(materials.find((x) => x.name === name && name !== NONE) ?? materials[ui.paint.current], v).name;
+          const next = kind === 'face' ? thickFaces(mesh, new Set(items), v) : setElementMats(mesh, kind, items, matOf);
+          syncPalette();
+          change(obj, next);
+          redraw();
+          noteEdit(`${what}: ${v > 0 ? lengthText(v) : 'no thickness'}`);
+        },
+      });
+      open();
+    };
+    const thickKey = () => {
+      if (viewOnly && editing) return;
+      const now = performance.now();
+      const twice = now - lastComma < 400;
+      lastComma = now;
+      if (!thickPop.hidden && !twice) return thickClose(); // (, again closes it)
+      if (editing) return thickInQ(twice);
+      thickPipette();
+    };
+    // Esc closes the field before anything else Esc does
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || thickPop.hidden) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      thickClose();
+    }, true);
+    // the HUD's and the palette's paint in Q on points and edges: their material (∅: none)
+    const paintElements = (obj, kind, items) => {
+      const m = materials[ui.paint.current];
+      const before = obj.mesh;
+      history.push(() => has(obj) && change(obj, before));
+      change(obj, setElementMats(obj.mesh, kind, items, () => m.name));
+      redraw();
+      noteEdit(`${items.length} ${kind === 'vertex' ? 'point' : 'edge'}${items.length === 1 ? '' : 's'}: ${m.name === NONE ? 'no material' : m.name}`);
+    };
+    globalThis.__thick = { key: thickKey, variant: (name, t) => thickVariant(materials.find((x) => x.name === name), t).name, pop: () => (thickPop.hidden ? null : thickPop.textContent) }; // (the tests)
     // \ (ű on a Hungarian keyboard): the other gizmo; with the free one out, x y z lock the dot's move to that axis (again: free)
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '') || e.target?.isContentEditable) return;
@@ -13753,6 +14073,7 @@
       j: { cap: 'J', sub: 'pose', cat: 'red', text: 'Pose mode on the figure under the cross (or the target): 1 rest, 2 T, 3 wave, 4 sit, 5 phone, 6 walk, 7 run; Enter keeps the pose (one U takes it back), J or Esc leaves and the figure goes back as it was.' },
       h: { cap: 'H', sub: 'human', cat: 'red', text: 'Shift+H: a random human on the surface under the cross (in front of the camera over empty space), with the standing gg gizmo on it to put it where it goes (with or without the HUD); Ctrl+D then puts another random human beside it.' },
       ';': { cap: ';', sub: 'freeze', title: '; (é on a Hungarian keyboard)', cat: 'teal', text: 'Freeze: everything that moves stands still (flying, orbiting, dragging the view), so the cursor can work. The speed is kept; the key again carries on with it.' },
+      ',': { cap: ',', sub: 'wall', cat: 'teal', text: 'Wall thickness: a pipette on the surface under the cross shows its material and thickness (0: none); a click on them sets it (a thin material gets a thick copy, "wood · 2 cm"; a thick one changes wherever it is used); bake makes the object plain geometry.', edit: 'Wall thickness for the selection (points: balls, edges: rods, faces: walls; nothing selected: the face under the cross); , , for the whole mesh.' },
       k: { cap: 'K', sub: 'ruler', cat: 'teal', text: 'Ruler: a measuring rod from the surface under the cross; drag an end and it sticks to the surface under the pointer (off the surfaces it moves across the view), drag the rod to move it. Its scale and length always face you. With a target (T) the target\'s size along x, y and z shows too. K or Esc puts it away.' },
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
       enter: { cap: 'Enter', sub: 'find', cat: 'teal', w: 2.2, title: 'Enter', text: 'Find: a box in the middle of the screen, type a name, Enter targets it. / starts a command: /l (load) searches the scene list.', edit: 'Saw: cuts along the marked plane. Shift+Enter: the find / command box in the edit mode too.' },
@@ -13928,7 +14249,7 @@
     // the scene as a file. Instances that are still instances (fitInst) are written as scene format v2: the shape once in
     // `prototypes`, one short record per object; { plain: true } writes every object as a mesh (v1, for the workshop's MCP).
     const sceneFile = (name, { plain = false } = {}) => {
-      const used = new Set(allObjects().flatMap((o) => o.mesh.faces.map((f) => f.mat)).filter(Boolean));
+      const used = new Set(allObjects().flatMap((o) => [...o.mesh.faces, ...(o.mesh.edges ?? []), ...(o.mesh.points ?? [])].map((f) => f.mat)).filter(Boolean));
       const protos = new Map(); // key -> prototype
       const instOut = (o) => {
         const i = o.inst;
@@ -15118,6 +15439,7 @@
         gizmo: () => gg && { ids: [...gg.ids], free: Boolean(gg.free), tool: gg.tool, alt: ggAltSticky, handles: ggHandles.map((h) => ({ kind: h.kind, k: h.k, pts: h.pts })) }, // the gg gizmo's handles on screen (page pixels)
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
+        thick: () => ({ sceneFaces: scene.faces.length, pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
