@@ -15476,7 +15476,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];

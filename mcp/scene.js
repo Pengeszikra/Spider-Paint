@@ -9,6 +9,7 @@ import { resolve, relative, isAbsolute, extname } from 'node:path';
 import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
 import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
+import { thickMesh, bakeThick, setElementMats, edgeKey, NONE, parseLength, lengthText, THICK_MAX } from '../src/thick.js';
 import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, validGroupName, groupNames, groupPathOf, groupInto, groupWithout, groupRenamed, groupTree } from '../src/groups.js';
 
 export class ToolError extends Error {}
@@ -39,8 +40,18 @@ const materialOf = (m) => {
   const n = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
   const p = m.procedural;
   const proc = p && PROCEDURALS.includes(p.kind) ? { procedural: { kind: p.kind, seed: Math.round(n(p.seed, 0, 16777215, 1)), scale: n(p.scale, 1e-4, 1e6, 0.25), amount: n(p.amount, 0, 1, 0.5), ...(p.edge !== undefined ? { edge: n(p.edge, 0, 1e6, 0.05) } : {}) } } : {};
-  return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}), ...proc };
+  const thick = typeof m.thick === 'number' && Number.isFinite(m.thick) && m.thick > 0 ? { thick: Math.min(m.thick, THICK_MAX), ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}) } : {};
+  return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}), ...proc, ...thick };
 };
+// a thickness: metres as a number, or a length text ("2cm", "0.5 m", "50000km"); 0: none
+const thicknessOf = (v, what = 'thickness') => {
+  const t = typeof v === 'number' ? (Number.isFinite(v) && v >= 0 ? v : null) : typeof v === 'string' ? parseLength(v) : null;
+  if (t === null) fail(`${what}: a length in metres (0.02) or a text such as "2cm", "0.5m", "50000km"; 0: none`);
+  if (t > THICK_MAX) fail(`${what}: at most ${lengthText(THICK_MAX)}`);
+  return t;
+};
+// the "no material" state: faces made of it are not there (a thin construction face, a frame of edges)
+const NONE_MATERIAL = { name: NONE, color: '#9aa3ad', metal: 0, rough: 1, alpha: 0.12, emit: 0, soft: 0 };
 const number = (v, what, { min = -Infinity, max = Infinity, fallback } = {}) => {
   if (v === undefined) return fallback ?? fail(`${what} is required`);
   if (!isNum(v) || v < min || v > max) fail(`${what} must be a number between ${min} and ${max}`);
@@ -48,10 +59,10 @@ const number = (v, what, { min = -Infinity, max = Infinity, fallback } = {}) => 
 };
 
 /** Validates raw mesh data from a client: positions [[x,y,z]], faces [{ v: [indices], color? }]. */
-const parseMesh = (positions, faces, fallbackColor) => {
-  if (!Array.isArray(positions) || positions.length < 3) fail('positions must be a list of at least 3 [x, y, z] points');
+const parseMesh = (positions, faces, fallbackColor, { allowEmpty = false } = {}) => {
+  if (!Array.isArray(positions) || positions.length < (allowEmpty ? 1 : 3)) fail('positions must be a list of at least 3 [x, y, z] points');
   positions.forEach((p, i) => vec3(p, `positions[${i}]`));
-  if (!Array.isArray(faces) || !faces.length) fail('faces must be a non-empty list of { v: [indices], color? }');
+  if (!Array.isArray(faces) || (!faces.length && !allowEmpty)) fail('faces must be a non-empty list of { v: [indices], color? }');
   const out = faces.map((f, i) => {
     const v = f?.v;
     if (!Array.isArray(v) || v.length < 3) fail(`faces[${i}].v needs at least 3 vertex indices`);
@@ -236,11 +247,32 @@ export const createScene = () => {
   let sceneView = null;
   // the palette: the built-in materials (the viewer's starting ones) and the ones made with the material step; a face names one
   // (`mat`) and keeps its colour as the fallback; the scene file carries the materials its faces use
-  const materials = new Map(BUILTIN_MATERIALS.map((m) => [m.name, { ...m }]));
+  const materials = new Map([...BUILTIN_MATERIALS, NONE_MATERIAL].map((m) => [m.name, { ...m }]));
   const matNamed = (v, what = 'mat') => {
     if (typeof v !== 'string' || !materials.has(v)) fail(`${what}: no material "${v}" in the palette (${[...materials.keys()].join(', ')}); make it with the material step`);
     return materials.get(v);
   };
+  // a material with thickness t (as the viewer's , key): the one already there, or a copy "<base> · 2 cm"; t 0: the thin one
+  const thickVariant = (m, t) => {
+    const baseName = m.thick > 0 ? m.base ?? m.name : m.name;
+    const base = materials.get(baseName) ?? m;
+    const plain = (({ thick: _t, base: _b, ...rest }) => rest)(base);
+    if (!(t > 0)) {
+      if (materials.has(baseName) && !(materials.get(baseName).thick > 0)) return materials.get(baseName);
+      let n = `${baseName} solid`;
+      for (let k = 2; materials.has(n); k++) n = `${baseName} solid ${k}`;
+      materials.set(n, { ...plain, name: n });
+      return materials.get(n);
+    }
+    if (m.thick === t) return m;
+    const had = [...materials.values()].find((x) => x.thick === t && (x.base === baseName || x.name === baseName));
+    if (had) return had;
+    let n = `${baseName} · ${lengthText(t)}`;
+    for (let k = 2; materials.has(n); k++) n = `${baseName} · ${lengthText(t)} ${k}`;
+    materials.set(n, { ...plain, name: n, thick: t, base: baseName });
+    return materials.get(n);
+  };
+  const solidOf = (mesh) => thickMesh(mesh, paletteMap()).mesh;
   // every face of a mesh in one material (or one plain colour when no material is given)
   const surfaced = (mesh, mat, col) => {
     if (mat === undefined) return col === undefined ? mesh : { ...mesh, faces: mesh.faces.map((f) => ({ ...f, color: color(col) })) };
@@ -249,7 +281,7 @@ export const createScene = () => {
   };
   const paletteUsed = () => {
     const used = new Set();
-    for (const mesh of objects.values()) for (const f of mesh.faces) if (f.mat) used.add(f.mat);
+    for (const mesh of objects.values()) for (const f of [...mesh.faces, ...(mesh.edges ?? []), ...(mesh.points ?? [])]) if (f.mat) used.add(f.mat);
     for (const proto of protos.values()) for (const f of proto.faces) if (f.mat) used.add(f.mat);
     const out = new Map();
     for (const n of used) if (materials.has(n)) out.set(n, { ...materials.get(n) });
@@ -464,13 +496,15 @@ export const createScene = () => {
     },
     {
       name: 'add_mesh',
-      description: 'Add a raw mesh: `positions` [[x,y,z],...] and `faces` [{ v: [indices], color }]. Each face must be planar, convex and listed COUNTER-CLOCKWISE seen from outside (right-hand rule: the normal points out). Run inspect afterwards.',
+      description: `Add a raw mesh: \`positions\` [[x,y,z],...] and \`faces\` [{ v: [indices], color }]. Each face must be planar, convex and listed COUNTER-CLOCKWISE seen from outside (right-hand rule: the normal points out). \`edges\` [{ v: [i, j], mat }] and \`points\` [{ v: i, mat }] give lines and points a material: with a thickness (the material step) an edge is a rod of that diameter, a point a ball (a frame, a molecule, a planet as one point of 50000km); faces in "${NONE}" are not there, so a frame needs no faces (faces may then be empty). Run inspect afterwards.`,
       inputSchema: {
         type: 'object',
         properties: {
           name: nameSchema,
           positions: { type: 'array', items: vec3Schema },
           faces: { type: 'array', items: { type: 'object', properties: { v: { type: 'array', items: { type: 'integer' }, minItems: 3 }, mat: matSchema, color: colorSchema }, required: ['v'] } },
+          edges: { type: 'array', description: 'lines with a material (a rod when it has a thickness)', items: { type: 'object', properties: { v: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }, mat: matSchema }, required: ['v', 'mat'] } },
+          points: { type: 'array', description: 'points with a material (a ball when it has a thickness)', items: { type: 'object', properties: { v: { type: 'integer' }, mat: matSchema }, required: ['v', 'mat'] } },
           mat: { ...matSchema, description: 'Default material for faces without a mat or a color of their own.' },
           color: { ...colorSchema, description: 'Default color for faces without one.' },
           asset: { type: 'object', description: 'where the mesh came from (an imported model): { source, id, name, url, license, author }; saved with the object, its copies inherit it' },
@@ -479,7 +513,27 @@ export const createScene = () => {
         required: ['name', 'positions', 'faces'],
       },
       run: (a) => {
-        const mesh = parseMesh(a.positions, a.faces, color(a.color));
+        const lines = Array.isArray(a.edges) && a.edges.length, dots = Array.isArray(a.points) && a.points.length;
+        const mesh = parseMesh(a.positions, a.faces?.length || !(lines || dots) ? a.faces : [], color(a.color), { allowEmpty: true });
+        const idx = (k, what) => (Number.isInteger(k) && k >= 0 && k < mesh.positions.length ? k : fail(`${what}: index ${k}, but there are ${mesh.positions.length} positions`));
+        if (a.edges !== undefined && !Array.isArray(a.edges)) fail('edges: a list of { v: [i, j], mat }');
+        if (a.points !== undefined && !Array.isArray(a.points)) fail('points: a list of { v: i, mat }');
+        const ends = new Map(), dotAt = new Map();
+        (a.edges ?? []).forEach((e, i) => {
+          if (!Array.isArray(e?.v) || e.v.length !== 2) fail(`edges[${i}].v: two vertex indices`);
+          const [p, q] = e.v.map((k) => idx(k, `edges[${i}].v`));
+          if (p === q) fail(`edges[${i}]: the two ends are the same point`);
+          const m = matNamed(e.mat, `edges[${i}].mat`);
+          if (m.name !== NONE) ends.set(edgeKey(p, q), { v: [p, q], mat: m.name });
+        });
+        (a.points ?? []).forEach((d, i) => {
+          const m = matNamed(d?.mat, `points[${i}].mat`);
+          const k = idx(d?.v, `points[${i}].v`);
+          if (m.name !== NONE) dotAt.set(k, { v: k, mat: m.name });
+        });
+        if (!mesh.faces.length && !ends.size && !dotAt.size) fail('faces must be a non-empty list of { v: [indices], color? } (or give edges / points with materials)');
+        if (ends.size) mesh.edges = [...ends.values()];
+        if (dotAt.size) mesh.points = [...dotAt.values()];
         if (assetOf(a.asset)) assets.set(name(a.name), assetOf(a.asset));
         else assets.delete(a.name);
         const own = (i) => a.faces[i]?.mat ?? (a.faces[i]?.color === undefined ? a.mat : undefined);
@@ -1124,6 +1178,8 @@ export const createScene = () => {
             const l = Math.hypot(...n) || 1;
             return { i, v: f.v, ...(f.mat ? { mat: f.mat } : {}), color: f.color, center: rv(faceCenter(pts)), normal: rv(n.map((c) => c / l)) };
           }),
+          ...(mesh.edges?.length ? { edges: mesh.edges.map((e) => ({ v: e.v, mat: e.mat })) } : {}),
+          ...(mesh.points?.length ? { points: mesh.points.map((p) => ({ v: p.v, mat: p.mat })) } : {}),
         };
       },
     },
@@ -1219,23 +1275,95 @@ export const createScene = () => {
     },
     {
       name: 'material',
-      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light), procedural ({ kind: rust | marble | wood | granite | patina | worn | cloud | foliage, seed, scale: the features' size in model units, amount 0-1, edge: for rust and worn the width of the band along the model's edges in model units (worn: chipped paint on convex edges, grime in creases); cloud and foliage fill the object's volume instead of painting its surface: give it a box or a sphere where the cloud or the tree crown should be }: a surface computed per pixel by the GPU views, the colour, metal and rough above are its base; null removes it). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor.`,
-      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' }, edge: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
+      description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light), procedural ({ kind: rust | marble | wood | granite | patina | worn | cloud | foliage, seed, scale: the features' size in model units, amount 0-1, edge: for rust and worn the width of the band along the model's edges in model units (worn: chipped paint on convex edges, grime in creases); cloud and foliage fill the object's volume instead of painting its surface: give it a box or a sphere where the cloud or the tree crown should be }: a surface computed per pixel by the GPU views, the colour, metal and rough above are its base; null removes it). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. thickness: the material's wall thickness (metres, or "2cm", "0.5m", "50000km"; 0: none): every face made of it becomes a solid wall (on a closed mesh inward, on an open sheet centred), an edge made of it a rod with flat free ends and balls at the joints, a point made of it a ball of that diameter, all computed from the thin model, which stays editable (bake_thickness makes it plain geometry). The material "${NONE}" means no material: faces made of it are not there (a frame of rods, a construction face). Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor (or thicken).`,
+      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, thickness: { type: ['number', 'string'], description: 'wall thickness: metres (0.02) or "2cm", "0.5m", "50000km"; 0 removes it' }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' }, edge: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
       run: (a) => {
         name(a.name);
+        if (a.name === NONE && Object.keys(a).length > 1) fail(`"${NONE}" (no material) cannot be changed`);
         const keys = [...MATERIAL_KEYS, 'procedural'].filter((k) => a[k] !== undefined);
         const faces = () => [...objects.values()].reduce((n, m) => n + m.faces.filter((f) => f.mat === a.name).length, 0);
-        if (!keys.length && a.like === undefined) return { ...matNamed(a.name, 'name'), faces: faces() };
+        const thick = a.thickness === undefined ? undefined : thicknessOf(a.thickness);
+        if (!keys.length && a.like === undefined && thick === undefined) return { ...matNamed(a.name, 'name'), faces: faces() };
         if (a.color !== undefined) color(a.color);
         for (const k of keys.filter((k) => k !== 'color' && k !== 'procedural')) number(a[k], k, { min: 0, max: k === 'emit' ? 5 : 1 });
         if (a.procedural && !PROCEDURALS.includes(a.procedural.kind)) fail(`procedural.kind: one of ${PROCEDURALS.join(', ')}`);
         const base = a.like !== undefined ? matNamed(a.like, 'like') : materials.get(a.name) ?? { color: '#c8c8c8', metal: 0, rough: 0.7, alpha: 1, emit: 0 };
         const m = materialOf({ ...base, ...Object.fromEntries(keys.map((k) => [k, a[k]])), name: a.name });
         if (a.procedural === null) delete m.procedural;
+        if (thick === 0) (delete m.thick, delete m.base);
+        else if (thick !== undefined) m.thick = thick;
         materials.set(a.name, m);
         // the faces made of it keep its colour as their fallback (a viewer without the palette, the SVG)
         for (const [n, mesh] of objects) if (mesh.faces.some((f) => f.mat === a.name)) objects.set(n, { ...mesh, faces: mesh.faces.map((f) => (f.mat === a.name ? { ...f, color: m.color } : f)) });
         return { ...m, faces: faces() };
+      },
+    },
+    {
+      name: 'thicken',
+      description: `Give an object a wall thickness, as the viewer's , key: thickness (metres, or "2cm", "0.5m"; 0: thin again). faces [indices] (get_mesh; none given and no edges / points: every face): each face's material is swapped for its thick copy ("wood · 2 cm", made once and shared), so every face of one material with one thickness shares one material and the setter changes them all. edges [[i, j]...] and points [i...]: they get the material \`mat\` (default: the material of the object's first face) with that thickness: rods and balls; thickness 0 takes their material away. A closed mesh grows inward, an open sheet both ways; the thin model stays the one you edit (extrude_face, move_vertices), the solid is worked out from it. bake_thickness makes it plain geometry.`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: nameSchema,
+          thickness: { type: ['number', 'string'], description: 'metres (0.02) or "2cm", "0.5m", "50000km"; 0: none' },
+          faces: { type: 'array', items: { type: 'integer' }, description: 'face indices (get_mesh)' },
+          edges: { type: 'array', items: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }, description: 'edges as [i, j] vertex pairs' },
+          points: { type: 'array', items: { type: 'integer' }, description: 'vertex indices' },
+          mat: { ...matSchema, description: 'the material of the edges and points (default: the first face\'s)' },
+        },
+        required: ['name', 'thickness'],
+      },
+      run: (a) => {
+        const mesh = need(a.name);
+        const t = thicknessOf(a.thickness);
+        const n = mesh.positions.length;
+        const idx = (k, what) => (Number.isInteger(k) && k >= 0 && k < n ? k : fail(`${what}: index ${k}, but the object has ${n} points`));
+        const list = (v, what) => (v === undefined ? [] : Array.isArray(v) ? v : fail(`${what}: a list`));
+        const fs = list(a.faces, 'faces').map((k) => (Number.isInteger(k) && k >= 0 && k < mesh.faces.length ? k : fail(`faces: index ${k}, but the object has ${mesh.faces.length} faces`)));
+        const es = list(a.edges, 'edges').map((e, i) => (Array.isArray(e) && e.length === 2 ? e.map((k) => idx(k, `edges[${i}]`)) : fail(`edges[${i}]: [i, j]`)));
+        const ps = list(a.points, 'points').map((k) => idx(k, 'points'));
+        const allFaces = !fs.length && !es.length && !ps.length;
+        let next = mesh;
+        const made = new Set();
+        const want = new Set(allFaces ? mesh.faces.map((_, i) => i) : fs);
+        if (want.size) {
+          next = { ...next, faces: next.faces.map((f, i) => {
+            if (!want.has(i)) return f;
+            if (f.mat === NONE) return f;
+            const m = f.mat !== undefined && materials.has(f.mat) ? materials.get(f.mat) : null;
+            const v = thickVariant(m ?? materialOf({ name: `paint ${f.color}`, color: f.color }), t);
+            if (!m && !materials.has(v.base ?? '')) materials.set(v.base ?? v.name, (({ thick: _t, base: _b, ...r }) => r)(v));
+            made.add(v.name);
+            return { ...f, mat: v.name, color: v.color };
+          }) };
+        }
+        if (es.length || ps.length) {
+          const first = mesh.faces.find((f) => f.mat && f.mat !== NONE)?.mat;
+          const m = a.mat !== undefined ? matNamed(a.mat) : first ? materials.get(first) : fail('mat: the material of the edges and points (the object has no face material to take)');
+          const v = t > 0 ? thickVariant(m, t) : null;
+          if (v) made.add(v.name);
+          const of = () => (v ? v.name : NONE);
+          if (es.length) next = setElementMats(next, 'edge', es, of);
+          if (ps.length) next = setElementMats(next, 'vertex', ps, of);
+        }
+        objects.set(a.name, next);
+        instances.delete(a.name);
+        return { ...summary(a.name, next), thickness: lengthText(t), materials: [...made], ...(next.edges ? { edges: next.edges.length } : {}), ...(next.points ? { points: next.points.length } : {}) };
+      },
+    },
+    {
+      name: 'bake_thickness',
+      description: 'Make an object\'s thickness plain geometry, as the viewer\'s bake button: the walls, rods and balls its materials give become its faces (in the thin copies of those materials), the edge and point materials and the "∅" faces go. Afterwards the thickness is no longer a parameter.',
+      inputSchema: { type: 'object', properties: { name: nameSchema }, required: ['name'] },
+      run: (a) => {
+        const mesh = need(a.name);
+        const pal = paletteMap();
+        const baked = bakeThick(mesh, pal, (mat) => (materials.has(mat) ? thickVariant(materials.get(mat), 0).name : mat));
+        const { edges: _e, points: _p, ...plain } = baked;
+        const out = { ...plain, faces: plain.faces.map((f) => (f.mat && materials.has(f.mat) ? { ...f, color: materials.get(f.mat).color } : f)) };
+        objects.set(a.name, out);
+        instances.delete(a.name);
+        return { ...summary(a.name, out), faces: out.faces.length };
       },
     },
     {
@@ -1343,7 +1471,8 @@ export const createScene = () => {
       inputSchema: { type: 'object', properties: { ...viewProps, points: { type: 'boolean', description: 'draw vertices, default true' } } },
       annotations: { readOnlyHint: true },
       run: (a) => {
-        const { mesh } = combined();
+        const all = [...objects.values()];
+        const mesh = all.length ? merge(...all.map(solidOf)) : { positions: [], faces: [] }; // (as the viewer shows it: thick materials made solid)
         const view = viewOf(a, 'sheet');
         const opts = { size: number(a.size, 'size', { min: 64, max: 2000, fallback: 320 }), points: a.points ?? true, palette: paletteMap() };
         return { text: view === 'sheet' ? renderSheet(mesh, opts) : renderView(mesh, view, opts) };

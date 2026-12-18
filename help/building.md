@@ -52,6 +52,8 @@ Outside Q, **,** puts a pipette on the surface under the cross: its material, it
 
 In **Q** you edit the thin model itself, and **,** gives the selection a thickness (by the mode: points with **1**, edges with **2**, faces with **3**; nothing selected: the face under the cross); **, ,** the whole mesh. The HUD's paint gives selected points and edges a material too (∅: none). Outside Q the view, the cross and the pipette see the solid.
 
+**Over MCP** the AI does the same: the `material` step takes a `thickness` ("2cm"), `thicken` is the `,` key (faces, edges, points of an object), `add_mesh` takes `edges` and `points` with materials (a frame of rods needs no faces), `bake_thickness` is the bake button, and `render` draws the solid.
+
 ### K
 
 The ruler: a measuring rod from the surface under the cross, its length in the middle. Drag an end: over a surface it sticks to it (as the gg gizmo's dot), over empty space it moves across the view. Drag the rod to move it whole. It always faces you: the scale is on its upper side and the numbers stand upright whichever way it lies; the zero mark names the unit. With a target (T), the target's size along x, y and z shows too, on the edges of its box (a group: the whole group). K again or Esc puts it away (`/ruler`)
