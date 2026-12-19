@@ -281,6 +281,16 @@
     #palette .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
     #palette .sw { aspect-ratio: 1; padding: 0; border-radius: 3px; border: 1px solid var(--line); }
     #palette .sw.on { outline: 2px solid var(--cursor); outline-offset: 1px; }
+    #palette .sw.add { background: none; color: var(--fg); font-size: 18px; line-height: 1; display: grid; place-items: center; border-style: dashed; }
+    [data-dragmat] { touch-action: none; }
+    /* a material dragged from the list (or from a tag in Q) onto a face, a point or a line */
+    #matGhost { position: fixed; z-index: 60; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 2px 8px #0008; pointer-events: none; }
+    /* Q, the tags button: a small square of each edge's and point's material beside it; drag it, or click: , for that one */
+    #matTags { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+    #matTags button { position: fixed; width: 13px; height: 13px; margin: 0; padding: 0; min-width: 0; border-radius: 2px; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #0007; pointer-events: auto; cursor: grab; transform: translate(5px, -18px); }
+    #matTags button.none { background: repeating-linear-gradient(45deg, #9aa3ad 0 3px, transparent 3px 6px) !important; }
+    #editbar #matTagsBtn { margin-left: 8px; padding: 1px 7px; border-radius: 9px; }
+    #editbar #matTagsBtn.on, #gameHud [data-mattags].on { background: #fff; color: #111; }
     #palette label { display: grid; grid-template-columns: 52px 1fr 30px; gap: 6px; align-items: center; }
     #palette input[type=range] { width: 100%; margin: 0; }
     #palette .row { display: flex; gap: 6px; align-items: center; }
@@ -959,7 +969,7 @@
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
-  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Shift+M: merge the picked points (onto the point under the cursor, else into their middle) · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
+  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><button id="matTagsBtn" type="button" title="the materials of the edges and points: a small square beside each (drag it elsewhere, or click: , for that one)" aria-pressed="false">■ mat</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Shift+M: merge the picked points (onto the point under the cursor, else into their middle) · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
 
   <aside id="boolq" hidden aria-label="Boolean operation">
     <span id="boolText"></span>
@@ -1440,6 +1450,7 @@
     let rollStick = 0; // -1 .. 1: the HUD's right stick (or a game controller) sideways
     const ROLL_RATE = Math.PI / 3; // rad/s while a roll key is held
     let pointer = null; // last pointer position, client pixels
+    const frameHooks = {}; // things drawn over the stage each frame, defined further down (tags: the materials of edges and points)
     let hit = null; // the surface under the pointer in the last drawn frame
     // A far space object (a star, a black hole, a galaxy) is not aimed at by its surface but by how near its middle is to the pointer
     // on screen: { obj, point (its middle), normal (to the eye), face: -1, px (the aim circle's radius) }. Stars and black holes have a
@@ -3946,6 +3957,7 @@
       };
       const marks = [...skyMarks(), ...(fore.lines?.length ? [{ name: 'fore', color: '#9aa3ad', width: 1, opacity: 0.45, lines: fore.lines }] : []), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
       vvHooks.marks?.(marks, gcam);
+      frameHooks.tags?.();
       // the edges and points with a material but no thickness: lines, and small crosses for the points (as big on screen anywhere)
       const tm = thickMarks();
       if (tm.lines.length) marks.push(...tm.lines);
@@ -7017,9 +7029,15 @@
         b.style.background = m.alpha < 1 ? `linear-gradient(${m.color}${Math.round(m.alpha * 255).toString(16).padStart(2, '0')}, ${m.color}${Math.round(m.alpha * 255).toString(16).padStart(2, '0')}), repeating-conic-gradient(#888 0 25%, #ccc 0 50%) 0 0 / 8px 8px` : m.color;
         if (m.metal > 0.5) b.style.boxShadow = 'inset 0 0 0 2px #ffffff55, inset 0 -6px 8px #00000044';
         b.title = `${m.name}: metal ${m.metal} rough ${m.rough} alpha ${m.alpha} emit ${m.emit}${m.soft ? ` soft ${m.soft}` : ''}`;
+        b.dataset.dragmat = i; // (drag it onto a face, or in Q a point or a line: that gets the material)
         b.addEventListener('click', () => (ui.paint.current = i)); // (the palette follows in uiRender)
         swatchesEl.append(b);
       });
+      // the last square: + a new material (a copy of the current one)
+      const add = Object.assign(document.createElement('button'), { type: 'button', className: 'sw add', textContent: '+', title: 'a new material: a copy of the current one' });
+      add.setAttribute('aria-label', 'a new material');
+      add.addEventListener('click', () => document.getElementById('addColor').click());
+      swatchesEl.append(add);
       const m = materials[ui.paint.current];
       currentEl.textContent = m.name;
       document.getElementById('custom').value = m.color;
@@ -7524,10 +7542,10 @@
       return true;
     };
     pickBtn.addEventListener('click', () => armPick(!picking));
-    const paintFaces = (obj, faces) => {
+    const paintFaces = (obj, faces, { only = false } = {}) => {
       const m = materials[ui.paint.current];
       // in Q with points or edges picked, the paint goes to them (every UI: the HUD's swatches, ctrl+click, the palette)
-      if (editing === obj && (sel.kind === 'vertex' || sel.kind === 'edge') && sel.items.length) return paintElements(obj, sel.kind, sel.items);
+      if (!only && editing === obj && (sel.kind === 'vertex' || sel.kind === 'edge') && sel.items.length) return paintElements(obj, sel.kind, sel.items);
       const w = ownerOf(obj);
       const local = faces && new Set([...faces].map((f) => localFace(w, f)));
       // an organic material goes onto the skeleton: the painted faces' edges and corners (its rods and balls), not the faces
@@ -10020,6 +10038,123 @@
     };
     // Shift+X in edit mode with something selected deletes just that: a point takes the faces and lines that use it, a line the faces on
     // it (and the line itself), a face only itself. Nothing selected: it is the object under the cross that goes.
+    // ---- Materials by drag: a square from the palette, the HUD's column or a tag (below) dragged onto the stage. Let go over a
+    // face: the face gets it (an organic one: its edges and corners); in Q over a point or a line: that point or line.
+    // A press that does not move is the button's own click.
+    let matDrag = null; // { i, x0, y0, id, started, ghost }
+    const ghostOff = () => (matDrag?.ghost?.remove(), (matDrag = null));
+    document.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest?.('[data-dragmat]');
+      if (!b || e.button > 0) return;
+      matDrag = { i: Number(b.dataset.dragmat), x0: e.clientX, y0: e.clientY, id: e.pointerId, started: false, ghost: null };
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!matDrag || e.pointerId !== matDrag.id) return;
+      if (!matDrag.started) {
+        if (Math.hypot(e.clientX - matDrag.x0, e.clientY - matDrag.y0) < 7) return;
+        const m = materials[matDrag.i];
+        if (!m) return ghostOff();
+        matDrag.started = true;
+        matDrag.ghost = Object.assign(document.createElement('div'), { id: 'matGhost', title: m.name });
+        matDrag.ghost.style.background = m.color;
+        document.body.append(matDrag.ghost);
+      }
+      e.preventDefault();
+      matDrag.ghost.style.left = `${e.clientX}px`;
+      matDrag.ghost.style.top = `${e.clientY}px`;
+      // the stage under it follows: the cross, and in Q the point or line it would take
+      if (stage.contains(document.elementFromPoint(e.clientX, e.clientY))) ((pointer = { x: e.clientX, y: e.clientY }), redraw());
+    }, true);
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // the material i onto what is at (x, y) on the screen
+    const dropMaterial = async (i, x, y) => {
+      if (!materials[i] || viewOnly) return false;
+      const under = document.elementFromPoint(x, y);
+      if (!stage.contains(under) || under?.closest?.('#matTags')) return false;
+      pointer = { x, y };
+      redraw();
+      await nextFrame();
+      ui.paint.current = i;
+      if (editing) {
+        const v = findSnap();
+        if (v >= 0) return (paintElements(editing, 'vertex', [v]), true);
+        const ed = findEdge();
+        if (ed) return (paintElements(editing, 'edge', [ed]), true);
+      }
+      const o = hit && owner(hit.face);
+      if (!o || (editing && o !== editing)) return (noteEdit?.('drop it on a face (in Q: on a point or a line too)'), false);
+      paintFaces(o, [hit.face], { only: true });
+      return true;
+    };
+    const endDrag = (e) => {
+      if (!matDrag || e.pointerId !== matDrag.id) return;
+      const d = matDrag;
+      ghostOff();
+      if (!d.started) return; // (a click)
+      e.preventDefault();
+      e.stopPropagation();
+      // (the click that follows the drag is not a click on the button)
+      const block = (c) => (c.stopPropagation(), c.preventDefault());
+      window.addEventListener('click', block, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', block, true), 0); // (a touch drag has no click to eat)
+      dropMaterial(d.i, e.clientX, e.clientY);
+    };
+    window.addEventListener('pointerup', endDrag, true);
+    window.addEventListener('pointercancel', (e) => matDrag && e.pointerId === matDrag.id && ghostOff(), true);
+    // ---- Q: the tags. With the button on, every edge and point that has a material gets a small square of it beside it.
+    let matTagsOn = false;
+    const tagsEl = Object.assign(document.createElement('div'), { id: 'matTags', hidden: true });
+    document.body.append(tagsEl);
+    const tagPool = [];
+    const tagsShow = () => {
+      document.getElementById('matTagsBtn').classList.toggle('on', matTagsOn);
+      document.getElementById('matTagsBtn').setAttribute('aria-pressed', String(matTagsOn));
+      gameHudEl?.querySelector?.('[data-mattags]')?.classList.toggle('on', matTagsOn);
+      redraw();
+    };
+    const toggleTags = () => ((matTagsOn = !matTagsOn), tagsShow(), noteEdit(matTagsOn ? 'the materials of the edges and points: drag a square, or click it (,)' : 'tags off'));
+    document.getElementById('matTagsBtn').addEventListener('click', (e) => (e.stopPropagation(), toggleTags()));
+    frameHooks.tags = () => {
+      const on = matTagsOn && editing && gcam && !xf;
+      tagsEl.hidden = !on;
+      if (!on) return;
+      const m = editing.mesh, P = m.positions;
+      const items = [];
+      for (const e of m.edges ?? []) if (P[e.v[0]] && P[e.v[1]]) items.push({ kind: 'edge', it: [...e.v], mat: e.mat, at: P[e.v[0]].map((c, k) => (c + P[e.v[1]][k]) / 2) });
+      for (const d of m.points ?? []) if (P[d.v]) items.push({ kind: 'vertex', it: d.v, mat: d.mat, at: P[d.v] });
+      let n = 0;
+      for (const t of items) {
+        const a = project(gcam, t.at);
+        if (!(a.depth > 0)) continue;
+        const mi = materials.findIndex((x) => x.name === t.mat);
+        if (mi < 0) continue;
+        const b = tagPool[n] ?? (tagPool[n] = tagsEl.appendChild(Object.assign(document.createElement('button'), { type: 'button' })));
+        b.hidden = false;
+        b.style.left = `${a.x + drawing.left}px`;
+        b.style.top = `${a.y + drawing.top}px`;
+        b.style.background = materials[mi].color;
+        b.classList.toggle('none', t.mat === NONE);
+        b.dataset.dragmat = mi;
+        b.title = `${t.mat} · ${t.kind === 'edge' ? 'line' : 'point'} (drag it elsewhere; click: its thickness, as ,)`;
+        b._tag = t;
+        n++;
+      }
+      for (let k = n; k < tagPool.length; k++) tagPool[k].hidden = true;
+    };
+    // a click on a tag: that edge or point picked, and , on it
+    tagsEl.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b?._tag || !editing) return;
+      e.stopPropagation();
+      const t = b._tag;
+      ui.edit.mode = t.kind;
+      sel = { kind: t.kind, items: [t.it] };
+      ui.paint.current = Number(b.dataset.dragmat);
+      showBar();
+      redraw();
+      thickInQ(false);
+    });
+    tagsEl.addEventListener('pointerdown', (e) => e.stopPropagation()); // (not the stage's)
     // Shift+M in Q: the picked points (or the points of the picked lines / faces) become one point. With the cursor near a
     // point, they all go there (that point is the one kept, picked or not); otherwise to their middle. Faces that fold to a line
     // go, lines that fold to a point go, the edge and point materials follow.
@@ -11314,7 +11449,7 @@
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
       <button type="button" class="fold bot" title="the sticks and the round keys: down, up">▾</button>
-      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
+      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><button type="button" data-mattags title="the materials of the edges and points: a small square beside each (drag it, or tap: its thickness)">■<small>mat</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
         <button type="button" data-tool="g" title="move: drag">G<small>move</small></button>
@@ -11407,6 +11542,7 @@
     };
     for (const b of gameHudEl.querySelectorAll('[data-tool]'))
       b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), (hudTool = b.dataset.tool), hudEditShow()));
+    gameHudEl.querySelector('[data-mattags]')?.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), toggleTags()));
     for (const b of gameHudEl.querySelectorAll('[data-mode]'))
       b.addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudPress(String(['vertex', 'edge', 'face'].indexOf(b.dataset.mode) + 1)), hudEditShow()));
     for (const b of gameHudEl.querySelectorAll('[data-axis]'))
@@ -11460,7 +11596,7 @@
       const sig = shown.map((i) => `${i}:${materials[i].name}:${materials[i].color}`).join('|') + `#${ui.paint.current}`;
       if (sig === swatchSig) return;
       swatchSig = sig;
-      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>' + `<button type="button" class="pip${picking ? ' on' : ''}" title="the pipette: tap a face, its material becomes the current one (and paints on, P)" aria-label="pipette"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button>`;
+      swatchEl.innerHTML = shown.map((i) => `<button type="button" data-mat="${i}" data-dragmat="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}" aria-label="${materials[i].name}"></button>`).join('') + '<button type="button" class="more" title="the material: its colour and surface">…</button>' + `<button type="button" class="pip${picking ? ' on' : ''}" title="the pipette: tap a face, its material becomes the current one (and paints on, P)" aria-label="pipette"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button>`;
       swatchEl.querySelector('.more').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), togglePalette())); // (… : the material panel, as P)
       swatchEl.querySelector('.pip').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), armPick(!picking), picking && hudPaintMode(false), hudModes()));
       if (!matEditEl.hidden) matEditShow();
@@ -15525,7 +15661,7 @@
         pointOf: (name, i) => [...allObjects().find((o) => o.name === name).mesh.positions[i]],
         sizeOf: (name) => { const m = allObjects().find((o) => o.name === name).mesh; let vol = 0; for (const f of m.faces) for (let i = 2; i < f.v.length; i++) vol += vdot(m.positions[f.v[0]], vcross(m.positions[f.v[i - 1]], m.positions[f.v[i]])) / 6; return { volume: Math.abs(vol) }; },
         pickInEdit: (kind, items) => ((ui.edit.mode = kind), (sel = { kind, items }), showBar(), sel.items.length), // (the tests: pick in Q)
-        screenOfPoint: (i) => { if (!editing || !gcam) return null; const a = project(gcam, editing.mesh.positions[i]); return { x: a.x + drawing.left, y: a.y + drawing.top }; },
+        screenOfPoint: (i) => { if (!editing || !gcam) return null; const a = project(gcam, editing.mesh.positions[i]); return { x: a.x + drawing.left, y: a.y + drawing.top, depth: a.depth }; },
         edit: () => ({ mode: ui.edit.mode, sel: { kind: sel.kind, n: sel.items.length }, xf: xf ? { kind: xf.kind, lock: xf.lock, typed: xf.typed, place: Boolean(xf.place) } : null, editing: editing?.name ?? null, bench: Boolean(bench), wire: editing?.wire?.length ?? 0, lines: editing?.lines?.length ?? 0 }),
         // screen position (stage pixels) of a point on the edited object: its face centre / vertex / edge middle
         screen: (kind, i) => {
