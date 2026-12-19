@@ -56,6 +56,8 @@ The saw became the **blade**, and it works outside the edit mode: see [the HUD](
 
 **Mirror:** M mirrors at once across **−X** (X, Y or Z then puts it on that axis, - on the other side): the selected faces (and lines) get a mirrored copy across a plane square to that axis, starting at the edge of the selection on that side (a magenta square shows it). What reaches over the plane is cut off there first, so the two halves meet at the plane without overlapping. Move the pointer to shift the plane, or type a shift in metres. **Enter** welds what meets: points that land on points become one, faces back to back on the plane go, a face and its mirror lying flat across the plane join into one; the line under the picture says whether it closed. What does not close is left for you to edit (F fills a hole). **Esc** cancels. (M no longer shoots a prism in edit mode)
 
+**Merge:** **Shift+M** makes the picked points one point (with lines or faces picked: their points). If the cursor is near a point, they all go onto it (that point is kept, picked or not); otherwise they meet at their middle. Faces that fold into a line go, lines that fold into a point go, and the materials of the edges and points follow (the kept point's own wins). The merged point stays picked; **U** undoes it.
+
 ### F
 
 **Fill:** the selected points (or the points of the selected lines) become one new face, wound to face away from the object, in the material of a neighbouring face. Closes a hole; a concave outline (L, V) is followed along its lines, not ordered by angle

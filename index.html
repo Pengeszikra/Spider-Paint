@@ -959,7 +959,7 @@
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
-  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
+  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Shift+M: merge the picked points (onto the point under the cursor, else into their middle) · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
 
   <aside id="boolq" hidden aria-label="Boolean operation">
     <span id="boolText"></span>
@@ -10020,6 +10020,52 @@
     };
     // Shift+X in edit mode with something selected deletes just that: a point takes the faces and lines that use it, a line the faces on
     // it (and the line itself), a face only itself. Nothing selected: it is the object under the cross that goes.
+    // Shift+M in Q: the picked points (or the points of the picked lines / faces) become one point. With the cursor near a
+    // point, they all go there (that point is the one kept, picked or not); otherwise to their middle. Faces that fold to a line
+    // go, lines that fold to a point go, the edge and point materials follow.
+    const mergeSelection = () => {
+      const orig = editing.mesh;
+      const P = orig.positions;
+      const pts = sel.kind === 'vertex' ? sel.items : sel.kind === 'edge' ? sel.items.flat() : sel.kind === 'face' ? sel.items.flat() : [];
+      const group = new Set(pts.filter((i) => P[i]));
+      const snap = findSnap();
+      if (snap >= 0) group.add(snap);
+      if (group.size < 2) return noteEdit('merge (Shift+M): pick two or more points (1); with the cursor on a point they go there, else to their middle');
+      const keep = snap >= 0 ? snap : Math.min(...group);
+      const to = snap >= 0 ? [...P[snap]] : [0, 1, 2].map((k) => [...group].reduce((a, i) => a + P[i][k], 0) / group.size);
+      const same = P.map((_, i) => (group.has(i) ? keep : i));
+      const faces = orig.faces
+        .map((f) => ({ ...f, v: f.v.map((v) => same[v]).filter((v, i, a) => v !== a[(i + 1) % a.length]) }))
+        .filter((f) => new Set(f.v).size >= 3);
+      const pair = new Set();
+      const once = (a, b) => a !== b && !pair.has(edgeKey(a, b)) && pair.add(edgeKey(a, b));
+      const wire = (editing.wire ?? []).map(([a, b]) => [same[a], same[b]]).filter(([a, b]) => once(a, b));
+      pair.clear();
+      const edges = (orig.edges ?? []).map((e) => ({ ...e, v: e.v.map((v) => same[v]) })).filter((e) => once(...e.v));
+      const dot = new Map();
+      for (const d of orig.points ?? []) dot.set(same[d.v], { ...d, v: same[d.v] }); // (the kept point's own material wins: it comes last if it had one)
+      if (orig.points?.some((d) => d.v === keep)) dot.set(keep, orig.points.find((d) => d.v === keep));
+      // the points nothing uses any more go
+      const used = new Set([...faces.flatMap((f) => f.v), ...wire.flat(), ...edges.flatMap((e) => e.v), ...dot.keys(), keep]);
+      const map = [];
+      const positions = [];
+      P.forEach((q, i) => (used.has(i) ? (map.push(positions.length), positions.push(i === keep ? to : q)) : map.push(-1)));
+      const { edges: _e, points: _p, ...rest } = orig;
+      const mesh = {
+        ...rest,
+        positions,
+        faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })),
+        ...(edges.length ? { edges: edges.map((e) => ({ ...e, v: e.v.map((v) => map[v]) })) } : {}),
+        ...(dot.size ? { points: [...dot.values()].map((d) => ({ ...d, v: map[d.v] })) } : {}),
+      };
+      const gone = orig.faces.length - faces.length;
+      ui.edit.mode = 'vertex';
+      sel = { kind: 'vertex', items: [map[keep]] };
+      commit(mesh, wire.map(([a, b]) => [map[a], map[b]]));
+      noteEdit(`merged ${group.size} points ${snap >= 0 ? 'onto the one under the cursor' : 'into their middle'}${gone ? ` · ${gone} face${gone === 1 ? '' : 's'} folded away` : ''}`);
+      showBar();
+      redraw();
+    };
     const deleteSelection = () => {
       const orig = editing.mesh;
       const wire0 = editing.wire ?? [];
@@ -10194,6 +10240,11 @@
           noteEdit(`mirror ${mirrorWait.neg ? '−' : '+'}${'XYZ'[mirrorWait.k]}: X Y Z another axis, - the other side · Enter welds · Esc`);
           return true;
         }
+      }
+      if (editing && !xf && !e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey && (e.key === 'm' || e.key === 'M')) {
+        e.preventDefault();
+        if (!e.repeat) mergeSelection();
+        return true;
       }
       if (editing && !xf && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'm' || e.key === 'M')) {
         e.preventDefault();
@@ -15473,6 +15524,8 @@
         centerOf: (name) => { const P = allObjects().find((o) => o.name === name).mesh.positions; return P.reduce((t, q) => t.map((v, k) => v + q[k] / P.length), [0, 0, 0]); },
         pointOf: (name, i) => [...allObjects().find((o) => o.name === name).mesh.positions[i]],
         sizeOf: (name) => { const m = allObjects().find((o) => o.name === name).mesh; let vol = 0; for (const f of m.faces) for (let i = 2; i < f.v.length; i++) vol += vdot(m.positions[f.v[0]], vcross(m.positions[f.v[i - 1]], m.positions[f.v[i]])) / 6; return { volume: Math.abs(vol) }; },
+        pickInEdit: (kind, items) => ((ui.edit.mode = kind), (sel = { kind, items }), showBar(), sel.items.length), // (the tests: pick in Q)
+        screenOfPoint: (i) => { if (!editing || !gcam) return null; const a = project(gcam, editing.mesh.positions[i]); return { x: a.x + drawing.left, y: a.y + drawing.top }; },
         edit: () => ({ mode: ui.edit.mode, sel: { kind: sel.kind, n: sel.items.length }, xf: xf ? { kind: xf.kind, lock: xf.lock, typed: xf.typed, place: Boolean(xf.place) } : null, editing: editing?.name ?? null, bench: Boolean(bench), wire: editing?.wire?.length ?? 0, lines: editing?.lines?.length ?? 0 }),
         // screen position (stage pixels) of a point on the edited object: its face centre / vertex / edge middle
         screen: (kind, i) => {
