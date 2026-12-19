@@ -603,6 +603,9 @@
     #palette label > span:last-child { overflow: hidden; text-align: right; white-space: nowrap; }
     #palette label input[type=text], #palette label select { width: 100%; min-width: 0; box-sizing: border-box; }
     #palette label.url { grid-template-columns: 50px minmax(0, 1fr) !important; }
+    #palette label.plot { grid-template-columns: minmax(0, 1fr) !important; gap: 4px; }
+    #palette label.plot[hidden] { display: none !important; }
+    #palette label.plot textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; background: #0003; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
     #palette:not(.url) label.url, #palette:not(.shader) label.shader { display: none !important; }
     #palette .sw.nopick { outline: 1.5px dashed var(--muted); outline-offset: -5px; }
     body.hud:has(#palette:not([hidden])) #gameHud :is(.swatches, .fold.side) { display: none; }
@@ -663,6 +666,12 @@
     #thickPop .tp-form input { background: #0e1013; color: #fff; border: 1px solid #ffd43b88; border-radius: 6px; padding: 2px 6px; font: inherit; }
     #ruler { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #ffd43b; }
     #ruler * { pointer-events: none; }
+    #plotLabels { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 4; pointer-events: none; overflow: visible; }
+    #plotLabels text { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #f2f2f2; stroke: #000c; stroke-width: 3px; paint-order: stroke; text-anchor: middle; dominant-baseline: middle; }
+    #plotLabels text.axis { font-size: 12px; font-style: italic; fill: #ffd43b; }
+    #plotLabels text.title { font-size: 14px; font-weight: 700; }
+    #plotLabels text.legend { text-anchor: end; }
+    #plotLabels text.error { fill: #ff6b6b; }
     #ruler .rl-band { fill: rgba(255, 212, 59, 0.16); stroke: rgba(255, 212, 59, 0.55); stroke-width: 1; }
     #ruler .rl-band.hot { fill: rgba(255, 212, 59, 0.3); }
     #ruler .rl-edge, #ruler .rl-tick, #ruler .rl-stub { fill: none; stroke: currentColor; stroke-width: 1.6; filter: drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.9)); }
@@ -1058,6 +1067,7 @@
     <label>rough <input type="range" id="p-rough" min="0" max="1" step="0.05" /><span id="v-rough"></span></label>
     <label>alpha <input type="range" id="p-alpha" min="0" max="1" step="0.05" /><span id="v-alpha"></span></label>
     <label>emit <input type="range" id="p-emit" min="0" max="5" step="0.1" /><span id="v-emit"></span></label>
+    <label class="plot" title="A plot: the material draws its data (JSON or CSV) on its faces (2D: line, scatter, bar, area) or inside the box they make (3D: scatter3d, line3d, surface, bars3d). /plot TYPE makes one with sample data; edit the JSON here (it is read when you leave the field)">plot <textarea id="p-plot" rows="7" spellcheck="false" autocapitalize="off" aria-label="the plot (JSON)"></textarea></label>
     <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
     <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
@@ -1301,6 +1311,7 @@
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
+    import { samplePlot, PLOT_TYPES, PLOT_TYPES_3D } from './src/plot.js';
     import { hasOrganic, organicMesh, joinMeshes, thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
@@ -1663,6 +1674,7 @@
       // what is shown of an object: its mesh made solid by its materials' thickness (src/thick.js); the one in Q: its own mesh
       const made = objs.map((o) => (o === editing ? editMade(o) : thickOf(o)));
       owners = objs.map((o, k) => ({ obj: o, start: n, end: (n += made[k].mesh.faces.length), mesh: made[k].mesh, src: made[k].src }));
+      plotLabels = objs.flatMap((o, k) => (made[k].labels?.length && !(scope.length && !inScope(o)) ? made[k].labels : []));
       sceneParts = objs.map((o, k) => (scope.length && !inScope(o) && o !== editing ? dimmed(made[k].mesh) : made[k].mesh));
       thickLines = null;
       scene = merge(nothing, ...sceneParts);
@@ -1671,8 +1683,16 @@
     };
     // ---- Thickness (src/thick.js): an object's mesh made solid by its materials' `thick`; cached per mesh and palette
     const thickCache = new WeakMap();
+    let plotLabels = []; // the plots' numbers and names (src/plot.js), drawn facing the eye each frame
     let thickSig = '';
-    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}`).join('|');
+    // (a plot's JSON counts too: a short hash of it)
+    const plotHash = (p) => {
+      const t = JSON.stringify(p);
+      let h = 2166136261;
+      for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+      return (h >>> 0).toString(36);
+    };
+    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE || m.plot).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}:${m.plot ? plotHash(m.plot) : '-'}:${m.plot ? m.color : ''}`).join('|');
     // the organic body (rods and balls melted into one) is worked out in a worker (src/organic/worker.js), so a big one does not
     // stop the program: until it comes, the object shows its last body (or none), then the scene is rebuilt with the new one
     const organicDone = new WeakMap(); // mesh -> { sig, body }
@@ -1729,12 +1749,12 @@
       return organicLast.get(o.id) ?? null;
     };
     const thickOf = (o) => {
-      if (!o.mesh.edges?.length && !o.mesh.points?.length && !o.mesh.faces.some((f) => f.mat === NONE || paletteMap[f.mat]?.thick > 0)) return { mesh: o.mesh, src: null };
+      if (!needsThick(o.mesh, paletteMap)) return { mesh: o.mesh, src: null };
       const body = organicOf(o);
       const had = thickCache.get(o.mesh);
       if (had && had.sig === thickSig && had.body === body) return had;
       const hard = had && had.sig === thickSig ? had.hard : thickMesh(o.mesh, paletteMap, { organic: 'skip' });
-      const out = body?.faces.length ? { ...joinMeshes(hard.mesh, hard.src, body), sig: thickSig, hard, body } : { ...hard, sig: thickSig, hard, body };
+      const out = body?.faces.length ? { ...joinMeshes(hard.mesh, hard.src, body), labels: hard.labels, sig: thickSig, hard, body } : { ...hard, sig: thickSig, hard, body };
       thickCache.set(o.mesh, out);
       return out;
     };
@@ -4042,6 +4062,7 @@
       const marks = [...skyMarks(), ...(fore.lines?.length ? [{ name: 'fore', color: '#9aa3ad', width: 1, opacity: 0.45, lines: fore.lines }] : []), ...(hit ? [{ name: 'cursor', lines: crosshair(scene, hit, crossRadius()) }] : [])];
       vvHooks.marks?.(marks, gcam);
       frameHooks.tags?.();
+      frameHooks.plot?.();
       // the edges and points with a material but no thickness: lines, and small crosses for the points (as big on screen anywhere)
       const tm = thickMarks();
       if (tm.lines.length) marks.push(...tm.lines);
@@ -7145,6 +7166,9 @@
       document.getElementById('p-blend').disabled = m.organic !== true;
       document.getElementById('v-blend').textContent = blendOf(m).toFixed(2);
       document.getElementById('p-url').value = m.url ?? m.scene ?? m.image ?? '';
+      const plotEl = document.getElementById('p-plot');
+      plotEl.closest('label').hidden = !m.plot;
+      if (m.plot && document.activeElement !== plotEl) plotEl.value = JSON.stringify(m.plot, null, 1);
       const procSel = document.getElementById('p-proc');
       if (!procSel.options.length) procSel.innerHTML = ['--', ...PROCEDURALS].map((k) => `<option value="${k}">${k}</option>`).join('');
       procSel.value = m.procedural?.kind ?? '--';
@@ -7225,6 +7249,28 @@
       });
       document.getElementById(`p-${k}`).addEventListener('change', () => saveMaterial(materials[ui.paint.current]));
     }
+    // the plot's JSON: read when the field is left (or Ctrl+Enter)
+    const plotEl = document.getElementById('p-plot');
+    const plotSet = () => {
+      const m = materials[ui.paint.current];
+      if (!m?.plot) return;
+      let p;
+      try {
+        p = JSON.parse(plotEl.value);
+      } catch (err) {
+        return sceneNote(`plot: not JSON (${err.message})`);
+      }
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return sceneNote('plot: an object, { type, data | csv | grid, x, y, z, title }');
+      if (!PLOT_TYPES.includes(p.type)) sceneNote(`plot: type ${p.type ?? '?'} is not one of ${PLOT_TYPES.join(', ')} (line is drawn)`);
+      m.plot = p;
+      saveMaterial(m);
+      syncPalette();
+    };
+    plotEl.addEventListener('change', plotSet);
+    plotEl.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // (typing is not flying)
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) (e.preventDefault(), plotSet());
+    });
     const urlEl = document.getElementById('p-url');
     const cleanUrl = (v) => {
       const t = v.trim();
@@ -10241,6 +10287,48 @@
         n++;
       }
       for (let k = n; k < tagPool.length; k++) tagPool[k].hidden = true;
+    };
+    // ---- Plots (src/plot.js): their numbers, names and titles, always facing the eye (as the K ruler's numbers)
+    const plotSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    plotSvg.id = 'plotLabels';
+    plotSvg.setAttribute('aria-hidden', 'true');
+    document.body.append(plotSvg);
+    const plotPool = [];
+    frameHooks.plot = () => {
+      if (!plotLabels.length || !gcam) {
+        if (plotSvg.childElementCount && plotPool.some((t) => t.style.display !== 'none')) for (const t of plotPool) t.style.display = 'none';
+        return;
+      }
+      let n = 0;
+      const W = innerWidth, H = innerHeight;
+      for (const l of plotLabels) {
+        if (n >= 600) break;
+        const a = project(gcam, l.at);
+        if (!(a.depth > 0)) continue;
+        let x = a.x + drawing.left, y = a.y + drawing.top;
+        if (x < -50 || y < -50 || x > W + 50 || y > H + 50) continue;
+        // (a plot small on the screen: no small print; very small: only its title)
+        if (l.span) {
+          const b = project(gcam, [l.at[0], l.at[1] + l.span, l.at[2]]);
+          const px = b.depth > 0 ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+          if ((l.kind === 'tick' && px < 130) || (l.kind !== 'title' && l.kind !== 'error' && px < 70) || px < 30) continue;
+        }
+        if (l.dir) {
+          // (a tick's number a little beyond its axis, along the face)
+          const b = project(gcam, l.at.map((c, k) => c + l.dir[k] * 1e-3));
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d > 1e-9) ((x += (dx / d) * (l.kind === 'axis' ? 26 : 12)), (y += (dy / d) * (l.kind === 'axis' ? 26 : 12)));
+        }
+        const t = plotPool[n] ?? (plotPool[n] = plotSvg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'text')));
+        t.style.display = '';
+        t.setAttribute('x', x.toFixed(1));
+        t.setAttribute('y', y.toFixed(1));
+        t.setAttribute('class', l.kind);
+        t.style.fill = l.color ?? '';
+        if (t.textContent !== l.text) t.textContent = l.text;
+        n++;
+      }
+      for (let k = n; k < plotPool.length; k++) plotPool[k].style.display = 'none';
     };
     // a click on a tag: that edge or point picked, and , on it
     tagsEl.addEventListener('click', (e) => {
@@ -15566,6 +15654,31 @@
           return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
+        { names: ['plot'], hint: 'a plot as a material: a new one with sample data (JSON / CSV: edit it in the panel), on the face under the cross (2D) or the whole object (3D); off: the current material is plain again', choices: () => [...PLOT_TYPES.map((t) => ({ label: t, value: t, cat: PLOT_TYPES_3D.includes(t) ? '3D: inside the box' : '2D: on a face' })), { label: 'off', value: 'off', cat: 'the current material' }], run: (a) => {
+          const type = String(a ?? '').trim().toLowerCase();
+          if (type === 'off') {
+            const m = materials[ui.paint.current];
+            if (!m?.plot) return `${m?.name ?? 'the material'} has no plot`;
+            delete m.plot;
+            saveMaterial(m);
+            syncPalette();
+            if (!paletteEl.hidden) showPalette();
+            return `${m.name}: no plot`;
+          }
+          if (!PLOT_TYPES.includes(type)) throw new Error(`/plot ${PLOT_TYPES.join(' | ')} | off`);
+          const three = PLOT_TYPES_3D.includes(type);
+          let n = 1;
+          while (materials.some((m) => m.name === `plot-${type}${n > 1 ? `-${n}` : ''}`)) n++;
+          const m = { name: `plot-${type}${n > 1 ? `-${n}` : ''}`, color: three ? '#2b2f36' : '#f4f1ea', metal: 0, rough: 0.9, alpha: 1, emit: 0, plot: samplePlot(type) };
+          materials.push(m);
+          ui.paint.current = materials.length - 1;
+          saveMaterial(m);
+          syncPalette();
+          const o = hit && owner(hit.face);
+          if (o && !viewOnly) paintFaces(o, three ? null : [hit.face], { only: true });
+          paletteEl.hidden || showPalette();
+          return o ? `${m.name} on ${three ? 'the whole object' : 'the face under the cross'} (its data: P, the plot field)` : `${m.name}: paint it on a face (2D: ${PLOT_TYPES.filter((t) => !PLOT_TYPES_3D.includes(t)).join(', ')}) or a box (3D)`;
+        } },
         { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it); url-on / url-off, shader-on / shader-off: those rows of the material panel', choices: () => [
           ...['url', 'shader'].flatMap((k) => ['on', 'off'].map((v) => ({ label: `${k}-${v}`, value: `${k}-${v}`, cat: 'the panel', right: paletteEl.classList.contains(k) === (v === 'on') ? 'now' : '' }))),
           ...materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })),
@@ -15837,7 +15950,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];

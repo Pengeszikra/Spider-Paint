@@ -54,7 +54,28 @@ In **Q** you edit the thin model itself, and **,** gives the selection a thickne
 
 **Organic.** Under *wall* the material has an *organic* switch and a slider. Switched on, the material's rods and balls (the edges and points made of it) are not built one by one but melt into one smooth body; the slider is how far they flow into each other (0: they just merge, 1: thick webs between them). So a few points and edges become a creature, a branch or a blob of clay, and Q still edits the thin skeleton. An organic material does not go onto faces: painted on a face (ctrl+click, a swatch) it goes onto that face's edges and corners; ctrl+double click: the whole object's skeleton. In Q, with points (1) or edges (2) picked, any material, organic or not, goes onto just those. The grid of the body is filled by a small HEXAW kernel (`src/organic/field.hexaw`). The bake button makes it plain geometry. Over MCP: `material { organic: true, blend: 0.6 }`, then edges and points with that material (`add_mesh`, `thicken`).
 
-**Over MCP** the AI does the same: the `material` step takes a `thickness` ("2cm"), `thicken` is the `,` key (faces, edges, points of an object), `add_mesh` takes `edges` and `points` with materials (a frame of rods needs no faces), `bake_thickness` is the bake button, and `render` draws the solid.
+## Plots (a material that draws data)
+
+A material can carry a **plot**: its data, as JSON or CSV, drawn as geometry (sharp from any distance, bakeable), the numbers and names written facing you (as the K ruler's).
+
+- **2D** (`line`, `scatter`, `bar`, `area`): on every face of that material; the face is the paper (a wall, a board, a lid). x runs along its most level edge, y across it (upward on a wall).
+- **3D** (`scatter3d`, `line3d`, `surface`, `bars3d`): inside the box the material's faces make (paint a whole box with it; its faces are not drawn): data x along X, y along Z, z up; a floor and two back walls carry the grid.
+
+`/plot surface` (or any type) makes a new material with sample data and puts it on the face under the cross (3D: the whole object); `/plot off` makes the selected material plain again. Its data is in the panel (**P**), in the **plot** field (JSON, read when you leave it, or Ctrl+Enter):
+
+```json
+{ "type": "line", "title": "sin", "x": { "label": "t" }, "y": { "type": "linear", "range": [-1, 1] },
+  "data": [[0, 0], [1, 0.84], [2, 0.91], [3, 0.14]] }
+```
+
+- data: `[[x, y(, z)], …]`, `[{ "x": …, "y": … }, …]`, `{ "x": […], "y": […] }`, or `"csv": "month,visits\njan,12\nfeb,15"` (a header row; `"x": { "field": "month" }` picks a column); `"grid": [[z, …], …]` for `surface` and `bars3d` (rows along y; x and y from their ranges).
+- `series: [{ "name", "type", "data" | "csv" | "grid", "color" }]`: several in one plot (a legend from their names).
+- axes `x`, `y`, `z`: `type` `linear` | `log` | `category` (text values are categories by themselves), `range: [min, max]` (default: the data's, rounded), `label`.
+- `title`, `color` (the data), `ink` (the axes), `width` (a line), `size` (a dot), `colormap`: `viridis` (3D: colour by height) | `none`.
+
+A plot small on the screen leaves its small print out (first the numbers, then the names), so a room full of charts stays readable.
+
+**Over MCP** the AI does the same: the `material` step takes a `plot` (as above) and a `thickness` ("2cm"), `thicken` is the `,` key (faces, edges, points of an object), `add_mesh` takes `edges` and `points` with materials (a frame of rods needs no faces), `bake_thickness` is the bake button, and `render` draws the solid.
 
 ### K
 

@@ -20,6 +20,7 @@
 // cylinder; null when nothing changed: then mesh is the given one itself).
 
 import { fieldGrid } from './organic/field.js';
+import { plotMesh, hasPlot } from './plot.js';
 
 export const NONE = '∅';
 const SPHERE = [16, 10]; // around, from pole to pole
@@ -132,7 +133,7 @@ const organicBody = (prims, out) => {
 };
 /** Does the mesh need making (a thick material, a hidden face, an edge or a point with a material)? */
 export const needsThick = (mesh, palette) =>
-  Boolean(mesh?.edges?.length || mesh?.points?.length) || (mesh?.faces ?? []).some((f) => f.mat === NONE || thickOf(palette, f.mat) > 0);
+  Boolean(mesh?.edges?.length || mesh?.points?.length) || (mesh?.faces ?? []).some((f) => f.mat === NONE || thickOf(palette, f.mat) > 0 || Boolean(palette?.[f.mat]?.plot));
 
 const sphere = (c, r, mat, color, out) => {
   const [around, up] = SPHERE;
@@ -233,8 +234,17 @@ export const setElementMats = (mesh, kind, items, matOf) => {
 
 /** The mesh made solid by its materials' thickness (see the top). */
 // organic: 'with' (everything), 'skip' (no organic body: it comes from organicMesh, e.g. in a worker)
-export const thickMesh = (mesh, palette, { organic = 'with' } = {}) => {
+export const thickMesh = (mesh, palette, opts = {}) => {
   if (!mesh || !needsThick(mesh, palette)) return { mesh, src: null };
+  if (!hasPlot(mesh, palette)) return thickCore(mesh, palette, opts);
+  // plots (src/plot.js): a 3D plot's box faces are not drawn (as "∅"), the plot's geometry comes after the rest
+  const plot = plotMesh(mesh, palette);
+  const base = plot.hide.size ? { ...mesh, faces: mesh.faces.map((f, i) => (plot.hide.has(i) ? { ...f, mat: NONE } : f)) } : mesh;
+  const core = needsThick(base, palette) ? thickCore(base, palette, opts) : { mesh: base, src: null };
+  const joined = joinMeshes(core.mesh, core.src, plot.mesh);
+  return { ...joined, labels: plot.labels };
+};
+const thickCore = (mesh, palette, { organic = 'with' } = {}) => {
   const P = mesh.positions;
   const faces = mesh.faces ?? [];
   const out = { positions: P.map((p) => [...p]), faces: [], src: [] };

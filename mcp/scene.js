@@ -9,6 +9,7 @@ import { resolve, relative, isAbsolute, extname } from 'node:path';
 import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
 import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
+import { PLOT_TYPES } from '../src/plot.js';
 import { thickMesh, bakeThick, setElementMats, edgeKey, NONE, parseLength, lengthText, THICK_MAX } from '../src/thick.js';
 import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, validGroupName, groupNames, groupPathOf, groupInto, groupWithout, groupRenamed, groupTree } from '../src/groups.js';
 
@@ -41,7 +42,7 @@ const materialOf = (m) => {
   const p = m.procedural;
   const proc = p && PROCEDURALS.includes(p.kind) ? { procedural: { kind: p.kind, seed: Math.round(n(p.seed, 0, 16777215, 1)), scale: n(p.scale, 1e-4, 1e6, 0.25), amount: n(p.amount, 0, 1, 0.5), ...(p.edge !== undefined ? { edge: n(p.edge, 0, 1e6, 0.05) } : {}) } } : {};
   const thick = typeof m.thick === 'number' && Number.isFinite(m.thick) && m.thick > 0 ? { thick: Math.min(m.thick, THICK_MAX), ...(typeof m.base === 'string' && m.base ? { base: m.base } : {}) } : {};
-  const organic = { ...(m.pickable === false ? { pickable: false } : {}), ...(m.organic === true ? { organic: true } : {}), ...(typeof m.blend === 'number' && Number.isFinite(m.blend) ? { blend: Math.max(0, Math.min(1, m.blend)) } : {}) };
+  const organic = { ...(m.plot && typeof m.plot === 'object' && !Array.isArray(m.plot) ? { plot: m.plot } : {}), ...(m.pickable === false ? { pickable: false } : {}), ...(m.organic === true ? { organic: true } : {}), ...(typeof m.blend === 'number' && Number.isFinite(m.blend) ? { blend: Math.max(0, Math.min(1, m.blend)) } : {}) };
   return { name: m.name, color: color(m.color), metal: n(m.metal, 0, 1, 0), rough: n(m.rough, 0, 1, 0.7), alpha: n(m.alpha, 0, 1, 1), emit: n(m.emit, 0, 5, 0), ...(typeof m.soft === 'number' ? { soft: n(m.soft, 0, 1, 0) } : {}), ...proc, ...thick, ...organic };
 };
 // a thickness: metres as a number, or a length text ("2cm", "0.5 m", "50000km"); 0: none
@@ -1277,7 +1278,7 @@ export const createScene = () => {
     {
       name: 'material',
       description: `Make or change a palette material: name, color, metal (0-1), rough (0-1), alpha (0-1: below 1 it is see-through, glass), emit (0-5: it glows), soft (0-1: soft, skin-like light), procedural ({ kind: rust | marble | wood | granite | patina | worn | cloud | foliage, seed, scale: the features' size in model units, amount 0-1, edge: for rust and worn the width of the band along the model's edges in model units (worn: chipped paint on convex edges, grime in creases); cloud and foliage fill the object's volume instead of painting its surface: give it a box or a sphere where the cloud or the tree crown should be }: a surface computed per pixel by the GPU views, the colour, metal and rough above are its base; null removes it). Changing one changes every face made of it. Built in: ${MAT_NAMES}. like: start from another material (a "tinted-glass" like glass with another color). With only a name it returns that material. thickness: the material's wall thickness (metres, or "2cm", "0.5m", "50000km"; 0: none): every face made of it becomes a solid wall (on a closed mesh inward, on an open sheet centred), an edge made of it a rod with flat free ends and balls at the joints, a point made of it a ball of that diameter, all computed from the thin model, which stays editable (bake_thickness makes it plain geometry). organic: true melts this material's rods and balls (the edges and points made of it) into one smooth body (a distance grid joined with a smooth minimum; blend 0…1, default 0.5: how far they flow into each other): a few points and edges become a creature, a tree, a blob of clay; the thin skeleton stays the one you edit. On a face an organic material is an ordinary wall, so give organic materials to edges and points (add_mesh edges / points, or thicken with edges / points). The material "${NONE}" means no material: faces made of it are not there (a frame of rods, a construction face). Then use it as mat in add_box, add_extrusion, add_mesh, instance or recolor (or thicken).`,
-      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, thickness: { type: ['number', 'string'], description: 'wall thickness: metres (0.02) or "2cm", "0.5m", "50000km"; 0 removes it' }, organic: { type: 'boolean', description: 'the rods and balls (edges and points) of this material melt into one smooth body (needs a thickness; on faces: an ordinary wall)' }, blend: { type: 'number', description: 'organic: how far the pieces blend into each other, 0…1 (default 0.5)' }, pickable: { type: 'boolean', description: 'false: the pointer sees through the faces of this material in the viewer (O); true: felt again' }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' }, edge: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
+      inputSchema: { type: 'object', properties: { name: nameSchema, like: { type: 'string', description: 'start from this material' }, thickness: { type: ['number', 'string'], description: 'wall thickness: metres (0.02) or "2cm", "0.5m", "50000km"; 0 removes it' }, organic: { type: 'boolean', description: 'the rods and balls (edges and points) of this material melt into one smooth body (needs a thickness; on faces: an ordinary wall)' }, blend: { type: 'number', description: 'organic: how far the pieces blend into each other, 0…1 (default 0.5)' }, pickable: { type: 'boolean', description: 'false: the pointer sees through the faces of this material in the viewer (O); true: felt again' }, plot: { type: ['object', 'null'], description: `a plot drawn by this material (null: none): { type: ${PLOT_TYPES.join(' | ')}, data: [[x, y(, z)], …] | [{ x, y, z }] | { x: [], y: [], z: [] }, or csv: "x,y\\n1,2\\n…" (header row), or grid: [[z…], …] (surface, bars3d: rows along y), series: [{ name, type, data | csv | grid, color }], x | y | z: { type: linear | log | category, range: [min, max], label, field }, title, color, ink, width, size, colormap: viridis | none }. 2D types draw on each face of the material (a wall, a board: the face is the paper); 3D types draw inside the box those faces make (the faces are not drawn): data x along X, y along Z, z up.` }, color: colorSchema, metal: { type: 'number' }, rough: { type: 'number' }, alpha: { type: 'number' }, emit: { type: 'number' }, soft: { type: 'number' }, procedural: { type: ['object', 'null'], properties: { kind: { type: 'string', enum: [...PROCEDURALS] }, seed: { type: 'number' }, scale: { type: 'number' }, amount: { type: 'number' }, edge: { type: 'number' } }, required: ['kind'] } }, required: ['name'] },
       run: (a) => {
         name(a.name);
         if (a.name === NONE && Object.keys(a).length > 1) fail(`"${NONE}" (no material) cannot be changed`);
@@ -1287,7 +1288,12 @@ export const createScene = () => {
         if (a.organic !== undefined && typeof a.organic !== 'boolean') fail('organic: true or false');
         if (a.blend !== undefined) number(a.blend, 'blend', { min: 0, max: 1 });
         if (a.pickable !== undefined && typeof a.pickable !== 'boolean') fail('pickable: true or false');
-        const orgSet = a.organic !== undefined || a.blend !== undefined || a.pickable !== undefined;
+        if (a.plot !== undefined && a.plot !== null) {
+          if (typeof a.plot !== 'object' || Array.isArray(a.plot)) fail('plot: an object { type, data | csv | grid, x, y, z, title } (null: none)');
+          if (!PLOT_TYPES.includes(a.plot.type) && !(Array.isArray(a.plot.series) && a.plot.series.length)) fail(`plot.type: one of ${PLOT_TYPES.join(', ')}`);
+          if (JSON.stringify(a.plot).length > 2_000_000) fail('plot: at most 2 MB of data');
+        }
+        const orgSet = a.organic !== undefined || a.blend !== undefined || a.pickable !== undefined || a.plot !== undefined;
         if (!keys.length && a.like === undefined && thick === undefined && !orgSet) return { ...matNamed(a.name, 'name'), faces: faces() };
         if (a.color !== undefined) color(a.color);
         for (const k of keys.filter((k) => k !== 'color' && k !== 'procedural')) number(a[k], k, { min: 0, max: k === 'emit' ? 5 : 1 });
@@ -1299,6 +1305,8 @@ export const createScene = () => {
         else if (a.organic === false) delete m.organic;
         if (a.blend !== undefined) m.blend = a.blend;
         if (a.pickable === false) m.pickable = false;
+        if (a.plot === null) delete m.plot;
+        else if (a.plot !== undefined) m.plot = a.plot;
         else if (a.pickable === true) delete m.pickable;
         if (thick === 0) (delete m.thick, delete m.base);
         else if (thick !== undefined) m.thick = thick;
