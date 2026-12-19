@@ -131,3 +131,5 @@ On a touch screen: with `/hud` on, the edit mode has a tool column and the 1 2 3
 **Materials by drag:** a square of the material list (the panel, P, or the HUD's column) can be dragged onto the model: let go over a face and that face gets the material (an organic one goes onto its edges and corners); in Q, over a point or a line, just that point or line gets it. The last square of the panel's list, **+**, adds a new material (a copy of the current one).
 
 **The tags (■ mat):** in Q the **■ mat** button (on the edit line; on the HUD beside 1 2 3) shows a small square of the material beside every edge and point that has one. A tag can be dragged onto anything else (it carries its material), and a click on it picks that edge or point and opens **,** for it (its thickness). The button again hides them.
+
+**Organic in Q:** the organic body stays in sight while you edit its skeleton, see-through, and the pointer does not feel it: only the thin model's points, lines and faces are picked. The body is worked out in the background (a worker), so a big one does not stop the program; until it is ready the last one is shown.

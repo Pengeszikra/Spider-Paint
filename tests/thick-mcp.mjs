@@ -99,4 +99,9 @@ call('material', { name: 'clay', organic: false });
 assert.equal(pal().clay.organic, undefined);
 assert.equal(pal().clay.blend, 0.7, 'the blend is kept for the next time');
 
+// pickable: false on a material (the viewer's O)
+assert.equal(call('material', { name: 'clay', pickable: false }).pickable, false);
+assert.equal(call('material', { name: 'clay', pickable: true }).pickable, undefined);
+fails('material', { name: 'clay', pickable: 'no' }, /true or false/);
+
 console.log('thick over MCP: OK');

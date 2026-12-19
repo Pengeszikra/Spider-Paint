@@ -54,7 +54,7 @@ Show only the object under the cross (again: everything)
 
 ### O
 
-The object under the cross (or the target, or the selection) is no longer aimed at: the pointer sees through it, so you can work inside it, like inside water. O again brings it back, Shift+O brings every object back
+The **material** under the cross is no longer aimed at, wherever it is: the pointer sees through its faces, so you can work inside it, like inside water (or under an organic body). With nothing under the cross O switches the selected material of the panel (that is how one comes back alone); Shift+O brings every material (and every object made unaimable before) back
 
 ### Z
 

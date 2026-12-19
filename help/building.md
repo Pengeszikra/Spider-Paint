@@ -82,7 +82,7 @@ With the palette open: no click, every face the pointer passes over takes the se
 
 ## Materials (the palette)
 
-Click a swatch to select it. The sliders change **metal**, **rough**, **alpha**, **emit** and **soft** of the selected material. Pick a colour with the square and the hue slider, or type a hex value, then **+ new** makes a new material from it. **pick** takes the material of the next surface you click.
+**P** opens the panel (with the HUD too: the same one, its **…**), a box on the right. Its top row stays while the rest scrolls: the **pipette** (the material of the next surface you click), the selected material's name and **✕**. Click a swatch to select it; the last square, **+**, adds a new material (a copy of the selected one). The sliders change **metal**, **rough**, **alpha**, **emit**, **soft**, **wall** and **organic** of the selected material; pick its colour with the square and the hue slider, or type a hex value. The **url** and **shader** rows are off: `/mat url-on` and `/mat shader-on` show them, `/mat url-off` and `/mat shader-off` hide them again (the browser keeps it). A swatch with a dashed ring is a material the pointer sees through (**O**).
 
 ## Groups and joints (mechanics)
 

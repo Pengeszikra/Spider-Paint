@@ -47,6 +47,30 @@ assert.deepEqual(r, { edges: 12, points: 8, faceMats: ['wood'] }, 'the organic p
 await sleep(600);
 const solid = await page.evaluate(() => globalThis.__3draft.thick().sceneFaces);
 assert.ok(solid > thin + 1000, `one smooth body round the skeleton: ${thin} -> ${solid} faces`);
+assert.equal((await page.evaluate(() => globalThis.__3draft.thick())).organic, 'worker', 'the body was worked out in the worker');
+// Q: the body is still there (see-through), but only the thin model is felt
+await page.mouse.move(500, 380);
+await page.keyboard.press('q');
+await sleep(900);
+const q = await page.evaluate(() => globalThis.__3draft.thick());
+assert.ok(q.sceneFaces > 1000, `Q shows the organic body: ${q.sceneFaces}`);
+assert.equal(q.pickFaces, 6, 'Q feels only the six faces of the thin box');
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await sleep(600);
+// O: the material under the cross is not felt any more; Shift+O: all again
+await page.mouse.move(500, 380);
+await sleep(300);
+const before = (await page.evaluate(() => globalThis.__3draft.thick())).pickFaces;
+await page.evaluate(() => globalThis.__3draft.paintWhole('clay')); // (the wood stays on the faces)
+await sleep(300);
+await page.keyboard.press('o');
+await sleep(400);
+const after = (await page.evaluate(() => globalThis.__3draft.thick())).pickFaces;
+assert.ok(after < before, `O: the material under the cross is seen through (${before} -> ${after} faces felt)`);
+await page.keyboard.press('Shift+O');
+await sleep(400);
+assert.equal((await page.evaluate(() => globalThis.__3draft.thick())).pickFaces, before, 'Shift+O: everything is felt again');
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();

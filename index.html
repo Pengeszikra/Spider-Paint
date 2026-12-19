@@ -218,7 +218,6 @@
     #charControls .matpick { display: flex; gap: 6px; align-items: center; min-width: 0; }
     #charControls .matpick i { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #0008; }
     #charControls .matpick select { flex: 1; min-width: 0; }
-    #palette.side { top: 0; max-height: none; width: min(88vw, 320px); border-width: 0 0 0 1.5px; border-radius: 0; background: color-mix(in srgb, #0b0b0a 95%, transparent); }
     .side .sidehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .side .sidehead b { font: 600 13px/1 var(--font-display); letter-spacing: 0.14em; color: var(--cream); text-transform: uppercase; }
     .side .sidehead button { padding: 6px 10px; border-radius: 8px; }
@@ -590,7 +589,22 @@
     /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
     body { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); } /* (on the body: the material panel keeps clear of the right stick) */
     /* the material panel with the HUD: down to just above the right stick (it scrolls inside), the HUD's swatch column hidden under it */
-    body.hud #palette.side { bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--stickW) + 70px); max-height: none; top: calc(max(10px, env(safe-area-inset-top, 0px)) + 56px); padding-bottom: 14px; border-width: 1.5px 0 1.5px 1.5px; border-radius: 14px 0 0 14px; }
+    /* the material panel (P): one box, the same with and without the HUD; its top row (pipette, name, close) stays, the rest scrolls */
+    body #palette.side { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 56px); right: max(10px, env(safe-area-inset-right, 0px)); bottom: auto; left: auto; width: min(calc(100vw - 20px), 300px); max-height: calc(100dvh - max(10px, env(safe-area-inset-top, 0px)) - 56px - 60px); padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; border: 1.5px solid var(--outline); border-radius: 14px; background: color-mix(in srgb, #0b0b0a 95%, transparent); }
+    body.hud #palette.side { max-height: calc(100dvh - max(10px, env(safe-area-inset-top, 0px)) - 56px - max(14px, env(safe-area-inset-bottom, 0px)) - var(--strip) - var(--stickW) - 70px); }
+    #palette .palhead { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    #palette .palhead b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #palette .palhead button { flex: none; width: 32px; height: 32px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 8px; background: none; color: var(--fg); border: 1.5px solid var(--line); }
+    #palette .palhead button.on { background: var(--teal); color: #04181a; border-color: var(--teal); }
+    #palette .palbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 12px 12px; display: grid; align-content: start; gap: 8px; }
+    #palette .palbody > * { min-width: 0; }
+    #palette label { grid-template-columns: 50px minmax(0, 1fr) 36px !important; }
+    #palette label.thick { grid-template-columns: 50px minmax(0, 1fr) 62px !important; }
+    #palette label > span:last-child { overflow: hidden; text-align: right; white-space: nowrap; }
+    #palette label input[type=text], #palette label select { width: 100%; min-width: 0; box-sizing: border-box; }
+    #palette label.url { grid-template-columns: 50px minmax(0, 1fr) !important; }
+    #palette:not(.url) label.url, #palette:not(.shader) label.shader { display: none !important; }
+    #palette .sw.nopick { outline: 1.5px dashed var(--muted); outline-offset: -5px; }
     body.hud:has(#palette:not([hidden])) #gameHud :is(.swatches, .fold.side) { display: none; }
     #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 400px; height: 128px; }
     /* driving: the top of a see-through steering wheel above the round keys (it turns with the wheel), so the mode is plain to see */
@@ -933,6 +947,8 @@
     body.pale-sky #flight b, body.pale-sky #hud b { color: #15171a; }
     body.vivid-sky:not(.pwa) header.bar h1, body.vivid-sky #hud, body.vivid-sky #flight, body.vivid-sky #flight b, body.vivid-sky #hud b, body.vivid-sky #editbar { color: #fff; }
     body.vivid-sky:not(.pwa) header.bar h1 span, body.vivid-sky:not(.pwa) header.bar .build, body.vivid-sky #fps { color: #ffec9e; }
+    /* no shadowed buttons anywhere */
+    button, button:active, button.on, button.down, button.red, button.teal, button.slate, .kb button { box-shadow: none !important; }
 </style>
 </head>
 <body>
@@ -1035,10 +1051,9 @@
     <p id="svgNote" class="note"></p>
   </aside>
   <aside id="palette" class="side" hidden aria-label="Material palette">
-    <div class="sidehead"><b>materials</b><button id="palClose" type="button" class="slate" aria-label="Close">✕</button></div>
-    <span id="palHint">ctrl+click (cmd on a Mac): paint a face · ctrl+double click: the whole object · i: pick the material under the cross</span>
+    <div class="palhead"><button id="pickMat" type="button" title="the pipette: the material of a face (I)" aria-label="pipette"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button><b id="current">–</b><button id="palClose" type="button" aria-label="Close" title="close (P)">✕</button></div>
+    <div class="palbody">
     <div class="grid" id="swatches"></div>
-    <b id="current">–</b>
     <label>metal <input type="range" id="p-metal" min="0" max="1" step="0.05" /><span id="v-metal"></span></label>
     <label>rough <input type="range" id="p-rough" min="0" max="1" step="0.05" /><span id="v-rough"></span></label>
     <label>alpha <input type="range" id="p-alpha" min="0" max="1" step="0.05" /><span id="v-alpha"></span></label>
@@ -1047,12 +1062,13 @@
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
     <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
     <label class="org" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
-    <label title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
+    <label class="shader" title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
       <input type="range" id="pickHue" min="0" max="359" step="1" aria-label="Hue" />
     </div>
-    <div class="row"><input type="text" id="custom" value="#c0392b" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour of the material (hex)" /><button id="addColor" type="button">+ new</button><button id="pickMat" type="button" title="Take the material of a surface (I: from under the cross; the button: then click a surface)">pick</button></div>
+    <div class="row"><input type="text" id="custom" value="#c0392b" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour of the material (hex)" /></div>
+    </div>
   </aside>
 
   <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc)" title="Leave zen (Z or Esc)">Z</button>
@@ -1285,7 +1301,7 @@
     import { animatedSvg, spread, storyView, svgBackground, titledSvg } from './src/svg-anim.js';
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
-    import { thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
+    import { hasOrganic, organicMesh, joinMeshes, thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
     import { toHtml, codeCss } from './src/md/markdown.js';
@@ -1509,20 +1525,23 @@
     // without the galaxies' stand-ins; while editing (Q) only the edited object, everything else is numb until Q ends;
     // map: a face of it -> the face of the scene
     let pickCache = { scene: null, editing: null, mesh: null, map: null }; // (scene: null forces a new one: pickable changed)
+    // a material with pickable: false is not felt either (O): its faces are seen through, like those of an unpickable object;
+    // in Q only the edited object's own faces are (its organic body is shown but not felt)
     const pickTarget = () => {
       if (pickCache.scene === scene && pickCache.editing === editing) return pickCache;
       const out = (o) => (editing ? o.id !== editing.id : o.pickable === false || (scope.length > 0 && !inScope(o))) || isGalaxy(o.inst); // Q: only the edited object is felt; outside the entered group: seen through
+      const deaf = new Set(materials.filter((m) => m.pickable === false).map((m) => m.name));
+      const own = (w) => (editing && w.obj === editing ? w.start + editing.mesh.faces.length : w.end); // (Q: the thin faces come first)
       let mesh = scene;
       let map = null;
-      if (owners.some((w) => w.end > w.start && out(w.obj))) {
-        const parts = [];
+      if (owners.some((w) => w.end > w.start && (out(w.obj) || own(w) < w.end)) || (deaf.size && scene.faces.some((f) => deaf.has(f.mat)))) {
+        const faces = [];
         const m = [];
         for (const w of owners) {
           if (out(w.obj)) continue;
-          parts.push(w.obj.mesh);
-          for (let f = w.start; f < w.end; f++) m.push(f);
+          for (let f = w.start; f < own(w); f++) if (!deaf.has(scene.faces[f].mat)) (faces.push(scene.faces[f]), m.push(f));
         }
-        mesh = merge(nothing, ...parts);
+        mesh = { positions: scene.positions, faces };
         map = Int32Array.from(m);
       }
       return (pickCache = { scene, editing, mesh, map });
@@ -1642,7 +1661,7 @@
       if (!skyShow.mine || !skyShow.iau) objs = objs.filter((o) => !o.skyLine || skyShow[o.skyLine]); // the sky switches
       let n = 0;
       // what is shown of an object: its mesh made solid by its materials' thickness (src/thick.js); the one in Q: its own mesh
-      const made = objs.map((o) => (o === editing ? { mesh: o.mesh, src: null } : thickOf(o)));
+      const made = objs.map((o) => (o === editing ? editMade(o) : thickOf(o)));
       owners = objs.map((o, k) => ({ obj: o, start: n, end: (n += made[k].mesh.faces.length), mesh: made[k].mesh, src: made[k].src }));
       sceneParts = objs.map((o, k) => (scope.length && !inScope(o) && o !== editing ? dimmed(made[k].mesh) : made[k].mesh));
       thickLines = null;
@@ -1654,13 +1673,78 @@
     const thickCache = new WeakMap();
     let thickSig = '';
     const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}`).join('|');
+    // the organic body (rods and balls melted into one) is worked out in a worker (src/organic/worker.js), so a big one does not
+    // stop the program: until it comes, the object shows its last body (or none), then the scene is rebuilt with the new one
+    const organicDone = new WeakMap(); // mesh -> { sig, body }
+    const organicLast = new Map(); // object id -> the body shown meanwhile
+    const organicWant = new Map(); // object id -> { mesh, sig } waiting for the worker
+    const organicBusy = new Set(); // object ids the worker is on
+    let organicWorker; // Worker | null (none: worked out here)
+    const organicJob = (id) => {
+      const w = organicWant.get(id);
+      if (!w || organicBusy.has(id)) return;
+      organicWant.delete(id);
+      if (organicWorker === undefined) {
+        try {
+          organicWorker = new Worker(new URL('./src/organic/worker.js', import.meta.url), { type: 'module' });
+          organicWorker.onmessage = (e) => organicGot(e.data);
+          // (no worker after all, e.g. a page that cannot load it: what was sent is worked out here, then from here on)
+          organicWorker.onerror = () => {
+            organicWorker = null;
+            for (const [id, w] of [...organicJobs]) organicGot({ id, body: organicMesh({ positions: w.mesh.positions, faces: [], edges: w.mesh.edges, points: w.mesh.points }, paletteMap) });
+          };
+        } catch {
+          organicWorker = null;
+        }
+      }
+      const mesh = { positions: w.mesh.positions, faces: [], edges: w.mesh.edges, points: w.mesh.points };
+      organicJobs.set(id, w);
+      if (!organicWorker) return organicGot({ id, body: organicMesh(mesh, paletteMap) }, true); // (here: during the rebuild that asked)
+      organicBusy.add(id);
+      organicWorker.postMessage({ id, mesh, palette: paletteMap });
+    };
+    const organicJobs = new Map(); // id -> { mesh, sig } sent
+    const organicGot = ({ id, body, error }, here = false) => {
+      const w = organicJobs.get(id);
+      organicJobs.delete(id);
+      organicBusy.delete(id);
+      if (error) console.warn('[organic]', error);
+      if (w) organicDone.set(w.mesh, { sig: w.sig, body });
+      if (w) organicLast.set(id, body);
+      if (here) return;
+      if (organicWant.has(id)) organicJob(id); // (it changed again meanwhile)
+      if (w && w.sig === thickSig) (rebuild(), redraw());
+    };
+    const organicOf = (o) => {
+      if (!hasOrganic(o.mesh, paletteMap)) return (organicLast.delete(o.id), null);
+      const done = organicDone.get(o.mesh);
+      if (done && done.sig === thickSig) return (organicLast.set(o.id, done.body), done.body);
+      const sent = organicJobs.get(o.id);
+      if (!(sent && sent.mesh === o.mesh && sent.sig === thickSig)) {
+        organicWant.set(o.id, { mesh: o.mesh, sig: thickSig });
+        organicJob(o.id);
+        const now = organicDone.get(o.mesh); // (worked out here, at once)
+        if (now && now.sig === thickSig) return now.body;
+      }
+      return organicLast.get(o.id) ?? null;
+    };
     const thickOf = (o) => {
       if (!o.mesh.edges?.length && !o.mesh.points?.length && !o.mesh.faces.some((f) => f.mat === NONE || paletteMap[f.mat]?.thick > 0)) return { mesh: o.mesh, src: null };
+      const body = organicOf(o);
       const had = thickCache.get(o.mesh);
-      if (had && had.sig === thickSig) return had;
-      const out = { ...thickMesh(o.mesh, paletteMap), sig: thickSig };
+      if (had && had.sig === thickSig && had.body === body) return had;
+      const hard = had && had.sig === thickSig ? had.hard : thickMesh(o.mesh, paletteMap, { organic: 'skip' });
+      const out = body?.faces.length ? { ...joinMeshes(hard.mesh, hard.src, body), sig: thickSig, hard, body } : { ...hard, sig: thickSig, hard, body };
       thickCache.set(o.mesh, out);
       return out;
+    };
+    // Q: the thin model to work on, with its organic body over it, see-through (the ghost copies of its materials) and not felt
+    const GHOST = '\u0001ghost';
+    const editMade = (o) => {
+      const body = organicOf(o);
+      if (!body?.faces.length) return { mesh: o.mesh, src: null };
+      const ghost = { positions: body.positions, faces: body.faces.map((f) => ({ ...f, mat: `${f.mat}${GHOST}` })) };
+      return joinMeshes(o.mesh, null, ghost);
     };
     // the face of an object's own mesh that a face of the scene was made from (-1: a sphere or a cylinder of an edge or point)
     const ownerOf = (obj) => owners.find((w) => w.obj === obj);
@@ -7002,10 +7086,12 @@
       NONE_MAT,
     ];
     let materials = MATERIALS.map((m) => ({ ...m }));
-    const toMap = () => (materials.some((m) => m.name === NONE) || materials.push({ ...NONE_MAT }), Object.fromEntries(materials.map(({ name, ...m }) => [name, m])));
+    // (+ the ghost of every organic material: its body in Q, see-through)
+    const toMap = () => (materials.some((m) => m.name === NONE) || materials.push({ ...NONE_MAT }), Object.fromEntries([...materials.map(({ name, ...m }) => [name, m]), ...materials.filter((m) => m.organic).map(({ name, ...m }) => [`${name}${GHOST}`, { ...m, alpha: Math.min(m.alpha ?? 1, 0.3), thick: 0, organic: false }])]));
     let paletteMap = toMap(); // what the renderers get: a NEW object on every change, so they rebuild
     const syncPalette = () => {
       paletteMap = toMap();
+      pickCache = { scene: null };
       thickSig = thickSigNow();
       rebuild();
       redraw();
@@ -7013,6 +7099,10 @@
     // ui.paint.current: the index of the chosen material in `materials`
     let paletteCol = null; // db collection "palette"
     const paletteEl = document.getElementById('palette');
+    try {
+      const st = JSON.parse(localStorage.getItem('3draft.matRows') || '{}');
+      for (const k of ['url', 'shader']) paletteEl.classList.toggle(k, st[k] === true); // (off unless /mat url-on, /mat shader-on)
+    } catch {}
     let pickerSet = null; // set by the colour picker below
     const swatchesEl = document.getElementById('swatches');
     const currentEl = document.getElementById('current');
@@ -7027,8 +7117,10 @@
         b.className = `sw${i === ui.paint.current ? ' on' : ''}`;
         // a see-through material shows its color over a checker
         b.style.background = m.alpha < 1 ? `linear-gradient(${m.color}${Math.round(m.alpha * 255).toString(16).padStart(2, '0')}, ${m.color}${Math.round(m.alpha * 255).toString(16).padStart(2, '0')}), repeating-conic-gradient(#888 0 25%, #ccc 0 50%) 0 0 / 8px 8px` : m.color;
-        if (m.metal > 0.5) b.style.boxShadow = 'inset 0 0 0 2px #ffffff55, inset 0 -6px 8px #00000044';
+        if (m.metal > 0.5) b.style.background = `linear-gradient(160deg, #ffffff66, transparent 45%, #00000040), ${b.style.background}`; // (metal: a sheen, no shadow)
         b.title = `${m.name}: metal ${m.metal} rough ${m.rough} alpha ${m.alpha} emit ${m.emit}${m.soft ? ` soft ${m.soft}` : ''}`;
+        b.classList.toggle('nopick', m.pickable === false);
+        b.title = m.pickable === false ? `${b.title} · not aimed at (O)` : b.title;
         b.dataset.dragmat = i; // (drag it onto a face, or in Q a point or a line: that gets the material)
         b.addEventListener('click', () => (ui.paint.current = i)); // (the palette follows in uiRender)
         swatchesEl.append(b);
@@ -7036,7 +7128,7 @@
       // the last square: + a new material (a copy of the current one)
       const add = Object.assign(document.createElement('button'), { type: 'button', className: 'sw add', textContent: '+', title: 'a new material: a copy of the current one' });
       add.setAttribute('aria-label', 'a new material');
-      add.addEventListener('click', () => document.getElementById('addColor').click());
+      add.addEventListener('click', () => addMaterial());
       swatchesEl.append(add);
       const m = materials[ui.paint.current];
       currentEl.textContent = m.name;
@@ -7337,7 +7429,7 @@
       openSide(paletteEl);
       if (!paletteEl.hidden) showPalette();
     };
-    document.getElementById('addColor').addEventListener('click', () => {
+    const addMaterial = () => {
       // a new material starts as a copy of the selected one
       let n = materials.length;
       while (materials.some((m) => m.name === `m${n}`)) n++;
@@ -7347,7 +7439,7 @@
       saveMaterial(m);
       showPalette();
       syncPalette();
-    });
+    };
     const sceneName = 'build'; // (the store pane beside the build is gone: one scene, this one)
     // the middle of a mesh's base (x and z: the middle, y: the lowest)
     const baseCentre = (mesh) => {
@@ -9984,28 +10076,37 @@
       };
     };
     const pointedObject = () => lockedObject() ?? hitObj() ?? null;
-    // O: the selection, the target or the object under the cross is no longer aimed at (pickable: false) or is again; the pointer
-    // sees through it, so you can work inside it (a clear block of water or jelly). Shift+O makes every object aimable again.
+    // O: the material under the cross is no longer aimed at (pickable: false), wherever it is: the pointer sees through its
+    // faces, so you can work inside it (a clear block of water or jelly, an organic body over its skeleton). With nothing under
+    // the cross, O switches the current material (the panel's). Shift+O makes every material (and object) aimable again.
     const togglePickable = (all = false) => {
-      const list = all ? allObjects().filter((o) => o.pickable === false) : unitsOf(pickedObjs().length ? pickedObjs() : [lockedObject() ?? hitObj()].filter(Boolean));
-      if (!list.length) return sceneNote(all ? 'every object can be aimed at' : 'O: nothing under the cross, no target, no selection');
-      const off = all ? false : list.some((o) => o.pickable !== false);
-      const was = list.map((o) => [o, o.pickable]);
-      const set = (o, v) => {
+      const face = !all && hit && hit.face >= 0 ? scene.faces[hit.face] : null;
+      const under = face ? materials.find((m) => m.name === face.mat) : null;
+      const list = all ? materials.filter((m) => m.pickable === false) : [under ?? materials[ui.paint.current]].filter(Boolean);
+      const objs = all ? allObjects().filter((o) => o.pickable === false) : [];
+      if (!list.length && !objs.length) return sceneNote(all ? 'every material can be aimed at' : 'O: no material under the cross, none chosen');
+      const off = all ? false : list[0].pickable !== false;
+      const was = list.map((m) => [m, m.pickable]);
+      const wasObj = objs.map((o) => [o, o.pickable]);
+      const setM = (m, v) => (v === false ? (m.pickable = false) : delete m.pickable, saveMaterial(m));
+      const setO = (o, v) => {
         const x = live(o) ?? o;
         if (v === false) x.pickable = false;
         else delete x.pickable;
         if (x.host && col) save(x, () => col.doc(x.id).set(docOf(x)));
       };
-      for (const o of list) set(o, off ? false : true);
+      for (const m of list) setM(m, !off);
+      for (const o of objs) setO(o, true);
       history.push(() => {
-        for (const [o, v] of was) set(o, v);
-        pickCache = { scene: null };
-        redraw();
+        for (const [m, v] of was) setM(m, v);
+        for (const [o, v] of wasObj) setO(o, v);
+        syncPalette();
+        if (!paletteEl.hidden) showPalette();
       });
-      pickCache = { scene: null };
-      sceneNote(off ? `${list.length === 1 ? hudText(list[0].name ?? list[0].id) : `${list.length} objects`}: not aimed at (O again, or Shift+O for all)` : `${list.length} object${list.length > 1 ? 's' : ''} can be aimed at again`);
-      redraw();
+      syncPalette();
+      swatchSig = '';
+      if (!paletteEl.hidden) showPalette();
+      sceneNote(off ? `${list[0].name}: not aimed at, seen through (O on it in the panel, or Shift+O for all)` : all ? `${list.length + objs.length} can be aimed at again` : `${list[0].name} can be aimed at again`);
     };
     // A copy is an instance: the copy and its source share one prototype (the source becomes an instance too, if it was not one).
     // Moved, turned about up or sized it stays an instance; its mesh edited (Q, painting, a tilt) it becomes a model of its own.
@@ -14241,7 +14342,6 @@
     let appBuilt = false;
     const setApp = (on) => {
       document.body.classList.toggle('pwa', on);
-      document.getElementById('palHint').hidden = on; // no help text on the palette in the app
       if (on) ui.view.edges = false; // no E button on the pad: start without the edge and point clutter
       if (on && !appBuilt) ((appBuilt = true), buildApp());
       redraw();
@@ -15466,7 +15566,26 @@
           return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
-        { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it)', choices: () => materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })), run: (a) => {
+        { names: ['mat', 'material'], hint: 'choose the material (M, the new shapes and painting use it); url-on / url-off, shader-on / shader-off: those rows of the material panel', choices: () => [
+          ...['url', 'shader'].flatMap((k) => ['on', 'off'].map((v) => ({ label: `${k}-${v}`, value: `${k}-${v}`, cat: 'the panel', right: paletteEl.classList.contains(k) === (v === 'on') ? 'now' : '' }))),
+          ...materials.map((m, i) => ({ label: m.name, value: i, sw: m.color, right: i === ui.paint.current ? 'now' : '' })),
+        ], run: (a) => {
+          const row = /^\s*(url|shader)-(on|off)\s*$/i.exec(String(a ?? ''));
+          if (row) {
+            const k = row[1].toLowerCase(), on = row[2].toLowerCase() === 'on';
+            paletteEl.classList.toggle(k, on);
+            try {
+              const st = JSON.parse(localStorage.getItem('3draft.matRows') || '{}');
+              st[k] = on;
+              localStorage.setItem('3draft.matRows', JSON.stringify(st));
+            } catch {}
+            return `the material panel: ${k} ${on ? 'on' : 'off'}`;
+          }
+          if (!materials[Number(a)]) {
+            const i = materials.findIndex((m) => m.name === String(a).trim());
+            if (i < 0) throw new Error('a material, or url-on, url-off, shader-on, shader-off');
+            a = i;
+          }
           ui.paint.current = Number(a);
           return `material: ${mat().name}`;
         } },
@@ -15649,7 +15768,7 @@
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
         paintWhole: (name, obj = 0) => ((ui.paint.current = materials.findIndex((m) => m.name === name)), paintFaces(owners[obj].obj, null), { edges: owners[obj].obj.mesh.edges?.length ?? 0, points: owners[obj].obj.mesh.points?.length ?? 0, faceMats: [...new Set(owners[obj].obj.mesh.faces.map((f) => f.mat))] }), // (the tests: paint a whole object)
-        thick: () => ({ sceneFaces: scene.faces.length, pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
+        thick: () => ({ sceneFaces: scene.faces.length, pickFaces: pickTarget().mesh.faces.length, organic: organicWorker ? 'worker' : organicWorker === null ? 'here' : 'none', pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
@@ -15718,7 +15837,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];

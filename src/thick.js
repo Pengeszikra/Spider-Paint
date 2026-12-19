@@ -232,7 +232,8 @@ export const setElementMats = (mesh, kind, items, matOf) => {
 };
 
 /** The mesh made solid by its materials' thickness (see the top). */
-export const thickMesh = (mesh, palette) => {
+// organic: 'with' (everything), 'skip' (no organic body: it comes from organicMesh, e.g. in a worker)
+export const thickMesh = (mesh, palette, { organic = 'with' } = {}) => {
   if (!mesh || !needsThick(mesh, palette)) return { mesh, src: null };
   const P = mesh.positions;
   const faces = mesh.faces ?? [];
@@ -357,10 +358,39 @@ export const thickMesh = (mesh, palette) => {
     if (!p || !org(p.mat) || !P[p.v]) continue;
     prims.push(tag({ a: P[p.v], b: P[p.v], r: thickOf(palette, p.mat) }, p.mat, p.color));
   }
-  organicBody(prims, out);
+  if (organic !== 'skip') organicBody(prims, out);
   // the points no face uses any more (a hidden face's own corners) stay: indices are kept as they were
   const { edges: _e, points: _p, ...rest } = mesh;
   return { mesh: { ...rest, positions: out.positions, faces: out.faces }, src: out.src };
+};
+
+/** Does the mesh have an organic body (organic edges or points)? */
+export const hasOrganic = (mesh, palette) => (mesh?.edges ?? []).some((e) => organicOf(palette, e?.mat)) || (mesh?.points ?? []).some((p) => organicOf(palette, p?.mat));
+
+/** Only the organic body: { positions, faces } (faces in the materials of the pieces), or null. The slow part: a worker runs it. */
+export const organicMesh = (mesh, palette) => {
+  if (!hasOrganic(mesh, palette)) return null;
+  const P = mesh.positions;
+  const prims = [];
+  const tag = (q, mat, color) => Object.assign(q, { mat, color, src: -1, k: blendOf(palette[mat]) * 3 * q.r });
+  for (const e of mesh.edges ?? []) {
+    const [a, b] = e?.v ?? [];
+    if (e && organicOf(palette, e.mat) && P[a] && P[b] && a !== b) prims.push(tag({ a: P[a], b: P[b], r: thickOf(palette, e.mat) }, e.mat, e.color));
+  }
+  for (const p of mesh.points ?? []) if (p && organicOf(palette, p.mat) && P[p.v]) prims.push(tag({ a: P[p.v], b: P[p.v], r: thickOf(palette, p.mat) }, p.mat, p.color));
+  const out = { positions: [], faces: [], src: [] };
+  organicBody(prims, out);
+  return { positions: out.positions, faces: out.faces };
+};
+
+/** a + b in one mesh (b's faces after a's); src: a's src (or a's own faces), then -1 for b's */
+export const joinMeshes = (a, aSrc, b) => {
+  const n = a.positions.length;
+  const src = aSrc ?? a.faces.map((_, i) => i);
+  return {
+    mesh: { ...a, positions: [...a.positions, ...b.positions], faces: [...a.faces, ...b.faces.map((f) => ({ ...f, v: f.v.map((v) => v + n) }))] },
+    src: [...src, ...b.faces.map(() => -1)],
+  };
 };
 
 /** The solid as plain geometry (baking): faces keep their materials; `solid(name)` names the material a thick one becomes. */
