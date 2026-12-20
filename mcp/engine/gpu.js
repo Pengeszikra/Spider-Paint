@@ -311,68 +311,209 @@ const rgb = (color) => {
  * this face: a 90 degree box corner stays sharp, a faceted fuselage becomes round.
  */
 export const cornerNormals = (mesh, crease, soft) => {
+    const { first, n } = smoothCorners(mesh, crease, soft);
+    return mesh.faces.map((f, i) => f.v.map((_, c) => [n[3 * (first[i] + c)], n[3 * (first[i] + c) + 1], n[3 * (first[i] + c) + 2]]));
+};
+/** cornerNormals into one array (no small arrays to collect): corner c of face i at 3 * (first[i] + c). */
+const smoothCorners = (mesh, crease, soft) => {
+    const P = mesh.positions;
+    const F = mesh.faces;
     // the material's soft decides how far its edges may be smoothed: 0 keeps every edge hard, from 0.5 up the whole crease angle is allowed;
-    // between two faces the harder one rules
+    // between two faces the harder one rules. Per face: k = min(1, 2 soft) and the cosine of its limit; for a pair the smaller k,
+    // whose cosine is the larger of the two (the limit stays within 0…180 degrees)
+    const K = new Float64Array(F.length);
+    const C = new Float64Array(F.length);
+    const cosOf = new Map();
+    for (let i = 0; i < F.length; i++) {
+        const k = soft ? Math.min(1, 2 * soft[i]) : 1;
+        let c = cosOf.get(k);
+        if (c === undefined)
+            cosOf.set(k, (c = Math.cos((crease * k * Math.PI) / 180)));
+        K[i] = k;
+        C[i] = c;
+    }
+    const wide = crease <= 180;
     const cosAt = (i, j) => {
-        const k = soft ? Math.min(1, 2 * Math.min(soft[i], soft[j])) : 1;
-        return Math.cos((crease * k * Math.PI) / 180);
+        if (wide)
+            return Math.max(C[i], C[j]);
+        const k = Math.min(K[i], K[j]);
+        let c = cosOf.get(k);
+        if (c === undefined)
+            cosOf.set(k, (c = Math.cos((crease * k * Math.PI) / 180)));
+        return c;
     };
-    const area = mesh.faces.map((f) => faceNormal(f.v.map((k) => mesh.positions[k]))); // length = area
-    const unit = area.map((n) => (Math.hypot(...n) > 0 ? norm(n) : [0, 1, 0]));
-    const q = (bounds(mesh).radius || 1) * 1e-6;
-    const key = (p) => `${Math.round(p[0] / q)},${Math.round(p[1] / q)},${Math.round(p[2] / q)}`;
-    const at = new Map();
-    mesh.faces.forEach((f, i) => f.v.forEach((k) => {
-        const id = key(mesh.positions[k]);
-        const list = at.get(id) ?? [];
-        if (list[list.length - 1] !== i)
-            list.push(i);
-        at.set(id, list);
-    }));
-    return mesh.faces.map((f, i) => f.v.map((k) => {
-        const sum = [0, 0, 0];
-        for (const j of at.get(key(mesh.positions[k])) ?? []) {
-            if (i !== j && (soft ? Math.min(soft[i], soft[j]) <= 0 : false))
-                continue;
-            if (dot(unit[i], unit[j]) < cosAt(i, j) - 1e-12)
-                continue;
-            for (let c = 0; c < 3; c++)
-                sum[c] += area[j][c];
+    // each face's Newell normal (its length is twice the area) and its direction, in flat arrays
+    const A = new Float64Array(3 * F.length);
+    const U = new Float64Array(3 * F.length);
+    for (let i = 0; i < F.length; i++) {
+        const v = F[i].v;
+        let x = 0;
+        let y = 0;
+        let z = 0;
+        for (let c = 0; c < v.length; c++) {
+            const a = P[v[c]];
+            const b = P[v[(c + 1) % v.length]];
+            x += (a[1] - b[1]) * (a[2] + b[2]);
+            y += (a[2] - b[2]) * (a[0] + b[0]);
+            z += (a[0] - b[0]) * (a[1] + b[1]);
         }
-        return Math.hypot(...sum) > 0 ? norm(sum) : unit[i];
-    }));
+        A[3 * i] = x;
+        A[3 * i + 1] = y;
+        A[3 * i + 2] = z;
+        const l = Math.hypot(x, y, z);
+        if (l > 0) {
+            const r = 1 / l; // (as norm in vec.ts)
+            U[3 * i] = x * r;
+            U[3 * i + 1] = y * r;
+            U[3 * i + 2] = z * r;
+        }
+        else
+            U[3 * i + 1] = 1;
+    }
+    // the points welded by position: one id per position (its key text is made once per point, not per corner)
+    const q = (bounds(mesh).radius || 1) * 1e-6;
+    const ids = new Map();
+    const weld = new Int32Array(P.length).fill(-1);
+    const weldOf = (k) => {
+        let w = weld[k];
+        if (w < 0) {
+            const p = P[k];
+            const key = `${Math.round(p[0] / q)},${Math.round(p[1] / q)},${Math.round(p[2] / q)}`;
+            const had = ids.get(key);
+            if (had === undefined)
+                ids.set(key, (w = ids.size));
+            else
+                w = had;
+            weld[k] = w;
+        }
+        return w;
+    };
+    // the faces round each welded point, in face order, each once (compressed rows: at[from[w] … from[w + 1]])
+    const count = [];
+    const lastOf = [];
+    for (let i = 0; i < F.length; i++)
+        for (const k of F[i].v) {
+            const w = weldOf(k);
+            if (lastOf[w] === i)
+                continue;
+            lastOf[w] = i;
+            count[w] = (count[w] ?? 0) + 1;
+        }
+    const from = new Int32Array(ids.size + 1);
+    for (let w = 0; w < ids.size; w++)
+        from[w + 1] = from[w] + (count[w] ?? 0);
+    const at = new Int32Array(from[ids.size]);
+    const fill = from.slice(0, ids.size);
+    lastOf.length = 0;
+    for (let i = 0; i < F.length; i++)
+        for (const k of F[i].v) {
+            const w = weld[k];
+            if (lastOf[w] === i)
+                continue;
+            lastOf[w] = i;
+            at[fill[w]++] = i;
+        }
+    const first = new Int32Array(F.length + 1);
+    for (let i = 0; i < F.length; i++)
+        first[i + 1] = first[i] + F[i].v.length;
+    const n = new Float64Array(3 * first[F.length]);
+    for (let i = 0; i < F.length; i++) {
+        const v = F[i].v;
+        for (let c = 0; c < v.length; c++) {
+            let x = 0;
+            let y = 0;
+            let z = 0;
+            const w = weld[v[c]];
+            for (let t = from[w]; t < from[w + 1]; t++) {
+                const j = at[t];
+                if (i !== j && soft && (K[i] <= 0 || K[j] <= 0))
+                    continue;
+                if (U[3 * i] * U[3 * j] + U[3 * i + 1] * U[3 * j + 1] + U[3 * i + 2] * U[3 * j + 2] < cosAt(i, j) - 1e-12)
+                    continue;
+                x += A[3 * j];
+                y += A[3 * j + 1];
+                z += A[3 * j + 2];
+            }
+            const o = 3 * (first[i] + c);
+            const l = Math.hypot(x, y, z);
+            if (l > 0) {
+                const r = 1 / l; // (as norm in vec.ts)
+                n[o] = x * r;
+                n[o + 1] = y * r;
+                n[o + 2] = z * r;
+            }
+            else
+                ((n[o] = U[3 * i]), (n[o + 1] = U[3 * i + 1]), (n[o + 2] = U[3 * i + 2]));
+        }
+    }
+    return { first, n };
 };
 /**
  * Triangle list for the GPU: face normals (flat, or smoothed with `smooth` degrees), face colors and materials.
  * Float32Array, 24 floats per vertex (FLOATS): the last six are the shape for a procedural that reads it (edges.ts), else 0;
  * for a volume procedural (cloud, foliage) its part's bounding box instead: centre and half size (edges.ts partBounds).
+ * (Written straight into the array, the surface of each material and colour worked out once: a mesh of tens of thousands of
+ * faces, such as a subdivided surface, is rebuilt in a few tens of milliseconds.)
  */
 export const buildVertices = (mesh, palette, { smooth = 0 } = {}) => {
     let tris = 0;
     for (const f of mesh.faces)
         tris += Math.max(0, f.v.length - 2);
     const out = new Float32Array(tris * 3 * FLOATS);
-    const corners = smooth > 0 ? cornerNormals(mesh, smooth, mesh.faces.map((f) => surfaceOf(f, palette).soft)) : null;
+    const looks = new Map();
+    const lookOf = (face) => {
+        const key = `${face.mat ?? ''}\u0000${face.mat === undefined ? '' : '+'}${face.color ?? ''}`;
+        let l = looks.get(key);
+        if (!l) {
+            const s = surfaceOf(face, palette);
+            looks.set(key, (l = { s, c: rgb(s.color) }));
+        }
+        return l;
+    };
+    const faceLooks = mesh.faces.map(lookOf);
+    const corners = smooth > 0 ? smoothCorners(mesh, smooth, faceLooks.map((l) => l.s.soft)) : null;
     let o = 0;
     let sharp = null; // (made only when a face's procedural reads the shape)
     let parts = null; // (a volume procedural: its part's box instead of the edges)
+    const put = (p, n, nAt, l, tail) => {
+        const { s, c } = l;
+        out[o] = p[0];
+        out[o + 1] = p[1];
+        out[o + 2] = p[2];
+        if (n)
+            ((out[o + 3] = n[0]), (out[o + 4] = n[1]), (out[o + 5] = n[2]));
+        else
+            ((out[o + 3] = corners.n[nAt]), (out[o + 4] = corners.n[nAt + 1]), (out[o + 5] = corners.n[nAt + 2]));
+        out[o + 6] = c[0];
+        out[o + 7] = c[1];
+        out[o + 8] = c[2];
+        out[o + 9] = s.metal;
+        out[o + 10] = s.rough;
+        out[o + 11] = s.alpha;
+        out[o + 12] = s.emit;
+        out[o + 13] = s.soft;
+        out[o + 14] = s.proc[0];
+        out[o + 15] = s.proc[1];
+        out[o + 16] = s.proc[2];
+        out[o + 17] = s.proc[3];
+        for (let t = 0; t < 6; t++)
+            out[o + 18 + t] = tail[t];
+        o += FLOATS;
+    };
+    const TRI = [[0, 1, 2]];
     mesh.faces.forEach((face, fi) => {
         const pts = face.v.map((k) => mesh.positions[k]);
-        const flat = norm(faceNormal(pts));
-        const s = surfaceOf(face, palette);
-        const c = rgb(s.color);
-        const mat = [s.metal, s.rough, s.alpha, s.emit];
+        const l = faceLooks[fi];
+        const s = l.s;
+        const flat = corners ? null : (norm(faceNormal(pts)));
         if (s.edge > 0)
             sharp ??= edgeSharpness(mesh);
         if (s.volume)
             parts ??= partBounds(mesh, (i) => surfaceOf(mesh.faces[i], palette).volume);
         const vol = s.volume ? parts(fi) : null;
-        for (const tri of triangulate(pts)) {
+        for (const tri of pts.length === 3 ? TRI : triangulate(pts)) {
             const e = s.edge > 0 ? triangleEdges(pts, tri, (k) => sharp(fi, k), s.edge) : null;
-            tri.forEach((k, j) => {
-                out.set([...pts[k], ...(corners ? corners[fi][k] : flat), ...c, ...mat, s.soft, ...s.proc, ...(vol ?? (e ? e[j] : NO_EDGE))], o);
-                o += FLOATS;
-            });
+            tri.forEach((k, j) => put(pts[k], flat, corners ? 3 * (corners.first[fi] + k) : 0, l, vol ?? (e ? e[j] : NO_EDGE)));
         }
     });
     return out;
