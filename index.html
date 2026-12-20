@@ -1110,6 +1110,7 @@
       <span>speed <b id="speed">0·0·0</b></span>
       <span>pick <b id="pick" title="who answers picking: js or the HEXAW kernel">js</b></span>
       <span>objects <b id="count">0</b></span>
+      <span id="matMode" hidden title="plot: the material (under the cross, or the chosen one) draws data · organic: the edited object, the one under the cross or the chosen material has an organic body">mode <b>–</b></span>
       <span>view <b id="mode">svg</b></span>
       <span>live <b id="live" title="MCP link">off</b></span>
       <span class="surface" id="surface">surface <b>–</b></span>
@@ -4063,6 +4064,7 @@
       vvHooks.marks?.(marks, gcam);
       frameHooks.tags?.();
       frameHooks.plot?.();
+      frameHooks.mode?.();
       // the edges and points with a material but no thickness: lines, and small crosses for the points (as big on screen anywhere)
       const tm = thickMarks();
       if (tm.lines.length) marks.push(...tm.lines);
@@ -10330,6 +10332,21 @@
       }
       for (let k = n; k < plotPool.length; k++) plotPool[k].style.display = 'none';
     };
+    // ---- the info line's mode: plot and / or organic (the material under the cross, the chosen one, the edited object)
+    const matModeEl = document.getElementById('matMode');
+    let modeSeen = null;
+    frameHooks.mode = () => {
+      const cur = materials[ui.paint.current];
+      const o = editing ?? (hit && owner(hit.face));
+      const m = o?.mesh;
+      const plot = Boolean(cur?.plot) || Boolean(m?.faces.some((f) => paletteMap[f.mat]?.plot));
+      const organic = Boolean(cur?.organic && cur.thick > 0) || Boolean(m && hasOrganic(m, paletteMap));
+      const t = [plot && 'plot', organic && 'organic'].filter(Boolean).join(' · ');
+      if (t === modeSeen) return;
+      modeSeen = t;
+      matModeEl.hidden = !t;
+      matModeEl.querySelector('b').textContent = t || '–';
+    };
     // a click on a tag: that edge or point picked, and , on it
     tagsEl.addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -15881,6 +15898,7 @@
         vvWorker: () => ({ running: Boolean(vvWorker), broken: vvWorkerBroken }), // the fill's web worker (made at the first fill)
         vvHeight: () => { const o = vvhObj(); return o && vvhAt ? { x: vvhAt.x, y: vvhAt.y, up: [vvhAt.sx, vvhAt.sy], h: vvhFrame(o).h, name: o.name } : null; }, // the VV height handle's knob (page pixels) and the height
         paintWhole: (name, obj = 0) => ((ui.paint.current = materials.findIndex((m) => m.name === name)), paintFaces(owners[obj].obj, null), { edges: owners[obj].obj.mesh.edges?.length ?? 0, points: owners[obj].obj.mesh.points?.length ?? 0, faceMats: [...new Set(owners[obj].obj.mesh.faces.map((f) => f.mat))] }), // (the tests: paint a whole object)
+        matMode: () => (matModeEl.hidden ? '' : matModeEl.querySelector('b').textContent),
         thick: () => ({ sceneFaces: scene.faces.length, pickFaces: pickTarget().mesh.faces.length, organic: organicWorker ? 'worker' : organicWorker === null ? 'here' : 'none', pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];

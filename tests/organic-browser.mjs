@@ -48,6 +48,7 @@ await sleep(600);
 const solid = await page.evaluate(() => globalThis.__3draft.thick().sceneFaces);
 assert.ok(solid > thin + 1000, `one smooth body round the skeleton: ${thin} -> ${solid} faces`);
 assert.equal((await page.evaluate(() => globalThis.__3draft.thick())).organic, 'worker', 'the body was worked out in the worker');
+assert.match(await page.evaluate(() => globalThis.__3draft.matMode()), /organic/, 'the info line: organic');
 // Q: the body is still there (see-through), but only the thin model is felt
 await page.mouse.move(500, 380);
 await page.keyboard.press('q');

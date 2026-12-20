@@ -84,3 +84,5 @@ The **mouse wheel** does not zoom (fly or orbit closer instead); **=** (the **ó
 
 ## Leaving by accident
 Once there is anything in the scene (or anything to undo), closing the tab, reloading or typing another address makes the browser ask first. The back button, the back swipe and the phone's back key need pressing **twice within two seconds** (the first one only says "back again to leave"), and a sideways swipe on a trackpad does not page back.
+
+**mode** in the info line at the bottom: **plot** when the chosen material, or the object under the cross, draws a plot; **organic** when the edited object, the one under the cross or the chosen material has an organic body; both, or nothing (then the field is not there).

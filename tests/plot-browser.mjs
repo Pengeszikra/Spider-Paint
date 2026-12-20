@@ -54,6 +54,10 @@ const shown = await page.evaluate(() => [...document.querySelectorAll('#plotLabe
 assert.ok(shown.length > 20, `the numbers are drawn: ${shown.length}`);
 assert.ok(shown.includes('sin(x) cos(y)') && shown.includes('sin and cos'), 'both titles');
 await page.screenshot({ path: process.env.PLOT_SHOT || '/tmp/plot-browser.png' });
+// the info line says plot when the chosen material (or the one under the cross) is a plot
+await page.evaluate(() => globalThis.__3draft.paintWhole?.('surf', 0));
+await sleep(300);
+assert.match(await page.evaluate(() => globalThis.__3draft.matMode()), /plot/, 'the info line: plot');
 // all eight types side by side (for a look: PLOT_ALL=1)
 if (process.env.PLOT_ALL) {
   const types = ['line', 'scatter', 'bar', 'area', 'scatter3d', 'line3d', 'surface', 'bars3d'];
