@@ -420,10 +420,13 @@ export const joinMeshes = (a, aSrc, b) => {
   };
 };
 
-/** The solid as plain geometry (baking): faces keep their materials; `solid(name)` names the material a thick one becomes. */
+/** The solid as plain geometry (baking): faces keep their materials; `solid(name)` names the material a thick, organic or curved
+ * one becomes (a plain copy: none of those switches). */
 export const bakeThick = (mesh, palette, solid) => {
   const { mesh: m } = thickMesh(mesh, palette);
-  const faces = m.faces.map((f) => (f.mat !== undefined && thickOf(palette, f.mat) > 0 ? { ...f, mat: solid(f.mat) } : f));
+  // (every material that made something, a wall, an organic body, a curved surface, becomes its plain copy: baked is baked)
+  const makes = (mat) => mat !== undefined && mat !== NONE && (thickOf(palette, mat) > 0 || palette?.[mat]?.organic === true || palette?.[mat]?.curve > 0);
+  const faces = m.faces.map((f) => (makes(f.mat) ? { ...f, mat: solid(f.mat) } : f));
   // (only the points the faces use)
   const used = new Map(), positions = [];
   const at = (i) => {

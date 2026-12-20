@@ -1422,12 +1422,26 @@ export const createScene = () => {
     },
     {
       name: 'bake_thickness',
-      description: 'Make an object\'s thickness (and its smooth curve surface) plain geometry, as the viewer\'s bake button: the walls, rods and balls its materials give become its faces (in the thin copies of those materials), the edge and point materials and the "∅" faces go. Afterwards the thickness is no longer a parameter.',
+      description: 'Make an object\'s thickness, organic body and smooth curve surface plain geometry, as the viewer\'s bake button: the walls, rods, balls, bodies and curved surfaces its materials give become its faces (in each material\'s plain copy, "wood solid": no thickness, organic or curve, so nothing is made of them again) (in the thin copies of those materials), the edge and point materials and the "∅" faces go. Afterwards the thickness is no longer a parameter.',
       inputSchema: { type: 'object', properties: { name: nameSchema }, required: ['name'] },
       run: (a) => {
         const mesh = need(a.name);
         const pal = paletteMap();
-        const baked = bakeThick(mesh, pal, (mat) => (materials.has(mat) ? thickVariant(materials.get(mat), 0).name : mat));
+        // (a baked face gets its material's plain copy: no wall, organic or curve)
+        const plainOf = (m) => {
+          const baseName = m.base ?? m.name;
+          const base = materials.get(baseName) ?? m;
+          const keys = ['thick', 'base', 'organic', 'blend', 'curve', 'curveRes'];
+          if (!keys.some((k) => base[k] !== undefined)) return base;
+          const rest = Object.fromEntries(Object.entries(base).filter(([k]) => !keys.includes(k)));
+          const had = [...materials.values()].find((x) => x.name.startsWith(`${baseName} solid`) && !keys.some((k) => x[k] !== undefined) && x.color === rest.color);
+          if (had) return had;
+          let n = `${baseName} solid`;
+          for (let k = 2; materials.has(n); k++) n = `${baseName} solid ${k}`;
+          materials.set(n, { ...rest, name: n });
+          return materials.get(n);
+        };
+        const baked = bakeThick(mesh, pal, (mat) => (materials.has(mat) ? plainOf(materials.get(mat)).name : mat));
         const { edges: _e, points: _p, ...plain } = baked;
         const out = { ...plain, faces: plain.faces.map((f) => (f.mat && materials.has(f.mat) ? { ...f, color: materials.get(f.mat).color } : f)) };
         objects.set(a.name, out);
