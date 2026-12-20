@@ -264,6 +264,7 @@
     #boolq { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 6; max-width: min(92vw, 520px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
     #boolq[hidden] { display: none; }
     #editbar { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 6; max-width: min(94vw, 760px); padding: 0; background: none; border: 0; font: 500 12px/1.4 var(--font-mono); color: #e6e6e6; text-align: center; pointer-events: none; }
+    body.hud #matMode { display: none; }
     #editbar { width: max-content; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
     #editbar, #editbar b { color: #fff; }
     #editbar .modes { display: inline-flex; gap: 4px; margin-left: 10px; vertical-align: middle; }
@@ -8029,9 +8030,11 @@
         if (xf) barText.innerHTML = xf.place ? hudText(barNote) : `move ${hudText(xf.obj.name ?? '')}${barNote ? `<span class="note">${hudText(barNote)}</span>` : ''}`; // G outside edit mode (placing: its own line)
         return;
       }
-      // in edit mode the bar only carries notes (why a key did nothing); the console shows the mode
-      bar.hidden = !barNote;
-      barText.innerHTML = barNote ? `<span class="note">${hudText(barNote)}</span>` : '';
+      // in edit mode no text in the middle of the screen: a note (why a key did nothing, what happened) goes to the info line;
+      // the bar keeps only the ■ mat button, and only without the HUD (the HUD has its own)
+      if (barNote) (sceneNote(barNote), (barNote = ''));
+      bar.hidden = document.body.classList.contains('hud');
+      barText.innerHTML = '';
     };
     const vsub = (a, b) => a.map((c, i) => c - b[i]);
     const vadd = (a, b) => a.map((c, i) => c + b[i]);
@@ -10335,6 +10338,7 @@
     // ---- the info line's mode: plot and / or organic (the material under the cross, the chosen one, the edited object)
     const matModeEl = document.getElementById('matMode');
     let modeSeen = null;
+    let matModeNow = { plot: false, organic: false };
     frameHooks.mode = () => {
       const cur = materials[ui.paint.current];
       const o = editing ?? (hit && owner(hit.face));
@@ -10344,8 +10348,10 @@
       const t = [plot && 'plot', organic && 'organic'].filter(Boolean).join(' · ');
       if (t === modeSeen) return;
       modeSeen = t;
+      matModeNow = { plot, organic };
       matModeEl.hidden = !t;
       matModeEl.querySelector('b').textContent = t || '–';
+      hudModes(); // (with the HUD: chips in its row of states, beside Q and 0)
     };
     // a click on a tag: that edge or point picked, and , on it
     tagsEl.addEventListener('click', (e) => {
@@ -11727,6 +11733,8 @@
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
+      if (matModeNow.plot) m('plot', '#e9c46a', 'plot: the material (chosen, or under the cross) draws data');
+      if (matModeNow.organic) m('organic', '#c98d6b', 'organic: rods and balls melted into one body (the edited object, the one under the cross, or the chosen material)');
       if (ui.view.frozen) m(';', '#dee2e6', 'frozen');
       if (document.body.classList.contains('zen')) m('Z', '#f8f9fa', 'zen');
       const key = on.map((x) => `${x[0]}${x[1]}`).join(' ');

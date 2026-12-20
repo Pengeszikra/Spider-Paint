@@ -85,4 +85,6 @@ The **mouse wheel** does not zoom (fly or orbit closer instead); **=** (the **ó
 ## Leaving by accident
 Once there is anything in the scene (or anything to undo), closing the tab, reloading or typing another address makes the browser ask first. The back button, the back swipe and the phone's back key need pressing **twice within two seconds** (the first one only says "back again to leave"), and a sideways swipe on a trackpad does not page back.
 
-**mode** in the info line at the bottom: **plot** when the chosen material, or the object under the cross, draws a plot; **organic** when the edited object, the one under the cross or the chosen material has an organic body; both, or nothing (then the field is not there).
+**plot** and **organic**: states, like Q and 0: with the HUD they are chips in its row of states (top left), without it the **mode** field of the info line at the bottom. **plot** when the chosen material, or the object under the cross, draws a plot; **organic** when the edited object, the one under the cross or the chosen material has an organic body.
+
+No help text sits in the middle of the screen: in Q what happened (or why a key did nothing) is written in the info line at the bottom.
