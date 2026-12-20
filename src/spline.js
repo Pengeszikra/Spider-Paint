@@ -65,22 +65,43 @@ const bez = ([p0, p1, p2, p3], t) => {
 
 /** The mesh with its curved faces subdivided (see the top). Its own positions come first (the cage's corners where a curved face
  * meets a flat one, and points no curved face uses, stay as they are): edges and points keep their indices. */
-export const splineMesh = (mesh, palette) => {
+/** The strength of each face (0: flat): its material's curve, or 1 for a face beside an edge with control points. */
+const strengths = (mesh, palette, curves = edgeCurves(mesh)) =>
+  (mesh.faces ?? []).map((f) => (f.v.length < 3 ? 0 : curveOf(palette, f.mat) || (f.v.some((a, k) => curves.has(key(a, f.v[(k + 1) % f.v.length]))) ? 1 : 0)));
+/** The faces of the cage that become curved (indices), without working the surface out. */
+export const curvedFaces = (mesh, palette) => {
+  const out = new Set();
+  if (!hasSpline(mesh, palette)) return out;
+  strengths(mesh, palette).forEach((s, i) => s > 0 && out.add(i));
+  return out;
+};
+/** Steps for a preview of at most `faces` faces (a light surface while something is dragged): 1 … the full steps. */
+export const previewLevels = (mesh, palette, faces = 1500) => {
+  const s = strengths(mesh, palette);
+  let L = 1, work = 0;
+  (mesh.faces ?? []).forEach((f, i) => s[i] > 0 && ((L = Math.max(L, levelsOf(resOf(palette, f.mat)))), (work += f.v.length)));
+  let p = 1;
+  while (p < L && work * 4 ** p <= faces) p++;
+  return p;
+};
+
+export const splineMesh = (mesh, palette, { levels } = {}) => {
   if (!hasSpline(mesh, palette)) return { mesh, src: null, curved: new Set() };
   const curves = edgeCurves(mesh);
   const faces0 = mesh.faces ?? [];
   // a face is curved when its material curves or an edge of it has control points (then fully: its other edges hold it)
-  const onCurve = (f) => f.v.some((a, k) => curves.has(key(a, f.v[(k + 1) % f.v.length])));
+  const S = strengths(mesh, palette, curves);
   const curved = new Set();
   let faces = faces0.map((f, fi) => {
-    const s = curveOf(palette, f.mat) || (f.v.length >= 3 && onCurve(f) ? 1 : 0);
-    if (s > 0 && f.v.length >= 3) curved.add(fi);
-    return { v: f.v, fi, s, reg: s > 0 && f.v.length >= 3 };
+    const s = S[fi];
+    if (s > 0) curved.add(fi);
+    return { v: f.v, fi, s, reg: s > 0 };
   });
   let L = 1;
   let work = 0;
   for (const f of faces) if (f.reg) ((L = Math.max(L, levelsOf(resOf(palette, faces0[f.fi].mat)))), (work += f.v.length));
   while (L > 1 && work * 4 ** (L - 1) > FACE_BUDGET) L--;
+  if (levels !== undefined) L = Math.max(1, Math.min(L, levels)); // (a preview: fewer steps)
   let pos = mesh.positions.slice();
   const crease = new Set((mesh.edges ?? []).filter((e) => isCrease(e) && e.v?.length === 2).map((e) => key(...e.v)));
   // the pinned curves: edge key -> { c, t: Map(point -> its parameter) }

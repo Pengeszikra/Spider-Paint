@@ -1316,7 +1316,8 @@
     import { encodeGif, visibleBox } from './src/gif.js';
     import { samplePlot, PLOT_TYPES, PLOT_TYPES_3D } from './src/plot.js';
     import { packScene, unpackScene } from './src/scene-pack.js';
-    import { addControls, dropControls, splineMesh, hasSpline, setCrease, isCrease } from './src/spline.js';
+    import { addControls, dropControls, splineMesh, hasSpline, setCrease, isCrease, curvedFaces, previewLevels } from './src/spline.js';
+    import { unpackMesh } from './src/derive/pack.js';
     import { hasOrganic, organicMesh, joinMeshes, thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
@@ -1753,9 +1754,101 @@
       }
       return organicLast.get(o.id) ?? null;
     };
+    // ---- curved surfaces (src/spline.js) and the walls on them worked out in a worker (src/derive/worker.js), so editing never
+    // waits: until a result comes the object shows its last one (or its cage), then the scene is rebuilt. Only what changed is
+    // asked for (a mesh and the palette's signature); in Q, while something is dragged, a light preview of the surface, and once
+    // it is let go the full surface and, behind it, the walls for out of Q: leaving Q finds them ready.
+    const derivedDone = new WeakMap(); // mesh -> { sig, surface, hard }
+    const derivedLast = new Map(); // object id -> { seq, surface, hard }: shown meanwhile
+    const derivedWant = new Map(); // object id -> { mesh, sig, surface, hard }
+    const derivedSent = new Map(); // seq -> { id, mesh, sig, surface, hard, parts }
+    let derivedWorker; // Worker | null (none: worked out here)
+    let derivedSeq = 0;
+    let derivedRaf = 0;
+    const derivedSend = () => {
+      if (derivedSent.size || !derivedWant.size) return;
+      const [id, w] = derivedWant.entries().next().value;
+      derivedWant.delete(id);
+      if (derivedWorker === undefined) {
+        try {
+          derivedWorker = new Worker(new URL('./src/derive/worker.js', import.meta.url), { type: 'module' });
+          derivedWorker.onmessage = (e) => derivedGot(e.data);
+          derivedWorker.onerror = () => {
+            derivedWorker = null;
+            const was = [...derivedSent.values()];
+            derivedSent.clear();
+            for (const x of was) derivedWant.set(x.id, x);
+            derivedSend();
+          };
+        } catch {
+          derivedWorker = null;
+        }
+      }
+      const seq = ++derivedSeq;
+      const job = { ...w, id, parts: (w.surface || w.hard ? 1 : 0) + (w.hard ? 1 : 0) }; // (hard: the full surface comes too)
+      derivedSent.set(seq, job);
+      const mesh = { positions: w.mesh.positions, faces: w.mesh.faces, ...(w.mesh.edges ? { edges: w.mesh.edges } : {}), ...(w.mesh.points ? { points: w.mesh.points } : {}) };
+      if (derivedWorker) return void derivedWorker.postMessage({ id, seq, mesh, palette: paletteMap, surface: w.surface, hard: w.hard });
+      // (no worker: here, at once)
+      const full = w.hard || w.surface === true;
+      const sp = splineMesh(mesh, paletteMap, full ? {} : w.surface);
+      derivedGot({ id, seq, part: 'surface', plain: { mesh: sp.mesh, src: sp.src }, curved: [...sp.curved], levels: full ? null : w.surface.levels }, true);
+      if (w.hard) {
+        const h = thickMesh(mesh, paletteMap, { organic: 'skip', spline: sp });
+        derivedGot({ id, seq, part: 'hard', plain: { mesh: h.mesh, src: h.src }, labels: h.labels ?? null }, true);
+      }
+    };
+    const derivedGot = (r, here = false) => {
+      const job = derivedSent.get(r.seq);
+      if (!job) return;
+      if (--job.parts <= 0) derivedSent.delete(r.seq);
+      if (r.error) console.warn('[curve]', r.error);
+      else {
+        const m = r.plain ?? unpackMesh(r[r.part]);
+        let entry = derivedDone.get(job.mesh);
+        if (!entry || entry.sig !== job.sig) derivedDone.set(job.mesh, (entry = { sig: job.sig }));
+        let made;
+        if (r.part === 'surface') {
+          const curved = new Set(r.curved);
+          made = { positions: m.mesh.positions, faces: m.mesh.faces.filter((_, k) => curved.has(m.src[k])), full: r.levels === null };
+        } else made = { mesh: m.mesh, src: m.src, labels: r.labels };
+        entry[r.part] = made;
+        const last = derivedLast.get(job.id) ?? { seq: 0 };
+        if (r.seq >= (last.part?.[r.part] ?? 0)) derivedLast.set(job.id, { ...last, [r.part]: made, part: { ...(last.part ?? {}), [r.part]: r.seq } });
+        if (!here && job.sig === thickSig && !derivedRaf) derivedRaf = requestAnimationFrame(() => ((derivedRaf = 0), rebuild(), redraw()));
+      }
+      if (!here) derivedSend();
+    };
+    /** What there is now of an object's curved surface (surface: true, or { levels }: a preview) and walls (hard), asking the
+     * worker for what is missing: { surface, hard } (each null until a first one comes). */
+    const derived = (o, want) => {
+      const d = derivedDone.get(o.mesh);
+      const ok = d && d.sig === thickSig ? d : null;
+      const needSurface = want.surface && !(ok?.surface && (want.surface !== true || ok.surface.full)) ? want.surface : false;
+      const needHard = Boolean(want.hard && !ok?.hard);
+      if (needSurface || needHard) {
+        const covered = [...derivedSent.values()].some((j) => j.id === o.id && j.mesh === o.mesh && j.sig === thickSig && (!needSurface || j.hard || (j.surface && (needSurface !== true || j.surface === true))) && (!needHard || j.hard));
+        if (!covered) {
+          derivedWant.set(o.id, { mesh: o.mesh, sig: thickSig, surface: needSurface, hard: needHard });
+          derivedSend();
+        }
+      }
+      const now = derivedDone.get(o.mesh); // (worked out here, at once)
+      const best = now && now.sig === thickSig ? now : ok;
+      const last = derivedLast.get(o.id);
+      return { surface: best?.surface ?? last?.surface ?? null, hard: best?.hard ?? last?.hard ?? null };
+    };
     const thickOf = (o) => {
       if (!needsThick(o.mesh, paletteMap)) return { mesh: o.mesh, src: null };
       const body = organicOf(o);
+      if (hasSpline(o.mesh, paletteMap)) {
+        const hard = derived(o, { hard: true }).hard ?? { mesh: o.mesh, src: null };
+        const had = thickCache.get(o.mesh);
+        if (had && had.hard === hard && had.body === body) return had;
+        const out = body?.faces.length ? { ...joinMeshes(hard.mesh, hard.src, body), labels: hard.labels, hard, body } : { ...hard, hard, body };
+        thickCache.set(o.mesh, out);
+        return out;
+      }
       const had = thickCache.get(o.mesh);
       if (had && had.sig === thickSig && had.body === body) return had;
       const hard = had && had.sig === thickSig ? had.hard : thickMesh(o.mesh, paletteMap, { organic: 'skip' });
@@ -1768,22 +1861,15 @@
     // a curved object (src/spline.js): its curved cage faces see-through (still felt: the face tools work on them), the curved
     // surface under them shown but not felt
     const CAGE = '\u0001cage';
-    const splineCache = new WeakMap(); // mesh -> { sig, sp }
-    const splineOf = (m) => {
-      const had = splineCache.get(m);
-      if (had && had.sig === thickSig) return had.sp;
-      const sp = splineMesh(m, paletteMap);
-      splineCache.set(m, { sig: thickSig, sp });
-      return sp;
-    };
     const editMade = (o) => {
       const body = organicOf(o);
       let out = { mesh: o.mesh, src: null };
       if (hasSpline(o.mesh, paletteMap)) {
-        const sp = splineOf(o.mesh);
-        const cage = { ...o.mesh, faces: o.mesh.faces.map((f, i) => (sp.curved.has(i) ? { ...f, mat: CAGE } : f)) };
-        const surface = { positions: sp.mesh.positions, faces: sp.mesh.faces.filter((_, k) => sp.curved.has(sp.src[k])) };
-        out = joinMeshes(cage, null, surface);
+        // (dragging: a light preview; still: the full surface, and the walls for out of Q behind it)
+        const { surface } = derived(o, xf ? { surface: { levels: previewLevels(o.mesh, paletteMap) } } : { surface: true, hard: true });
+        const curved = curvedFaces(o.mesh, paletteMap);
+        const cage = { ...o.mesh, faces: o.mesh.faces.map((f, i) => (curved.has(i) ? { ...f, mat: CAGE } : f)) };
+        out = surface ? joinMeshes(cage, null, surface) : { mesh: cage, src: null };
       }
       if (!body?.faces.length) return out;
       const ghost = { positions: body.positions, faces: body.faces.map((f) => ({ ...f, mat: `${f.mat}${GHOST}` })) };
@@ -1791,7 +1877,10 @@
     };
     // the face of an object's own mesh that a face of the scene was made from (-1: a sphere or a cylinder of an edge or point)
     const ownerOf = (obj) => owners.find((w) => w.obj === obj);
-    const localFace = (w, face) => (w ? (w.src ? (w.src[face - w.start] ?? -1) : face - w.start) : -1);
+    const localFace = (w, face) => {
+      const k = w ? (w.src ? (w.src[face - w.start] ?? -1) : face - w.start) : -1;
+      return k < (w?.obj.mesh.faces.length ?? 0) ? k : -1; // (a surface still being worked out may have come from an older mesh)
+    };
     // the edges and points with a material but no thickness: lines and dots in the view (marks), per colour
     let thickLines = null;
     const thickMarks = () => {
@@ -16055,7 +16144,7 @@
         paintWhole: (name, obj = 0) => ((ui.paint.current = materials.findIndex((m) => m.name === name)), paintFaces(owners[obj].obj, null), { edges: owners[obj].obj.mesh.edges?.length ?? 0, points: owners[obj].obj.mesh.points?.length ?? 0, faceMats: [...new Set(owners[obj].obj.mesh.faces.map((f) => f.mat))] }), // (the tests: paint a whole object)
         matMode: () => (matModeEl.hidden ? '' : matModeEl.querySelector('b').textContent),
         material: (name, choose = false) => { const i = materials.findIndex((m) => m.name === name); if (choose && i >= 0) ((ui.paint.current = i), syncPalette()); return i >= 0 ? { ...materials[i] } : null; }, // (the tests)
-        thick: () => ({ sceneFaces: scene.faces.length, parts: sceneParts.map((p) => p.faces.length), owners: owners.map((w) => [w.obj.name, w.start, w.end]), pickFaces: pickTarget().mesh.faces.length, organic: organicWorker ? 'worker' : organicWorker === null ? 'here' : 'none', pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
+        thick: () => ({ sceneFaces: scene.faces.length, parts: sceneParts.map((p) => p.faces.length), owners: owners.map((w) => [w.obj.name, w.start, w.end]), pickFaces: pickTarget().mesh.faces.length, organic: organicWorker ? 'worker' : organicWorker === null ? 'here' : 'none', curve: derivedWorker ? 'worker' : derivedWorker === null ? 'here' : 'none', curveBusy: derivedSent.size + derivedWant.size, pop: thickPop.hidden ? null : thickPop.textContent, materials: materials.filter((m) => m.thick > 0).map((m) => ({ name: m.name, thick: m.thick, base: m.base ?? null })) }), // (, : wall thickness)
         objects: () => allObjects().map((o) => {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];

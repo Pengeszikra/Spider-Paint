@@ -53,6 +53,7 @@ await page.click('#p-curve');
 await sleep(500);
 assert.equal(await page.evaluate(() => globalThis.__3draft.material('clay').curve), 1);
 assert.equal(await faces(), 6 * 64, 'a smooth body: each cage face 64 faces');
+assert.equal((await page.evaluate(() => globalThis.__3draft.thick())).curve, 'worker', 'worked out in the worker');
 await page.waitForFunction(() => /curve/.test(document.querySelector('#matMode b')?.textContent ?? ''), null, { timeout: 3000 });
 await page.click('#palClose');
 await sleep(200);

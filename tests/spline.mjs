@@ -5,6 +5,7 @@ import { splineMesh, edgeCurves, hasSpline, addControls, dropControls, compact, 
 import { thickMesh } from '../src/thick.js';
 import { packScene, unpackScene } from '../src/scene-pack.js';
 import { createScene } from '../mcp/scene.js';
+import { packMesh, unpackMesh } from '../src/derive/pack.js';
 
 const closed = (m) => {
   const u = new Map();
@@ -150,4 +151,16 @@ assert.deepEqual(call('get_mesh', { name: 'cushion' }).edges.find((e) => e.c).c,
 assert.ok(sc.call('crease', { name: 'cushion', edges: [[0, 99]] }).isError);
 call('curve_edges', { name: 'cushion', edges: [rim[2]], off: true });
 assert.ok(!call('get_mesh', { name: 'cushion' }).edges.some((e) => e.c));
+// the worker's packing: the same mesh back
+const pk = unpackMesh(packMesh(c.mesh, c.src));
+assert.deepEqual(pk.mesh.faces, c.mesh.faces.map(({ v, ...r }) => ({ ...r, v })));
+assert.deepEqual(pk.mesh.positions, c.mesh.positions);
+assert.deepEqual(pk.src, c.src);
+// a preview: fewer steps, the same outline of faces
+const { previewLevels, curvedFaces } = await import('../src/spline.js');
+assert.equal(previewLevels(cube, soft(1), 1500), 3, 'a small cage: the full surface even as a preview');
+assert.equal(previewLevels(cube, soft(1), 100), 2, '96 faces fit');
+assert.equal(previewLevels(cube, soft(1), 50), 1);
+assert.equal(splineMesh(cube, soft(1), { levels: 1 }).mesh.faces.length, 24);
+assert.deepEqual([...curvedFaces(mixed, { ...soft(1), flat: {} })], [1, 2, 3, 4, 5]);
 console.log('spline: OK');

@@ -245,7 +245,7 @@ export const thickMesh = (mesh, palette, opts = {}) => {
   if (!mesh || !needsThick(mesh, palette)) return { mesh, src: null };
   // curved faces (src/spline.js) first: the walls, rods, bodies and plots are made on the curved surface
   if (hasSpline(mesh, palette)) {
-    const sp = splineMesh(mesh, palette);
+    const sp = opts.spline ?? splineMesh(mesh, palette); // (opts.spline: worked out already, src/derive/worker.js)
     const r = thickPlot(sp.mesh, palette, opts);
     return { ...r, src: r.src ? r.src.map((k) => (k >= 0 ? sp.src[k] : -1)) : sp.src };
   }

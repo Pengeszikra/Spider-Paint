@@ -65,6 +65,11 @@ Notation: `P` = `mesh.positions`, `key(a, b)` = the pair with the smaller index 
 - **Q** shows the cage see-through (still what is picked: points, lines, faces, E, G, every tool) and the smooth surface
   inside it, not felt. **`** or **í**: the picked lines (faces: their outline; points: the lines between them) sharp, or
   smooth again; pink in Q.
+- The surface and the walls on it are worked out in a worker (`src/derive/worker.js`, meshes packed into typed arrays by
+  `src/derive/pack.js`), only when the mesh or the palette's signature changed; until a result comes the object shows its last
+  one (or its cage). In Q, while something is dragged (G, R, S, E…), the worker makes a light preview (`previewLevels`: the
+  most steps within about 1 500 faces); once it is let go, the full surface and, in the same job, the walls for out of Q, so
+  leaving Q computes nothing. (Only the GPU buffers of the new mesh are built then, by the engine, on the main thread.)
 - With lines picked (2): `/curve` gives them control points (on the straight edge at its thirds) and picks them; `/curve off`
   takes them away. Amber handles and the light-blue curve show in Q.
 - MCP: `material { curve, curveRes }`; `add_mesh` edges take `crease: true` and `c: [i, j]`; `move_vertices` moves control
