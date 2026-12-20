@@ -1,6 +1,6 @@
 // Curved (subdivision) surfaces: a mesh is the low-poly cage of a smooth surface. Derived geometry, like a material's thickness
 // and the organic body: the mesh stays the cage Q edits; what is shown, picked and exported is computed from it. The file keeps
-// the cage and its few control numbers, never the tessellation. The exact rules (for a second implementation: spi3derr) are in
+// the cage and its few control numbers, never the tessellation. The exact rules (for a second implementation, such as the Rust port) are in
 // docs/spline-surfaces.md.
 //
 // The surface: Catmull–Clark subdivision of the faces whose material curves, with sharp (crease) edges, the open border kept as

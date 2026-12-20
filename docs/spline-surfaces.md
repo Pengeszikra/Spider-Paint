@@ -84,4 +84,4 @@ Notation: `P` = `mesh.positions`, `key(a, b)` = the pair with the smaller index 
 - Semi-sharp creases (a sharpness number instead of a flag), limit-surface positions (exact instead of the last step), and
   adaptive steps by screen size.
 - Operations that rebuild a mesh (bevel, CSG, the blade, mirror, lathe) do not carry `crease` / `c` yet.
-- spi3der and spi3derr (Rust) do not compute these surfaces yet; this document is their contract.
+- The sibling builds and the Rust ports do not compute these surfaces yet; this document is their contract.
