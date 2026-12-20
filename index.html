@@ -1315,6 +1315,7 @@
     import { encodeGif, visibleBox } from './src/gif.js';
     import { samplePlot, PLOT_TYPES, PLOT_TYPES_3D } from './src/plot.js';
     import { packScene, unpackScene } from './src/scene-pack.js';
+    import { addControls, dropControls } from './src/spline.js';
     import { hasOrganic, organicMesh, joinMeshes, thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
@@ -1695,7 +1696,7 @@
       for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
       return (h >>> 0).toString(36);
     };
-    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE || m.plot).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}:${m.plot ? plotHash(m.plot) : '-'}:${m.plot ? m.color : ''}`).join('|');
+    const thickSigNow = () => materials.filter((m) => m.thick > 0 || m.name === NONE || m.plot || m.curve > 0).map((m) => `${m.name}:${m.thick ?? 0}:${m.organic ? blendOf(m) : '-'}:${m.plot ? plotHash(m.plot) : '-'}:${m.plot ? m.color : ''}:${m.curve ?? 0}:${m.curveRes ?? 8}`).join('|');
     // the organic body (rods and balls melted into one) is worked out in a worker (src/organic/worker.js), so a big one does not
     // stop the program: until it comes, the object shows its last body (or none), then the scene is rebuilt with the new one
     const organicDone = new WeakMap(); // mesh -> { sig, body }
@@ -1781,6 +1782,19 @@
           if (!w.obj.mesh.edges?.length && !w.obj.mesh.points?.length) continue;
           const lm = lineMarks(w.obj.mesh, paletteMap, { all: w.obj === editing });
           for (const l of lm.lines) (byColor.get(l.color) ?? byColor.set(l.color, []).get(l.color)).push(l.pts);
+          // Q: an edge's control points (src/spline.js) on handles from its ends, and the curve itself
+          if (w.obj === editing) {
+            const P = w.obj.mesh.positions;
+            for (const e of w.obj.mesh.edges ?? []) {
+              if (!e.c || !P[e.c[0]] || !P[e.c[1]]) continue;
+              const h = byColor.get('#ffb703') ?? byColor.set('#ffb703', []).get('#ffb703');
+              h.push([P[e.v[0]], P[e.c[0]]], [P[e.v[1]], P[e.c[1]]]);
+              const c = [P[e.v[0]], P[e.c[0]], P[e.c[1]], P[e.v[1]]];
+              const at = (t) => [0, 1, 2].map((k) => (1 - t) ** 3 * c[0][k] + 3 * (1 - t) ** 2 * t * c[1][k] + 3 * (1 - t) * t * t * c[2][k] + t ** 3 * c[3][k]);
+              const g = byColor.get('#8ecae6') ?? byColor.set('#8ecae6', []).get('#8ecae6');
+              for (let k = 0; k < 16; k++) g.push([at(k / 16), at((k + 1) / 16)]);
+            }
+          }
           dots.push(...lm.dots);
         }
         thickLines = { lines: [...byColor].map(([color, lines]) => ({ name: 'mat-lines', color, width: 2, opacity: 1, lines })), dots };
@@ -10391,12 +10405,12 @@
       const once = (a, b) => a !== b && !pair.has(edgeKey(a, b)) && pair.add(edgeKey(a, b));
       const wire = (editing.wire ?? []).map(([a, b]) => [same[a], same[b]]).filter(([a, b]) => once(a, b));
       pair.clear();
-      const edges = (orig.edges ?? []).map((e) => ({ ...e, v: e.v.map((v) => same[v]) })).filter((e) => once(...e.v));
+      const edges = (orig.edges ?? []).map((e) => ({ ...e, v: e.v.map((v) => same[v]), ...(e.c ? { c: e.c.map((v) => same[v]) } : {}) })).filter((e) => once(...e.v));
       const dot = new Map();
       for (const d of orig.points ?? []) dot.set(same[d.v], { ...d, v: same[d.v] }); // (the kept point's own material wins: it comes last if it had one)
       if (orig.points?.some((d) => d.v === keep)) dot.set(keep, orig.points.find((d) => d.v === keep));
       // the points nothing uses any more go
-      const used = new Set([...faces.flatMap((f) => f.v), ...wire.flat(), ...edges.flatMap((e) => e.v), ...dot.keys(), keep]);
+      const used = new Set([...faces.flatMap((f) => f.v), ...wire.flat(), ...edges.flatMap((e) => [...e.v, ...(e.c ?? [])]), ...dot.keys(), keep]);
       const map = [];
       const positions = [];
       P.forEach((q, i) => (used.has(i) ? (map.push(positions.length), positions.push(i === keep ? to : q)) : map.push(-1)));
@@ -10405,7 +10419,7 @@
         ...rest,
         positions,
         faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })),
-        ...(edges.length ? { edges: edges.map((e) => ({ ...e, v: e.v.map((v) => map[v]) })) } : {}),
+        ...(edges.length ? { edges: edges.map((e) => ({ ...e, v: e.v.map((v) => map[v]), ...(e.c ? { c: e.c.map((v) => map[v]) } : {}) })) } : {}),
         ...(dot.size ? { points: [...dot.values()].map((d) => ({ ...d, v: map[d.v] })) } : {}),
       };
       const gone = orig.faces.length - faces.length;
@@ -10438,7 +10452,11 @@
       const map = [];
       const positions = [];
       orig.positions.forEach((q, i) => (gone.has(i) ? map.push(-1) : (map.push(positions.length), positions.push(q))));
-      const mesh = { ...orig, positions, faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })) };
+      const ok = (i) => map[i] >= 0;
+      const edges = (orig.edges ?? []).filter((e) => e.v.every(ok)).map((e) => ({ ...e, v: e.v.map((v) => map[v]), ...(e.c ? (e.c.every(ok) ? { c: e.c.map((v) => map[v]) } : { c: undefined }) : {}) })).map(({ c, ...e }) => (c ? { ...e, c } : e)).filter((e) => e.c || e.mat !== undefined);
+      const points = (orig.points ?? []).filter((d) => ok(d.v)).map((d) => ({ ...d, v: map[d.v] }));
+      const { edges: _e, points: _p, ...base } = orig;
+      const mesh = { ...base, positions, faces: faces.map((f) => ({ ...f, v: f.v.map((v) => map[v]) })), ...(edges.length ? { edges } : {}), ...(points.length ? { points } : {}) };
       const wires = wire.map(([a, b]) => [map[a], map[b]]);
       const n = orig.faces.length - faces.length;
       sel = emptySel();
@@ -15682,6 +15700,44 @@
           return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
         } },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
+        { names: ['curve'], hint: 'curved surfaces (the mesh as their cage): /curve 0…1 the chosen material curves its faces\' edges (0: flat again), /curve res N its segments per edge; in Q with lines (2) picked: /curve gives them control points to move, /curve off takes them away', choices: () => [
+          { label: 'on', value: 'on', cat: 'Q: the picked lines get control points' }, { label: 'off', value: 'off', cat: 'Q: the picked lines lose them' },
+          ...[0, 0.5, 1].map((k) => ({ label: String(k), value: String(k), cat: 'the chosen material' })), { label: 'res 8', value: 'res 8', cat: 'the chosen material' },
+        ], run: (a) => {
+          const arg = String(a ?? '').trim().toLowerCase();
+          const res = /^res\s+(\d+)$/.exec(arg);
+          const m = materials[ui.paint.current];
+          if (res || /^[\d.]+$/.test(arg)) {
+            if (!m) throw new Error('no material chosen');
+            if (res) m.curveRes = Math.max(2, Math.min(64, Number(res[1])));
+            else {
+              const k = Math.max(0, Math.min(1, Number(arg)));
+              if (k > 0) m.curve = k;
+              else delete m.curve;
+            }
+            saveMaterial(m);
+            syncPalette();
+            return res ? `${m.name}: ${m.curveRes} segments per curved edge` : m.curve ? `${m.name}: its faces curve (${m.curve}); Q edits the cage` : `${m.name}: flat`;
+          }
+          if (!editing) throw new Error('/curve 0…1 (the material), or in Q with lines picked: /curve, /curve off');
+          if (sel.kind !== 'edge' || !sel.items.length) throw new Error('pick lines first (2), then /curve (or /curve off)');
+          if (arg === 'off') {
+            const { mesh, wire, map } = dropControls(editing.mesh, sel.items, editing.wire ?? []);
+            const items = sel.items.map(([x, y]) => [map[x], map[y]]).filter(([x, y]) => x >= 0 && y >= 0);
+            sel = { kind: 'edge', items };
+            commit(mesh, wire);
+            showBar();
+            redraw();
+            return `${items.length} line${items.length === 1 ? '' : 's'}: no control points`;
+          }
+          const { mesh, made } = addControls(editing.mesh, paletteMap, sel.items);
+          ui.edit.mode = 'vertex';
+          sel = { kind: 'vertex', items: made };
+          commit(mesh, editing.wire ?? []);
+          showBar();
+          redraw();
+          return `${made.length / 2} line${made.length === 2 ? '' : 's'}: control points picked (G moves them); out of Q the faces curve`;
+        } },
         { names: ['plot'], hint: 'a plot as a material: a new one with sample data (JSON / CSV: edit it in the panel), on the face under the cross (2D) or the whole object (3D); off: the current material is plain again', choices: () => [...PLOT_TYPES.map((t) => ({ label: t, value: t, cat: PLOT_TYPES_3D.includes(t) ? '3D: inside the box' : '2D: on a face' })), { label: 'off', value: 'off', cat: 'the current material' }], run: (a) => {
           const type = String(a ?? '').trim().toLowerCase();
           if (type === 'off') {
@@ -15980,7 +16036,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot', 'curve', 'curveRes']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];

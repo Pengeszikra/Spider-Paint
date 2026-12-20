@@ -21,6 +21,7 @@
 
 import { fieldGrid } from './organic/field.js';
 import { plotMesh, hasPlot } from './plot.js';
+import { splineMesh, hasSpline } from './spline.js';
 
 export const NONE = '∅';
 const SPHERE = [16, 10]; // around, from pole to pole
@@ -133,7 +134,7 @@ const organicBody = (prims, out) => {
 };
 /** Does the mesh need making (a thick material, a hidden face, an edge or a point with a material)? */
 export const needsThick = (mesh, palette) =>
-  Boolean(mesh?.edges?.length || mesh?.points?.length) || (mesh?.faces ?? []).some((f) => f.mat === NONE || thickOf(palette, f.mat) > 0 || Boolean(palette?.[f.mat]?.plot));
+  Boolean(mesh?.edges?.length || mesh?.points?.length) || (mesh?.faces ?? []).some((f) => f.mat === NONE || thickOf(palette, f.mat) > 0 || Boolean(palette?.[f.mat]?.plot) || palette?.[f.mat]?.curve > 0);
 
 const sphere = (c, r, mat, color, out) => {
   const [around, up] = SPHERE;
@@ -185,7 +186,7 @@ export const lineMarks = (mesh, palette, { all = false } = {}) => {
   const lines = [], dots = [];
   const P = mesh?.positions ?? [];
   for (const e of mesh?.edges ?? []) {
-    if (!e || e.mat === NONE || (!all && thickOf(palette, e.mat) > 0)) continue;
+    if (!e || e.mat === NONE || (!all && (e.mat === undefined || thickOf(palette, e.mat) > 0))) continue;
     const [a, b] = e.v ?? [];
     if (P[a] && P[b]) lines.push({ pts: [P[a], P[b]], color: palette?.[e.mat]?.color ?? e.color ?? '#c8c8c8' });
   }
@@ -225,9 +226,15 @@ export const setElementMats = (mesh, kind, items, matOf) => {
     const { points: _p, ...rest } = mesh;
     return points.length ? { ...rest, points } : rest;
   }
-  const want = new Map(items.map(([a, b]) => [edgeKey(a, b), [[a, b], matOf(mesh.edges?.find((e) => edgeKey(...e.v) === edgeKey(a, b))?.mat)]]));
+  const had = (a, b) => mesh.edges?.find((e) => edgeKey(...e.v) === edgeKey(a, b));
+  const want = new Map(items.map(([a, b]) => [edgeKey(a, b), [[a, b], matOf(had(a, b)?.mat), had(a, b)]]));
   const edges = (mesh.edges ?? []).filter((e) => !want.has(edgeKey(...e.v)));
-  for (const [, [v, mat]] of want) if (mat && mat !== NONE) edges.push({ v: [...v], mat });
+  // (an edge keeps its control points, src/spline.js: then it stays without a material too)
+  for (const [, [v, mat, old]] of want) {
+    const keep = old?.c ? { v: [...old.v], c: [...old.c] } : { v: [...v] };
+    if (mat && mat !== NONE) edges.push({ ...keep, mat });
+    else if (old?.c) edges.push(keep);
+  }
   const { edges: _e, ...rest } = mesh;
   return edges.length ? { ...rest, edges } : rest;
 };
@@ -236,6 +243,16 @@ export const setElementMats = (mesh, kind, items, matOf) => {
 // organic: 'with' (everything), 'skip' (no organic body: it comes from organicMesh, e.g. in a worker)
 export const thickMesh = (mesh, palette, opts = {}) => {
   if (!mesh || !needsThick(mesh, palette)) return { mesh, src: null };
+  // curved faces (src/spline.js) first: the walls, rods, bodies and plots are made on the curved surface
+  if (hasSpline(mesh, palette)) {
+    const sp = splineMesh(mesh, palette);
+    const r = thickPlot(sp.mesh, palette, opts);
+    return { ...r, src: r.src ? r.src.map((k) => (k >= 0 ? sp.src[k] : -1)) : sp.src };
+  }
+  return thickPlot(mesh, palette, opts);
+};
+const thickPlot = (mesh, palette, opts) => {
+  if (!needsThick(mesh, palette)) return { mesh, src: null };
   if (!hasPlot(mesh, palette)) return thickCore(mesh, palette, opts);
   // plots (src/plot.js): a 3D plot's box faces are not drawn (as "∅"), the plot's geometry comes after the rest
   const plot = plotMesh(mesh, palette);
