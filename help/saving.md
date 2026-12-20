@@ -12,7 +12,7 @@ The `scene` panel has one list for adding a scene: the examples, and under `save
 
 ## Downloading from inside something
 
-**/download** (the **f↓** button) saves the scene as a `.3draft` file. Where the editor runs inside something, the file is handed to it instead of a download the frame may not be allowed to start:
+**/download** (the **f↓** button) saves the scene as a `.3draft` file; **/download my castle** names it (`my-castle.3draft`, no extension needed). Where the editor runs inside something, the file is handed to it instead of a download the frame may not be allowed to start:
 
 - **in a chat app** (the spider-paint workshop in Claude, ChatGPT or another MCP Apps host): the app gets it (`ui/download-file`) and asks the user where to save it; an app that takes no files gets the browser's own download instead (the note says so);
 - **in another web page** (an iframe): the editor posts `{ type: '3draft-download', id, name, mime, text }` to the page; a page that takes it answers within 1.5 s with `{ type: '3draft-download-taken', id, ok: true }` and saves or uses the file itself; without an answer the browser's own download follows.

@@ -16,15 +16,15 @@ Add a scene of the list to this one
 
 ### `/s name`, `/save`
 
-Save the scene here (no name: the name box, or a dated one)
+Save the scene here under a name: `/save my castle` (no extension needed: one typed anyway, `.3draft` or `.json`, is left off; no name: the name box, or a dated one)
 
 ### `/cloud name`
 
 Save the scene online (the store)
 
-### `/dl`, `/open`, `/new`
+### `/dl name`, `/download name`, `/open`, `/new`
 
-Download the scene (.3draft), add one from a file, empty the scene (U brings it back). When the editor is inside something, `/download` hands the file to it: in a chat app's workshop (an MCP App) the app gets it and asks where to save it; inside another web page that page may take it (see *Saving and exporting*); otherwise it is the browser's own download
+Download the scene as a file: `/download my castle` gives `my-castle.3draft` (no extension needed; letters of any language and digits stay, spaces and other characters become `-`; no name: the name box, or a dated one), add one from a file, empty the scene (U brings it back). When the editor is inside something, `/download` hands the file to it: in a chat app's workshop (an MCP App) the app gets it and asks where to save it; inside another web page that page may take it (see *Saving and exporting*); otherwise it is the browser's own download
 
 ### `/area place`
 

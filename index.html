@@ -14915,6 +14915,10 @@
       liveEl.textContent = text;
     };
     const nameOrDate = () => nameEl.value.trim() || `scene-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
+    // a name as typed after /save or /download: an extension written anyway (.3draft, .json) goes, quotes round it too
+    const fileStem = (a) => String(a ?? '').trim().replace(/^(["'])(.*)\1$/, '$2').trim().replace(/\.(3draft|json)$/i, '').trim();
+    // the file's name: letters of any language, digits, . _ - kept, every other run of characters one -
+    const fileNameOf = (name) => `${(name.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '') || 'scene')}.3draft`;
     exampleEl.addEventListener('change', async () => {
       const name = exampleEl.value;
       exampleEl.value = '';
@@ -14950,7 +14954,7 @@
     document.getElementById('sceneDown').addEventListener('click', () => {
       if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
-      handOver(`${name.replace(/[^\w.-]+/g, '-')}.3draft`, JSON.stringify(packScene(sceneFile(name)))); // (format v3: each material once per mesh) // (in a chat app or another page: handed to it)
+      handOver(fileNameOf(name), JSON.stringify(packScene(sceneFile(name)))); // (format v3: each material once per mesh) // (in a chat app or another page: handed to it)
     });
     // ---- svg export (the svg button): the view as one SVG picture, or an animated SVG: a turntable round the middle (from / to
     // in degrees), or a part of the loaded story's timeline (from / to in seconds). Every frame is drawn by renderView, as
@@ -15709,12 +15713,18 @@
       FIND_CMDS.push({ names: ['area'], hint: 'a real place as a model: its terrain, roads and buildings (OpenStreetMap, Copernicus DEM), in metres', free: true, bare: 'how to write it', run: (a) => (a.trim() ? areaOpen(a) : AREA_HINT) });
       globalThis.__area = { open: areaOpen }; // (the tests)
       FIND_CMDS.push(
-        { names: ['save', 's'], hint: 'save the scene here under a name', free: true, bare: 'save it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'overwrite' })), run: (a) => {
-          if (a) nameEl.value = a;
+        { names: ['save', 's'], hint: 'save the scene here under a name: /save my castle (no extension needed)', free: true, bare: 'save it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'overwrite' })), run: (a) => {
+          const name = fileStem(a);
+          if (name) nameEl.value = name;
           click('sceneSave');
           return said();
         } },
-        { names: ['download', 'dl'], hint: 'download the scene as a .3draft file', run: () => (click('sceneDown'), said()) },
+        { names: ['download', 'dl'], hint: 'download the scene as a .3draft file: /download my castle gives my-castle.3draft (no extension needed; none: the name in the box, or a dated one)', free: true, bare: 'download it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'as file' })), run: (a) => {
+          const name = fileStem(a);
+          if (name) nameEl.value = name;
+          click('sceneDown');
+          return said();
+        } },
         { names: ['open'], hint: 'add a scene from a file (.json, .3draft)', run: () => click('sceneOpen') },
         { names: ['new'], hint: 'empty the scene (U brings it back)', run: () => (click('clear'), 'the scene is empty (U brings it back)') },
         { names: ['forget'], hint: 'forget a scene saved here', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'forget' })), run: (a) => {
