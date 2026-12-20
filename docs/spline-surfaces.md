@@ -1,77 +1,82 @@
-# Spline-driven surfaces (POC)
+# Curved (subdivision) surfaces
 
-A mesh can be the **cage** of a curved surface: its edges become cubic Bézier curves and its quads are filled between them
-with bilinearly blended Coons patches. Like a material's thickness, the organic body and the plots, this is **derived
-geometry**: the file and Q hold the cage and a few control numbers; what is shown, picked and exported is computed from
-them (`src/spline.js`, called first in `thickMesh`, `src/thick.js`). Models without these keys are not touched.
+A mesh can be the **cage** of a smooth surface. Like a material's thickness, the organic body and the plots, this is
+**derived geometry**: the file and Q hold the cage and a few control numbers; what is shown, picked and exported is computed
+from them (`src/spline.js`, called first in `thickMesh`, `src/thick.js`). Models without these keys are not touched.
+
+The surface is **Catmull–Clark subdivision** of the faces whose material curves, with sharp (crease) edges, the open border
+kept as a curve of its own, flat neighbours holding the shared lines, explicit cubic Bézier edges the surface is pinned to,
+and the material's strength blending every step between the flat split and the smooth one. Subdivision was chosen over
+per-patch interpolation (the first POC: Bézier edges + Coons patches) because neighbouring patches meet tangent-continuously
+(no ridge), every polygon works, and sharp lines are one flag per edge.
 
 ## Format extension (works in v1, v2 and v3 files)
 
-No new record types: one optional key on an edge entry and two optional material keys.
+No new record types: optional keys on an edge entry and on a material.
 
 | where | key | meaning |
 |---|---|---|
-| `mesh.edges[]` | `c: [i, j]` | the edge's two inner control points: indices into `mesh.positions` (points that no face needs to use). `i` belongs to the end `v[0]`, `j` to `v[1]`. The entry may also carry `mat` (a rod, see thickness) or carry `c` alone. |
-| material | `curve: 0…1` | automatic control points for every edge of a face made of it: 0 straight (the key is then left out), 1 the full tangent-plane handle (below). |
-| material | `curveRes: 2…64` | segments per curved edge; default 8. |
+| material | `curve: 0…1` | its faces are smooth: 0 flat (the key is then left out), 1 fully (Catmull–Clark). |
+| material | `curveRes: 2…64` | about this many segments per cage edge; default 8. Subdivision steps `L = clamp(round(log2(res)), 1, 5)`: 2→1, 4→2, 8→3, 16→4, 32/64→5. |
+| `mesh.edges[]` | `crease: true` | a sharp line: the surface keeps a crease along it. |
+| `mesh.edges[]` | `c: [i, j]` | explicit control points: indices into `mesh.positions` (points no face needs to use); `i` belongs to the end `v[0]`, `j` to `v[1]`. The surface goes through the cubic Bézier `v[0], i, j, v[1]`. |
 
-The v3 packing (`src/scene-pack.js`) leaves `mesh.edges` as it is, so `c` survives packing; the control points are
-ordinary entries of `pos`. Readers that do not know `c` / `curve` show the flat cage, which is still a valid model.
+An edge entry may combine `mat` (a rod), `crease` and `c`. The v3 packing (`src/scene-pack.js`) leaves `mesh.edges` as it
+is. Readers that do not know these keys show the cage, which is still a valid model.
 
 ## The algorithm (normative: a port must give the same numbers)
 
-Notation: `P` = `mesh.positions`, `key(a, b)` = the pair with the smaller index first.
+Notation: `P` = `mesh.positions`, `key(a, b)` = the pair with the smaller index first, `lerp(a, b, w) = a + (b − a) w`.
 
-1. **Curved faces present?** If no edge has a valid `c` (two existing indices) and no face's material has `curve > 0`,
-   nothing is done.
-2. **Each edge's strength** `k(edge)` = the largest `curve` among the faces using that edge (0 if none).
-3. **Vertex normals** (only for automatic edges): for every face, its Newell normal *not normalised* (so larger faces weigh
-   more) is added to each of its vertices; the sum is normalised (a zero sum: no normal).
-4. **Control points**, stored from the smaller index `a` to the larger `b`:
-   - explicit (`c` on an entry `{ v: [x, y], c: [i, j] }`): if `x < y` → `[P[x], P[i], P[j], P[y]]`, else `[P[y], P[j], P[i], P[x]]`.
-     Explicit wins over automatic.
-   - automatic (`k > 0`): `d = P[b] − P[a]`, `L = |d|`. For an end `v` leaving along `dir` (`d` at `a`, `−d` at `b`):
-     `t = dir − n (dir·n)` (pressed into the tangent plane), rescaled to length `L` (if `|t| ≤ 1e-9 L` or no normal: `t = dir`);
-     the handle is `P[v] + ((1 − k) dir + k t) / 3`.
-   - every other edge is straight.
-5. **Resolution** `n` = the largest `curveRes` (clamped 2…64, default 8) among the faces that are curved (an edge of theirs is
-   curved) or whose material has `curve > 0`; at least 2.
-6. **Output points**: first all of `P`, unchanged (edges and points keep their indices). Then, walking the faces in order
-   and each face's edges in order, every curved face's edges are sampled once: for the edge `key(a, b)`, `t = 1 … n−1` of
-   `n`, the cubic Bézier `B(t) = (1−t)³p0 + 3(1−t)²t p1 + 3(1−t)t² p2 + t³p3` (a straight edge: `P[a] + (P[b] − P[a]) t/n`),
-   appended in that order. Both faces beside an edge use these same points, so the surface is watertight by construction.
-7. **A curved quad** `v0 v1 v2 v3` (a face with an edge in the curved set and four corners): the boundaries are
-   `c0 = v0→v1`, `c1 = v3→v2` (`u` from 0 to 1), `d0 = v0→v3`, `d1 = v1→v2` (`w` from 0 to 1). The grid point `(i, j)`,
-   `u = i/n`, `w = j/n`, is the boundary sample on the border and otherwise
-   `S = (1−w) c0(u) + w c1(u) + (1−u) d0(w) + u d1(w) − [(1−u)(1−w) v0 + u(1−w) v1 + (1−u) w v3 + u w v2]`,
-   appended row by row (`j = 1 … n−1`, inside it `i = 1 … n−1`). Each cell becomes two triangles
-   `(i,j) (i+1,j) (i+1,j+1)` and `(i,j) (i+1,j+1) (i,j+1)`: the winding (and so the outside) of the original face.
-8. **Any other curved face** (a triangle, an n-gon): its outline is the concatenation of its edges' samples (each edge's last
-   point left out), one centre point is appended (the mean of the outline), and the face becomes the fan
-   `(centre, ring[k], ring[k+1])`.
-9. **Faces not curved** are copied as they are. Faces are emitted in the original face order (a replaced face's
-   triangles in its place); each output face keeps every key of its source face except `v` (material, colour…), and
-   `src[k]` names the source face (picking and painting go to the cage's face).
-10. Thickness, organic bodies and plots are then made from this curved mesh.
-
-The result interpolates the cage's corners; adjacent patches meet with C0 continuity (no tangent continuity yet).
+1. **Anything to do?** Only if an edge has a valid `c` (two existing point indices, `v` of length 2) or a face's material
+   has `curve > 0`.
+2. **Curved faces.** A face (≥ 3 corners) is curved with strength `s = curve` of its material, or `s = 1` if its material
+   does not curve but one of its edges has a valid `c`. Every other face is flat (`s = 0`).
+3. **Steps** `L` = the largest `levelsOf(curveRes)` among the curved faces' materials (at least 1); while `L > 1` and
+   `(sum of the curved faces' corner counts) · 4^(L−1) > 200 000`, `L` decreases.
+4. **State**: positions (start: a copy of `P`), faces (each: its corners, its source face, `s`, curved or not), the crease
+   set (keys of the edges with `crease`), the pinned curves (for every explicit edge: its Bézier from the smaller index
+   end, and the parameter of each end: 0 at the smaller index, 1 at the other).
+5. **One step** (repeated `L` times), all new values from the positions before the step:
+   - **Edges**: the edges of the curved faces (each with the curved faces beside it); an edge is *held* if a flat face uses
+     it too; a point is *held* if a flat face uses it.
+   - **Face points** (appended first, in face order): for each curved face the mean of its corners.
+   - **Edge points** (appended next, in the order the curved faces and their edges are walked, each edge once):
+     pinned edge → the Bézier at the mean of its ends' parameters (the two halves become pinned edges with those
+     parameters); held, crease, or not exactly two curved faces → the midpoint `M`; otherwise
+     `lerp(M, (A + B + F1 + F2) / 4, (s1 + s2) / 2)` with `F1, F2` the face points beside it.
+   - **Vertex points** (in place: the point keeps its index): every point of a curved face, unless held or an end of a
+     pinned edge (then it stays). With `w` = the mean `s` of its curved faces, *sharp* = its edges that are crease or not
+     beside exactly two curved faces: more than 2 sharp, or 2 sharp and one face → stays (a corner); exactly 2 sharp →
+     `lerp(V, (6V + A + B) / 8, w)` (A, B the other ends); otherwise, with `n` its edges, `F` the mean of its face points,
+     `R` the mean of its edges' midpoints: `lerp(V, (F + 2R + (n − 3) V) / n, w)`.
+   - **Faces**: a curved face `v0 … vk−1` becomes `k` quads `[vi, e(vi, vi+1), f, e(vi−1, vi)]` (same winding); a flat face
+     keeps its corners with each split edge's new point inserted after its first end (so it meets the curved ones
+     without a gap). Crease edges that were split pass their flag to both halves.
+6. **Output**: the positions (all of `P`'s indices kept: edges, points and control points still refer to them), the faces
+   in source order, each with every key of its source face except `v` (material, colour…); `src[k]` = the source face (picking
+   and painting go to the cage's face).
+7. Thickness, organic bodies and plots are then made from this mesh.
 
 ## Editing (spider-paint)
 
-- `/curve 0…1` on the chosen material: its faces curve automatically (`/curve 0`: flat). `/curve res N`: segments per edge.
-- In **Q** with lines picked (2): `/curve` gives them control points where the curve is now (automatic or straight) and picks
-  them; G, the gimbal and every point tool move them like any point. `/curve off` takes them away (their points too).
-- In Q the cage is shown with the handles (end → control point, amber) and the curve (light blue); out of Q the surface.
-- MCP: `material { curve, curveRes }`; `add_mesh` edges take `c: [i, j]`; `move_vertices` moves control points.
+- The material panel (P, and the HUD's material editor): the **curve** switch and its strength slider; `/curve 0…1`,
+  `/curve res N` by command. The info line and the HUD's state row say **curve**.
+- **Q** shows the cage see-through (still what is picked: points, lines, faces, E, G, every tool) and the smooth surface
+  inside it, not felt. **`** or **í**: the picked lines (faces: their outline; points: the lines between them) sharp, or
+  smooth again; pink in Q.
+- With lines picked (2): `/curve` gives them control points (on the straight edge at its thirds) and picks them; `/curve off`
+  takes them away. Amber handles and the light-blue curve show in Q.
+- MCP: `material { curve, curveRes }`; `add_mesh` edges take `crease: true` and `c: [i, j]`; `move_vertices` moves control
+  points.
 
-## Limits of the POC and what could come next (not started)
+## Limits and what could come next (not started)
 
-- Tangent (G1) continuity across patches: today a lifted middle line makes a ridge; vertex tangents shared by the patches,
-  or Gregory patches, would make it smooth.
-- Triangles and n-gons are fans on the curved outline, not true patches (a triangular Coons / Gregory patch next).
-- Point operations that renumber points keep the control points (merge, delete); others that rebuild a mesh (bevel, CSG, the
-  blade, mirror, lathe) do not carry `c` yet: the edge falls back to automatic or straight.
-- Smooth display uses the viewer's smooth-shading switch (crease angle); per-vertex normals from the patch derivatives would
-  be exact.
-- Adaptive resolution (by curvature or screen size), and the same curves for sweeps and rails (ROADMAP phase 3).
-- spi3derr (Rust) does not compute these surfaces yet; this document is its contract.
+- The engine smooths shading only for materials with `soft ≥ 0.5` (`cornerNormals` in 3Draft); exact normals from the limit
+  surface (or a "smooth" flag the engine honours for curve materials) would make the default look round.
+- Explicit control points pin the surface to the curve, which reads as a soft crease; a single mid-edge handle (one drag
+  instead of two points) and a tangent-aware fit when adding controls are the next steps there.
+- Semi-sharp creases (a sharpness number instead of a flag), limit-surface positions (exact instead of the last step), and
+  adaptive steps by screen size.
+- Operations that rebuild a mesh (bevel, CSG, the blade, mirror, lathe) do not carry `crease` / `c` yet.
+- spi3der and spi3derr (Rust) do not compute these surfaces yet; this document is their contract.
