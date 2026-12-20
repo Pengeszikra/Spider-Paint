@@ -1314,6 +1314,7 @@
     import { cropSvg, litSvg } from './src/svg-lit.js';
     import { encodeGif, visibleBox } from './src/gif.js';
     import { samplePlot, PLOT_TYPES, PLOT_TYPES_3D } from './src/plot.js';
+    import { packScene, unpackScene } from './src/scene-pack.js';
     import { hasOrganic, organicMesh, joinMeshes, thickMesh, lineMarks, needsThick, bakeThick, setElementMats, faceEdges, edgeKey, NONE, parseLength, lengthText, thickToSlider, sliderToThick, blendOf } from './src/thick.js';
     import { SHAPES } from './src/shapes.js';
     import { createSkyGpu } from './src/sky-gpu.js'; // the sky layers (hole, cloud, glows) on the 3D view's WebGPU device
@@ -6893,6 +6894,7 @@
     // merge: added to the scene (the MERGE switch by default; /merge says true, /load replace)
     const loadScene = async (data, replace = false, merge = ui.view.merge) =>
       withLoader(data?.name ?? 'scene', async () => {
+        data = unpackScene(data); // (v3: the compact meshes back to the plain shape)
         const had = allObjects().length > 0;
         if ((replace || !merge) && had) clearScene();
         if (replace || !merge || !had) (sceneUnit = typeof data?.unit === 'string' ? data.unit : null), (sceneMeta = data?.metadata && typeof data.metadata === 'object' ? data.metadata : null);
@@ -6921,7 +6923,8 @@
           })
         : ((startScene = startScene === name ? name : null), withLoader(name.replace(/^saved:/, ''), async () => loadScene(await sceneOf(name), how === 'replace', how === 'merge' ? true : how === 'replace' ? false : ui.view.merge)));
     const centroid = (ps) => ps.reduce((s, p) => s.map((c, i) => c + p[i] / ps.length), [0, 0, 0]);
-    const addScene = async ({ objects: raw, palette: extra, prototypes, start, cloud: points, cloudProtos, vehicle: ride, figures, skyLines, paths, joints: rawJoints, backdrop, vvSketch }) => {
+    const addScene = async (doc) => addSceneDoc(unpackScene(doc));
+    const addSceneDoc = async ({ objects: raw, palette: extra, prototypes, start, cloud: points, cloudProtos, vehicle: ride, figures, skyLines, paths, joints: rawJoints, backdrop, vvSketch }) => {
       if (backdrop !== undefined) sceneBackdrop = backdrop; // (a sky far behind a ground scene, in the headset)
       if (scope.length) ((scope = []), rebuild()); // a scene comes in at the top, not into the entered group
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
@@ -14731,7 +14734,7 @@
       const name = nameOrDate();
       try {
         const all = readSaved();
-        all[name] = sceneFile(name);
+        all[name] = packScene(sceneFile(name)); // (v3: compact)
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
         nameEl.value = name;
         showSaved();
@@ -14754,7 +14757,7 @@
     document.getElementById('sceneDown').addEventListener('click', () => {
       if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
-      handOver(`${name.replace(/[^\w.-]+/g, '-')}.3draft`, JSON.stringify(sceneFile(name))); // (in a chat app or another page: handed to it)
+      handOver(`${name.replace(/[^\w.-]+/g, '-')}.3draft`, JSON.stringify(packScene(sceneFile(name)))); // (format v3: each material once per mesh) // (in a chat app or another page: handed to it)
     });
     // ---- svg export (the svg button): the view as one SVG picture, or an animated SVG: a turntable round the middle (from / to
     // in degrees), or a part of the loaded story's timeline (from / to in seconds). Every frame is drawn by renderView, as
@@ -15854,7 +15857,8 @@
     if (new URLSearchParams(location.search).has('debug')) {
       globalThis.__3draft = {
         load: (data) => applyScene(data),
-        sceneFile: (name = 'test') => sceneFile(name), // what save / f↓ write
+        sceneFile: (name = 'test') => sceneFile(name), // what save / f↓ write, before packing (packScene: the v3 file)
+        sceneFileV3: (name = 'test') => packScene(sceneFile(name)),
         loadScene: (data, replace = true) => loadScene(data, replace), // as the scene list / f↑ does (prototypes, characters)
         pickFault: () => (picker.worker?.postMessage({ type: 'pick', ver: picker.ver, cam: null, x: 0, y: 0, cull: true, key: 'fault' }), Boolean(picker.worker)), // (a test: a broken question)
         story: () => (story ? { title: story.doc.metadata.title, t: story.t, durationMs: story.doc.timeline.durationMs, index: story.index, total: story.doc.tracks.construction.steps.length, objects: story.count, playing: story.playing, cutaway: story.cutaway, focus: story.focus, animationChannels: story.doc.tracks.animation?.channels.length ?? 0, bones: storySkin ? Array.from(storySkin.bones) : null } : null),
@@ -19677,7 +19681,7 @@
       if (space()) return; // (in a star map nothing of the workshop is kept: the universe is no workpiece)
       try {
         const all = readSaved();
-        all['vr workshop'] = sceneFile('vr workshop');
+        all['vr workshop'] = packScene(sceneFile('vr workshop'));
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
         showSaved();
         xrLog('workshop: saved as "vr workshop"');

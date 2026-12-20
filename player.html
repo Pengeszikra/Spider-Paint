@@ -23,6 +23,7 @@
       import { merge, bounds } from './engine/42d8bbd1bf71/mesh.js';
       import { instantiate } from './engine/42d8bbd1bf71/instances.js';
       import * as storyFormat from './src/spider-build/spider-build-v2.mjs';
+      import { unpackScene } from './src/scene-pack.js';
 
       const canvas = document.getElementById('view');
       const q = new URLSearchParams(location.search);
@@ -117,6 +118,7 @@
           if (!r.ok) throw new Error(`${src}: ${r.status} ${r.statusText}`);
           data = await r.json();
         }
+        data = unpackScene(data); // (a v3 file: its compact meshes back to the plain shape)
         S.url = url;
         S.loadedKey = null;
         S.skin = null;

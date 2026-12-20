@@ -10,6 +10,7 @@ import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertic
 import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
 import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
 import { PLOT_TYPES } from '../src/plot.js';
+import { unpackScene } from '../src/scene-pack.js';
 import { thickMesh, bakeThick, setElementMats, edgeKey, NONE, parseLength, lengthText, THICK_MAX } from '../src/thick.js';
 import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, validGroupName, groupNames, groupPathOf, groupInto, groupWithout, groupRenamed, groupTree } from '../src/groups.js';
 
@@ -213,7 +214,8 @@ const placed = (proto, p) => {
   return { positions: m.positions.map((q) => [...q]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) };
 };
 /** A v2 scene (with `prototypes` and instance objects) made plain: every instance object gets its own `mesh` (v1 readers). */
-export const expandInstances = (scene) => {
+export const expandInstances = (raw) => {
+  const scene = unpackScene(raw); // (a v3 file: its compact meshes back to the plain shape)
   if (!scene?.prototypes || !Array.isArray(scene.objects)) return scene;
   const objects = scene.objects.map((o) => {
     if (!o?.proto) return o;
