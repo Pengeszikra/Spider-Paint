@@ -41,7 +41,7 @@ try {
     await page.waitForFunction(() => globalThis.__ready, null, { timeout: 30000 });
     await page.evaluate((j) => globalThis.__3draft.loadScene(JSON.parse(j), true), scene);
     await sleep(500);
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.evaluate(() => document.getElementById('sceneDown').click())]);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.evaluate(() => globalThis.spiderCommand('/download'))]);
     assert.match(dl.suggestedFilename(), /\.3draft$/);
     console.log('alone: the browser\'s download: OK');
   }
@@ -61,7 +61,7 @@ try {
     await ed.evaluate((j) => globalThis.__3draft.loadScene(JSON.parse(j), true), scene);
     await sleep(500);
     const browserDl = page.waitForEvent('download', { timeout: takes ? 3000 : 8000 }).then((d) => d, () => null);
-    await ed.evaluate(() => document.getElementById('sceneDown').click());
+    await ed.evaluate(() => globalThis.spiderCommand('/download'));
     const dl = await browserDl;
     const got = await page.evaluate(() => window.__got);
     assert.equal(got.length, 1, 'the page was offered the file');

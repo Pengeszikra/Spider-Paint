@@ -29,7 +29,7 @@ try {
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
-await ctx.addInitScript(() => (localStorage.setItem('3draft.hud', '0'), localStorage.setItem('3draft.ggfree', '1')));
+await ctx.addInitScript(() => (localStorage.setItem('3draft.ggfree', '1')));
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -38,7 +38,6 @@ try {
   await page.waitForFunction(() => globalThis.__ready, null, { timeout: 30000 });
   await sleep(2000);
   const D = (fn, ...a) => page.evaluate(fn, ...a);
-  assert.equal(await D(() => document.body.classList.contains('hud')), false, 'the HUD is off');
   const made = createScene();
   made.call('add_box', { name: 'floor', size: [8, 0.2, 8], at: [0, -0.1, 0], color: '#8a8a7a' });
   await D((json) => globalThis.__3draft.open(JSON.parse(json)), made.call('export', { compact: true }).text);
@@ -51,7 +50,7 @@ try {
   await page.waitForFunction((n) => globalThis.__3draft.objects().length > n, before, { timeout: 20000 });
   await sleep(500);
   const g = await D(() => globalThis.__3draft.gizmo());
-  assert.ok(g, 'the gizmo is on the human without the HUD');
+  assert.ok(g, 'the gizmo is on the human');
   assert.equal(g.free, false, 'the standing (sticking) gizmo, though the free one was chosen last');
   assert.equal(await D(() => globalThis.__3draft.place?.() ?? null), null, 'no place mode');
   assert.equal(await D(() => getComputedStyle(document.getElementById('ggGizmo')).visibility), 'visible', 'and it is drawn');
@@ -66,7 +65,7 @@ try {
   const moved = g2.handles.find((h) => h.kind === 'slide').pts[0];
   assert.ok(Math.hypot(moved.x - dot.x - 96, moved.y - dot.y - 32) < 6, 'the dot moved it: ' + JSON.stringify([dot, moved]));
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('human with the standing gizmo, HUD off: OK');
+  console.log('human with the standing gizmo: OK');
 } finally {
   await browser.close();
   server.close();

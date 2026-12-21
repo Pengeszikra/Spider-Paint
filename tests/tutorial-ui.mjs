@@ -6,17 +6,9 @@ import { runInNewContext } from 'node:vm';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const source = readFileSync(new URL('../src/tutorial-keycast.js', import.meta.url), 'utf8');
 
-test('compact native controls: save, character, tutorial', () => {
-  for (const id of ['sceneSave', 'charBtn', 'tutorialKeyToggle']) {
-    const button = html.match(new RegExp('<button id="' + id + '"[^>]*>[\\s\\S]*?<\\/button>'))?.[0];
-    assert.ok(button, id + ' control is present');
-    assert.ok(button.includes(' ic"'), id + ' uses the compact icon size');
-    assert.match(button, /aria-label="[^"]+"/);
-  }
-  assert.match(html, /id="sceneSave"[^>]*><svg/);
-  assert.ok(html.includes('aria-label="Character builder">🧍</button>'));
-  assert.match(html, /id="tutorialKeyToggle"[^>]*aria-pressed="false"/);
+test('the keycast script is loaded and switched by a command', () => {
   assert.ok(html.includes('src="./src/tutorial-keycast.js"'));
+  assert.ok(html.includes("names: ['keycast']"));
 });
 
 test('only the embedded workshop starts in the existing Zen mode', () => {
@@ -51,17 +43,17 @@ test('keycast is opt-in, passive, click-through and persists its toggle state', 
       replaceChildren(...next) { this.children = next; }
     };
   };
-  const button = make();
   const body = make();
   const head = make();
   const document = {
     head, body,
     createElement(name) { const node = make(); node.tag = name; nodes.push(node); return node; },
-    getElementById(name) { return name === 'tutorialKeyToggle' ? button : null; }
+    getElementById() { return null; }
   };
   body.append = (...x) => { body.children.push(...x); };
   head.append = (...x) => { head.children.push(...x); };
   const context = {
+    globalThis: null,
     document, navigator: { platform: 'MacIntel' },
     localStorage: {
       getItem(k) { return data.get(k) ?? null; },
@@ -71,13 +63,16 @@ test('keycast is opt-in, passive, click-through and persists its toggle state', 
     clearTimeout() {},
     setTimeout() { return 1; }
   };
+  context.globalThis = context;
   runInNewContext(source, context);
+  const keycast = context.spiderKeycast;
+  assert.ok(keycast, 'globalThis.spiderKeycast');
   const overlay = body.children.find(node => node.id === 'tutorialKeycast');
   assert.ok(overlay);
-  assert.equal(button.attrs.get('aria-pressed'), 'false');
+  assert.equal(keycast.get(), false);
   assert.equal(overlay.classList.contains('visible'), false);
-  button.listeners.get('click')();
-  assert.equal(button.attrs.get('aria-pressed'), 'true');
+  keycast.set(true);
+  assert.equal(keycast.get(), true);
   assert.equal(data.get('spider-paint.tutorial'), '1');
 
   handlers.get('keydown')({
@@ -88,8 +83,8 @@ test('keycast is opt-in, passive, click-through and persists its toggle state', 
   assert.equal(overlay.classList.contains('visible'), true);
   handlers.get('blur')();
   assert.equal(overlay.classList.contains('visible'), false);
-  button.listeners.get('click')();
+  keycast.set(false);
   assert.equal(data.get('spider-paint.tutorial'), '0');
-  assert.equal(button.attrs.get('aria-pressed'), 'false');
+  assert.equal(keycast.get(), false);
   assert.equal(source.includes('preventDefault'), false);
 });

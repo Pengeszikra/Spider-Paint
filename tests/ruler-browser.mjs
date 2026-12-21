@@ -29,7 +29,6 @@ try {
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 } });
-await ctx.addInitScript(() => localStorage.setItem('3draft.hud', '1'));
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

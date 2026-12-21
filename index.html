@@ -80,19 +80,7 @@
       justify-content: space-between;
       gap: 6px 20px;
     }
-    h1 {
-      margin: 0;
-      font: 600 22px/1 var(--font-display);
-      letter-spacing: 0.02em;
-    }
-    h1 span {
-      margin-left: 8px;
-      font: 400 12px/1 var(--font-mono);
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .build, .hint, .read { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .hint, .read { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
     .read { display: flex; flex-wrap: wrap; gap: 6px 20px; }
     .read b { display: inline-block; min-width: 4ch; font-weight: 500; color: var(--fg); }
     .read .surface { min-width: 34ch; }
@@ -100,7 +88,6 @@
     .read .surface b.ok { color: #2f9e44; }
     .read .surface b.warn { color: #e67700; }
     .read .surface b.bad { color: #e03131; }
-    .actions { display: flex; gap: 8px; }
 
     #stage {
       flex: 1;
@@ -151,9 +138,6 @@
     #stage.gpu #screens.ctl { z-index: 2; }
     /* the pages of the screen materials (iframes warped onto four-cornered faces); the pointer goes through them to the 3D view */
     #screens { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-    footer.console .grp[hidden] { display: none; }
-    #netUrl { display: block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--teal, #2fb8c0); font: 500 10px/1.2 var(--font-mono); text-decoration: none; padding: 3px 4px; }
-    #netUrl:hover { text-decoration: underline; }
     #screens iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; transform-origin: 0 0; pointer-events: none; }
     /* the small readout in the top left corner: what is under the cross, and the target state */
     #stage { position: relative; }
@@ -258,7 +242,7 @@
     body.dropping, body.dropping #stage { cursor: copy; }
     body.embed { padding: 0; gap: 0; }
     body.embed #stage { position: fixed; inset: 0; border: 0; border-radius: 0; }
-    body.embed header.bar, body.embed footer, body.embed #pad, body.embed #enterBtn, body.embed #gameHud, body.embed .side, body.embed #keypanel, body.embed #scrim, body.embed #zenOff { display: none !important; }
+    body.embed footer, body.embed #gameHud, body.embed .side, body.embed #keypanel, body.embed #scrim, body.embed #zenOff { display: none !important; }
     body.embed::after { content: 'STORE'; position: fixed; right: 12px; top: 10px; z-index: 6; color: #2fb8c0; font: 600 10px var(--font-mono); letter-spacing: 0.2em; pointer-events: none; }
     #palette[hidden] { display: none; }
     #boolq { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 6; max-width: min(92vw, 520px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
@@ -273,8 +257,6 @@
     #editbar .note { margin-left: 0; opacity: .85; }
     #editbar button { pointer-events: auto; cursor: pointer; font: inherit; line-height: 1; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--muted); }
     #editbar button.on { color: #fff; border-color: #fff; }
-    #editbar #editHelpText { flex-basis: 100%; }
-    #editbar #editHelpText[hidden] { display: none; }
     #editbar[hidden] { display: none; }
     #boolq .row { display: flex; flex-wrap: wrap; gap: 6px; }
     #boolq i { color: #e8590c; font-style: normal; }
@@ -289,8 +271,7 @@
     #matTags { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
     #matTags button { position: fixed; width: 13px; height: 13px; margin: 0; padding: 0; min-width: 0; border-radius: 2px; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #0007; pointer-events: auto; cursor: grab; transform: translate(5px, -18px); }
     #matTags button.none { background: repeating-linear-gradient(45deg, #9aa3ad 0 3px, transparent 3px 6px) !important; }
-    #editbar #matTagsBtn { margin-left: 8px; padding: 1px 7px; border-radius: 9px; }
-    #editbar #matTagsBtn.on, #gameHud [data-mattags].on { background: #fff; color: #111; }
+    #gameHud [data-mattags].on { background: #fff; color: #111; }
     #palette label { display: grid; grid-template-columns: 52px 1fr 30px; gap: 6px; align-items: center; }
     #palette input[type=range] { width: 100%; margin: 0; }
     #palette .row { display: flex; gap: 6px; align-items: center; }
@@ -325,13 +306,11 @@
       cursor: pointer;
     }
     select:hover { border-color: var(--muted); }
-    .actions button.on { border-color: var(--cursor); }
     button:focus, button:focus-visible { outline: none; }
 
-    /* Phone-narrow windows: the stage fills the screen (the touch pad of the app takes the controls: #pad) */
+    /* Phone-narrow windows: the stage fills the screen  */
     @media (max-width: 640px) {
       body { padding: 0; gap: 0; overflow: hidden; }
-      header.bar, footer.bar { display: none; }
       #stage { position: fixed; inset: 0; background: var(--panel); }
       #stage svg rect, #stage svg text { display: none; }
     }
@@ -345,17 +324,11 @@
     }
     html, body { height: 100dvh; }
     body { height: 100dvh; overflow: hidden; gap: 10px; padding-block: 10px; }
-    h1 { color: var(--cream); letter-spacing: 0.06em; }
-    h1 span { color: var(--muted); }
-    .build { padding: 3px 9px; border: 1px solid var(--line); border-radius: 9px; font-size: 11px; }
-    #fps { display: inline-block; min-width: 48px; text-align: right; margin-right: 8px; color: #8fd18b; }
     #stage { border: 1.5px solid var(--outline); border-radius: 22px; background: var(--panel); }
     .read { gap: 6px 8px; }
     .read > span { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--outline); border-radius: 10px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
     .read b { min-width: 0; font-size: 13px; letter-spacing: 0.02em; text-transform: none; color: var(--cream); }
     .read .surface { min-width: 0; }
-    footer.bar { display: grid; gap: 8px; max-height: 44dvh; overflow-y: auto; align-items: start; }
-    .actions { flex-wrap: wrap; gap: 8px 8px; padding-bottom: 5px; }
     button {
       font: 600 12px/1 var(--font-mono); letter-spacing: 0.05em; color: var(--ink); background: var(--cream);
       border: 0; border-radius: 9px; padding: 10px 13px; cursor: pointer;
@@ -363,7 +336,7 @@
     }
     button:hover { border: 0; filter: brightness(1.08); }
     button:active, button.on, button.down { transform: translateY(2px); box-shadow: 0 1px 0 #77735a, 0 2px 4px #0009; }
-    button.on, .actions button.on { background: var(--teal); color: #04181a; box-shadow: 0 1px 0 #17707a, 0 2px 4px #0009; border: 0; }
+    button.on { background: var(--teal); color: #04181a; box-shadow: 0 1px 0 #17707a, 0 2px 4px #0009; border: 0; }
     button.red { background: var(--red); color: #1b0803; box-shadow: 0 3px 0 #8a2a0f, 0 6px 10px #0009; }
     button.red:active { box-shadow: 0 1px 0 #8a2a0f; }
     button.teal { background: var(--teal); color: #04181a; box-shadow: 0 3px 0 #17707a, 0 6px 10px #0009; }
@@ -418,13 +391,13 @@
 
     /* Zen: only the stage, edge to edge */
     body.zen { padding: 0; gap: 0; }
-    body.zen header.bar, body.zen footer.bar, body.zen #hud, body.zen #editbar { display: none; }
+    body.zen footer, body.zen #hud, body.zen #editbar { display: none; }
     body.zen #stage { position: fixed; inset: 0; border: 0; border-radius: 0; z-index: 1; }
     body.zen #zenOff { display: block; }
     /* the planet choice at the start (?planet, or the host's intro): the 3D alone, no HUD, no bars */
     body.planet { padding: 0; gap: 0; }
-    html.hosted:not(.booted) :is(header.bar, footer, #pad, #enterBtn, .side, #keypanel, #scrim, #zenOff) { visibility: hidden !important; }
-    body.planet :is(header.bar, footer, #hud, #editbar, #pad, #enterBtn, #gameHud, .side, #keypanel, #scrim, #zenOff, #flight, #screens, #cmdToast) { display: none !important; }
+    html.hosted:not(.booted) :is(footer, .side, #keypanel, #scrim, #zenOff) { visibility: hidden !important; }
+    body.planet :is(footer, #hud, #editbar, #gameHud, .side, #keypanel, #scrim, #zenOff, #flight, #screens, #cmdToast) { display: none !important; }
     body.planet #stage { position: fixed; inset: 0; border: 0; border-radius: 0; z-index: 1; cursor: pointer; }
     #planetPick { position: fixed; inset: 0; z-index: 5; pointer-events: none; color: #f2ead3; font: 500 13px/1.3 var(--font-mono, ui-monospace, monospace); text-shadow: 0 1px 3px #0009; }
     #planetPick h1 { position: absolute; left: 0; right: 0; top: 9%; margin: 0; text-align: center; font: 600 clamp(20px, 4.4vw, 38px)/1.15 var(--font-mono, ui-monospace, monospace); letter-spacing: 0.02em; }
@@ -441,7 +414,6 @@
       .kb button small { display: none; }
       #keypanel { bottom: 6px; max-height: 92dvh; }
     }
-    @media (max-height: 520px) and (min-width: 641px) { footer.bar { max-height: 38dvh; } .actions button { padding: 8px 10px; } }
 
     /* fixed-width readouts and a fixed-height key description: nothing shifts while values or texts change */
     .read b { display: inline-block; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
@@ -489,36 +461,32 @@
 
         #pick { width: 7ch; } #mode { width: 12ch; }
 
-    /* Installed app (PWA) or ?pwa: no keyboard, so the keys are buttons: W A S D R F, Space, Tab, Esc, M, V, Shift+X, Q (edit mode, with its own tool set), U and the GPU/SVG switch */
-    #pad { display: none; }
-    body.pwa header.bar, body.pwa footer.bar, body.pwa #keypanel, body.pwa:not(.zen) #zenOff { display: none; }
+    /* Installed app (PWA) or ?pwa: no keyboard: the HUD is the controls */
+    body.pwa #keypanel, body.pwa:not(.zen) #zenOff { display: none; }
     body.pwa { padding: 0; gap: 0; }
     body.pwa #stage { position: fixed; inset: 0; border-radius: 0; }
     body.pwa #stage svg rect, body.pwa #stage svg text { display: none; }
     body.pwa #hud { top: max(8px, env(safe-area-inset-top, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); font-size: 11px; width: min(58%, 240px); }
-    body.pwa #pad { --k: clamp(34px, min(10.5vw, 9.5dvh), 48px); display: flex; justify-content: space-between; align-items: flex-end; position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: max(8px, env(safe-area-inset-bottom, 0px)); z-index: 5; pointer-events: none; }
-    #pad .grp { display: grid; grid-template-columns: repeat(var(--cols, 3), var(--k)); grid-auto-rows: var(--k); gap: 6px; }
-    body.pwa #hud, body.pwa #pad { pointer-events: none; background: none; }
-    #pad button { pointer-events: auto; width: auto; height: auto; padding: 0; border-radius: 12px; font-size: calc(var(--k) * 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
-    #pad button.wide2 { grid-column: span 2; }
-    #pad button.long { font-size: calc(var(--k) * 0.23); }
-    #pad button.gap { visibility: hidden; pointer-events: none; }
-    #pad .grp.qtools, body.editing #pad .grp.tools { display: none; } body.editing #pad .grp.qtools { display: grid; } /* Q: the tools give way to the Q tools, the camera stays */
     #flight { position: fixed; z-index: 3; top: 46px; right: 28px; text-align: right; font: 500 12px/1.45 var(--font-mono); color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
     #flight b { color: var(--fg, inherit); font-weight: 600; }
     #flight .lock { color: #4dabf7; }
     #flight .vec { opacity: 0.75; font-size: 0.9em; }
-    #driveGrp { color: #d8d4c6; }
-    #driveGrp:not(.on) { display: none; } /* only with the car */
-    #skyGrp:not(.on) { display: none; } /* only with the starship */
-    #skyGuide { margin-left: 10px; color: var(--teal, #2fb8c0); font: 600 10px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; align-self: center; }
-    #skyGuide:hover { text-decoration: underline; }
-    #driveText .brake { color: #ff5a4f; }
-    /* story mode (a .build.json): the scene and sys groups give way, the xr group holds the player */
-    .story-only { display: none !important; }
-    body.story .story-only { display: flex !important; }
-    body.story #xrNoteRow, body.story footer.console .grp[data-label="scene"], body.story footer.console .grp[data-label="sys"], body.story #driveGrp, body.story #skyGrp { display: none !important; }
-    body.story #xrGrp .row { gap: 6px; align-items: center; }
+    /* story mode (a .build.json): the HUD gives way to the story's own player bar at the bottom (#storyBar) */
+    #storyBar { display: none; position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 7; flex-direction: column; align-items: center; gap: 6px; padding: 10px 14px; border: 1px solid #2a2d26; border-radius: 12px; background: linear-gradient(#171917, #0c0d0b); box-shadow: 0 6px 24px #000a; }
+    body.story:not(.zen) #storyBar { display: flex; }
+    #storyBar .row { display: flex; align-items: center; gap: 6px; }
+    #storyBar button { padding: 7px 10px; border-radius: 7px; font-size: 11px; box-shadow: 0 2px 0 #1a1c17, 0 3px 6px #0008; }
+    #storyBar button.ic { width: 34px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
+    #storyBar button.ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #storyBar button.teal { background: var(--teal); color: #04181a; }
+    #storyBar button.slate { background: #3a382f; color: var(--cream); }
+    #storyBar button.sw { display: inline-flex; align-items: center; gap: 7px; padding: 4px 4px; background: none; box-shadow: none; color: var(--muted); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; }
+    #storyBar button.sw i { position: relative; flex: none; width: 26px; height: 14px; border-radius: 7px; background: #2a2d26; box-shadow: inset 0 1px 3px #000; transition: background 0.12s; }
+    #storyBar button.sw i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #8d9183; transition: transform 0.12s, background 0.12s; }
+    #storyBar button.sw.on { color: var(--cream); }
+    #storyBar button.sw.on i { background: #17707a; }
+    #storyBar button.sw.on i::after { transform: translateX(12px); background: var(--teal); }
+    #storyBar select { padding: 6px 8px; font-size: 10px; border-radius: 7px; max-width: 120px; background: #11120f; border: 1px solid #3a3d33; }
     #stTime { width: 170px; accent-color: var(--teal, #2fb8c0); }
     #stClock { font: 500 10px/1 var(--font-mono); color: var(--cream); min-width: 78px; white-space: nowrap; }
     #stSpeed { max-width: 58px; }
@@ -540,19 +508,6 @@
     #storyPanel select { width: 100%; }
     #storyPanel pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 10px/1.5 var(--font-mono); color: #9a9d90; }
     #storyPanel summary { cursor: pointer; color: #9a9d90; }
-    #xrNote { font: 500 9px/1.2 var(--font-mono, ui-monospace, monospace); color: #9a9d90; max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #xrNote.press { color: #39ff14; }
-    body.car footer.console .grp[data-label="sys"] { display: none; } /* driving: only VR (outside the groups) stays */
-    #driveGrp.in #wheelGauge { color: #39ff14; }
-    #gasGauge { position: relative; width: 10px; height: 38px; border-radius: 3px; background: #22251f; overflow: hidden; }
-    #gasGauge::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #5b5f55; }
-    #gasGauge i { position: absolute; left: 0; right: 0; bottom: 50%; height: 0; background: #39d98a; }
-    #gasGauge i.brake { bottom: auto; top: 50%; background: #ff5a4f; }
-    #driveText { font: 600 11px/1.25 ui-monospace, monospace; min-width: 38px; text-align: right; }
-    #driveTune { display: grid; grid-template-columns: auto auto; gap: 2px 10px; font: 500 9px/1 var(--font-mono, ui-monospace, monospace); color: #9a9d90; }
-    #driveTune label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-    #driveTune input { width: 64px; height: 12px; accent-color: #2fb8c0; }
-    #driveTune b { color: #7c8074; font-weight: 500; }
     #flight .orbit { color: #39ff14; font-weight: 600; letter-spacing: 0.12em; }
     #flight .orbit.dim { opacity: 0.45; }
     #flight .orbit.blink { animation: orbitBlink 0.25s steps(2) infinite; }
@@ -562,27 +517,21 @@
     body.zen #flight { display: none; }
     @media (max-width: 640px) { #flight { top: 96px; } } /* a phone has two buttons up there; a desktop has only the build stamp */
     body.pwa #flight { top: calc(max(8px, env(safe-area-inset-top, 0px)) + clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8 + 8px); right: max(10px, env(safe-area-inset-right, 0px)); font-size: 12px; }
-    #enterBtn { display: none; }
-    body.pwa #enterBtn { display: block; position: fixed; z-index: 6; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); width: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.9); height: calc(clamp(34px, min(10.5vw, 9.5dvh), 48px) * 0.8); padding: 0; border-radius: 12px; font-size: 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0.92; }
     /* The HUD (/hud, /hud off): its own layer over the 3D view, apart from the touch pad (which it hides with the console
        while it is on). See-through buttons: only their rim and label, in --hudInk, the ink that reads on the sky (showBackdrop). */
     #gameHud { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; color: var(--hudInk, #f2ead3); font: 600 13px var(--font-mono); letter-spacing: 0.06em; user-select: none; -webkit-user-select: none; }
     body.hud #gameHud { display: block; }
     /* the viewer (?view, a daily post): the HUD without its edit parts */
     body.viewonly #gameHud :is([data-key="q"], [data-key="v"], [data-key="u"], .mid [data-key="m"], [data-key="X"], .daily, .mid [data-key="H"], .mid .ggkey, .mid .vvkey, .mid .bladekey, .pip, .swatches, .fold.side, .matedit, .etop, .etools) { display: none !important; }
-    body.hud header.bar, body.hud #pad, body.hud #enterBtn, body.hud:not(.zen) #zenOff { display: none !important; }
-    /* HUD: of the footer only its readout strip stays (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
-    body.hud footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
-    body.hud footer.console > :not(.read):not(#uiSwitch) { display: none !important; }
-    /* the red mark at the bottom: a click switches between the HUD and the classic UI */
-    #uiSwitch { position: absolute; top: -7px; left: 14px; width: 104px; height: 18px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; z-index: 8; }
-    #uiSwitch:hover, #uiSwitch:focus-visible { outline: 1px dashed #ff6b4a88; outline-offset: -3px; }
-    body.hud footer.console .read { position: fixed !important; top: auto !important; bottom: max(2px, env(safe-area-inset-bottom, 0px)) !important; left: 50% !important; transform: translateX(-50%) !important; display: flex !important; flex-wrap: nowrap !important; gap: 2px 12px !important; max-width: calc(100vw - 12px); overflow: hidden; white-space: nowrap; margin: 0; pointer-events: none; color: var(--hudInk, #f2ead3); opacity: 0.85; }
-    body.hud footer.console .read > span { border: 0 !important; padding: 0 !important; font-size: 9px !important; color: inherit; flex: 0 0 auto; }
-    body.hud footer.console .read b { color: inherit; font-size: 10px; }
-    body.hud footer.console .read > span:has(#live) { order: -2; } body.hud footer.console .read #live { width: auto; max-width: 46ch; } /* the notes (saved, …) first, whole */
-    body.hud footer.console .read .surface { order: -1 !important; flex: 0 1 auto !important; width: auto !important; min-height: 0 !important; overflow: hidden; }
-    body.hud.zen footer.console { display: none !important; }
+    body.hud:not(.zen) #zenOff { display: none !important; }
+    /* the readout strip (objects, mode, live, the surface, the notes: saved, …), at the bottom edge */
+    footer.console { display: block !important; position: fixed; inset: auto 0 0 0; height: 0; padding: 0; margin: 0; border: 0; background: none; overflow: visible; max-height: none; pointer-events: none; z-index: 7; }
+    footer.console .read { position: fixed !important; top: auto !important; bottom: max(2px, env(safe-area-inset-bottom, 0px)) !important; left: 50% !important; transform: translateX(-50%) !important; display: flex !important; flex-wrap: nowrap !important; gap: 2px 12px !important; max-width: calc(100vw - 12px); overflow: hidden; white-space: nowrap; margin: 0; pointer-events: none; color: var(--hudInk, #f2ead3); opacity: 0.85; }
+    footer.console .read > span { border: 0 !important; padding: 0 !important; font-size: 9px !important; color: inherit; flex: 0 0 auto; }
+    footer.console .read b { color: inherit; font-size: 10px; }
+    footer.console .read > span:has(#live) { order: -2; } footer.console .read #live { width: auto; max-width: 46ch; } /* the notes (saved, …) first, whole */
+    footer.console .read .surface { order: -1 !important; flex: 0 1 auto !important; width: auto !important; min-height: 0 !important; overflow: hidden; }
+    body.zen footer.console { display: none !important; }
     /* zen hides the HUD too; its own small button (or Z, Esc) brings back what it hid */
     body.hud.zen #gameHud { display: none !important; }
     body.hud.zen #zenOff { display: block; }
@@ -739,6 +688,8 @@
     body.viewonly #gameHud .dkey { display: none !important; }
     #gameHud .topright .daily { font-size: 12px; letter-spacing: 0; }
     #gameHud .topright .daily[hidden] { display: none; }
+    #gameHud .topright .vr[hidden] { display: none; }
+    #gameHud .topright .vr.on { color: #ff7b54; box-shadow: 0 0 14px 2px #ff7b54aa; animation: blink 1.6s steps(2) infinite; }
     #gameHud .stick.r { right: max(14px, env(safe-area-inset-right, 0px)); }
     #gameHud .stick i { position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; margin: -19% 0 0 -19%; border: 1.5px solid currentColor; border-radius: 50%; }
     #gameHud .stick.held i { background: color-mix(in srgb, currentColor 18%, transparent); }
@@ -816,113 +767,25 @@
     #vr .eye::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #4aa3ff; box-shadow: 0 0 0 1px #000a; }
     #vr .eye b { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; font: 600 13px var(--font-mono); color: #cfe3ff; }
     #stage.frozen::after { content: ''; position: absolute; inset: 5px; border: 3px dashed #4aa3ff; border-radius: 0; pointer-events: none; z-index: 4; }
-    #editSw.on,
-    #freeze.on { background: var(--red); color: #1b0803; box-shadow: 0 3px 0 #8a2a0f, 0 6px 10px #0009; }
-    #pad button.freeze.on { background: var(--red); color: #1b0803; box-shadow: 0 3px 0 #8a2a0f, 0 6px 10px #0009; }
     #loader { display: none; position: fixed; inset: 0; z-index: 8; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: #000a; color: var(--cream); font: 600 14px var(--font-mono); letter-spacing: 0.1em; }
     #loader.on { display: flex; }
     #loader i { width: 38px; height: 38px; border-radius: 50%; border: 4px solid #fff3; border-top-color: var(--teal); animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    #pad button small { display: block; font-size: 0.62em; opacity: 0.7; font-weight: 500; margin-top: 2px; }
 
-    #vec { display: none; }
-    body.pwa #vec { display: block; flex: 1 1 0; min-width: 0; max-width: 140px; height: auto; aspect-ratio: 1; margin: 0 4px; align-self: flex-end; pointer-events: none; opacity: 0.9; }
   
-    /* ===== Desktop: the 3D view is the whole window, the console lies over its bottom edge, the readouts float on top.
-       (The phone layout above is untouched: there the footer is hidden and the fab / pad rule.) ===== */
+    /* ===== Desktop: the 3D view is the whole window ===== */
     @media (min-width: 641px) {
       body:not(.pwa):not(.zen) { padding: 0; gap: 0; }
       body:not(.pwa) #stage { position: fixed; inset: 0; border: 0; border-radius: 0; z-index: 1; }
-      body:not(.pwa) header.bar { position: fixed; top: 10px; left: 14px; right: 14px; z-index: 6; pointer-events: none; align-items: center; }
-      body:not(.pwa) h1 { font-size: 15px; }
-      body:not(.pwa) h1 span { font-size: 10px; }
-      body:not(.pwa) .build { pointer-events: auto; background: none; border-color: transparent; opacity: 0.7; }
       body:not(.pwa) #hud { top: 46px; left: 14px; }
-      /* the readouts: one quiet line at the top, no boxes */
-      body:not(.pwa) footer.console .read { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; margin: 0; gap: 2px 14px; flex-wrap: nowrap; pointer-events: none; }
-      body:not(.pwa) footer.console .read > span { border: 0; padding: 0; font-size: 9px; }
-      body:not(.pwa) footer.console .read b { font-size: 11px; }
-      body:not(.pwa) footer.console .read .surface { display: none; }
-      /* the console: a dark metal band along the bottom, chamfered at the top corners, a few engraved labels, LEDs and an orange accent */
-      body:not(.pwa) footer.console { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: block; max-height: none; overflow: visible; padding: 14px 22px 9px; box-sizing: border-box; background: linear-gradient(#171917, #0c0d0b); border-top: 2px solid #34382f; clip-path: polygon(0 16px, 16px 0, calc(50% - 90px) 0, calc(50% - 74px) -0px, calc(50% + 74px) 0, calc(50% + 90px) 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
-      footer.console::before { content: ''; position: absolute; top: 0; left: 22px; width: 42px; height: 4px; background: var(--red); box-shadow: 52px 0 0 #3a3d33, 64px 0 0 #3a3d33, 76px 0 0 #3a3d33; }
-      footer.console::after { content: '3DRAFT · 126000'; position: absolute; top: 3px; right: 24px; font: 500 8px/1 var(--font-mono); letter-spacing: 0.22em; color: #55594c; }
-      footer.console .actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 18px; padding: 0; }
-      footer.console .grp { position: relative; display: inline-flex; align-items: center; gap: 6px; padding-top: 11px; }
-      footer.console .grp::before { content: attr(data-label); position: absolute; top: 0; left: 1px; font: 500 7px/1 var(--font-mono); letter-spacing: 0.24em; text-transform: uppercase; color: #6c7062; }
-      footer.console .grp.rows { flex-direction: column; align-items: flex-start; row-gap: 5px; }
-      footer.console .grp.rows .row { display: flex; align-items: center; gap: 6px; }
-      footer.console #sceneName { width: 92px; box-sizing: border-box; background: #14160f; color: var(--cream); border: 1px solid #2a2d26; border-radius: 8px; padding: 6px 8px; font: 500 10px/1 var(--font-mono); }
-      /* the view switches sit on a grid: five equal columns, so a longer label does not push its neighbours */
-      footer.console .grp[data-label="view"] .row { display: grid; grid-template-columns: repeat(5, 86px); gap: 6px 4px; }
-      footer.console .grp + .grp { padding-left: 14px; border-left: 1px solid #262922; }
-      footer.console .grp:nth-child(3n+1)::after { content: ''; position: absolute; top: 1px; right: 0; width: 3px; height: 3px; border-radius: 50%; background: #2fb8c0; opacity: 0.7; animation: blink 3.4s steps(2) infinite; }
-      @keyframes blink { 50% { opacity: 0.15; } }
-      footer.console button { padding: 7px 10px; border-radius: 7px; font-size: 11px; box-shadow: 0 2px 0 #1a1c17, 0 3px 6px #0008; }
-      footer.console button.chip { padding: 3px 8px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #17707a; color: var(--cream); font-size: 9px; letter-spacing: 0.06em; }
-      footer.console button.chip[hidden] { display: none; }
-      footer.console button.ic { width: 34px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
-      footer.console button.ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-      #charBtn { font-size: 19px; }
-      footer.console button.red { background: var(--red); color: #1b0803; }
-      footer.console button.teal { background: var(--teal); color: #04181a; }
-      footer.console button.slate { background: #3a382f; color: var(--cream); }
-      footer.console button b { display: block; margin-bottom: 2px; font-size: 12px; }
-      /* VR: red, before the groups, its own size */
-      footer.console #xrBtn { align-self: stretch; min-width: 54px; padding: 0 14px; font: 700 15px/1 var(--font-mono); letter-spacing: 0.08em; border-radius: 9px; }
-      footer.console #xrBtn.on { box-shadow: 0 0 0 3px #ffd2c2, 0 0 18px 4px #ff7b54cc; animation: blink 1.6s steps(2) infinite; }
-      /* the foldable groups (view, fly, scene, sys): the label is a button; folded, the group is only that label, standing on its
-         side, a comfortable strip to click */
-      footer.console .grp > .fold { position: absolute; top: -3px; left: -4px; padding: 3px 6px; background: none; box-shadow: none; border-radius: 4px; font: 500 7px/1 var(--font-mono); letter-spacing: 0.24em; text-transform: uppercase; color: #6c7062; cursor: pointer; }
-      footer.console .grp > .fold:hover { color: var(--cream); background: #ffffff10; }
-      footer.console .grp:has(> .fold)::before { content: none; }
-      footer.console .grp.folded { padding-top: 0; align-self: stretch; flex-direction: row; align-items: stretch; }
-      footer.console .grp.folded > :not(.fold) { display: none !important; }
-      footer.console .grp.folded > .fold { position: static; writing-mode: vertical-rl; transform: rotate(180deg); min-width: 34px; min-height: 64px; padding: 8px 9px; display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 0.3em; color: var(--muted); background: #1c1e19; border: 1px solid #2c2f27; }
-      footer.console .grp.folded > .fold:hover { color: var(--cream); background: #262922; }
-      footer.console button[data-fly] { min-width: 38px; padding: 4px 6px; font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase; }
-      footer.console button[data-fly].wide { min-width: 82px; }
-      footer.console button[data-fly].held { filter: brightness(1.35); }
-      body.posing #flyGrp, body.car #flyGrp { display: none; }
-      footer.console button[data-key] { min-width: 38px; padding: 4px 6px; font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase; }
-      /* switches: a real toggle, the label next to it */
-      footer.console button.sw { display: inline-flex; align-items: center; gap: 7px; padding: 4px 4px; background: none; box-shadow: none; color: var(--muted); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; }
-      footer.console button.sw i { position: relative; flex: none; width: 26px; height: 14px; border-radius: 7px; background: #2a2d26; box-shadow: inset 0 1px 3px #000; transition: background 0.12s; }
-      footer.console button.sw i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #8d9183; transition: transform 0.12s, background 0.12s; }
-      footer.console button.sw.on { color: var(--cream); }
-      footer.console button.sw.on i { background: #17707a; }
-      footer.console button.sw.on i::after { transform: translateX(12px); background: var(--teal); }
-      footer.console button.sw.red.on i { background: #8a2a0f; }
-      footer.console button.sw.red.on i::after { background: var(--red); }
-      footer.console select { padding: 6px 8px; font-size: 10px; border-radius: 7px; max-width: 120px; background: #11120f; border-width: 1px; border-color: #3a3d33; }
-      /* two different panels: building and editing */
-      footer.console .only-edit { display: none; }
-      body.editing footer.console .only-edit { display: inline-flex; }
-      body.editing footer.console .only-build { display: none; }
-      /* a third panel: posing a figure */
-      footer.console .only-pose { display: none; }
-      body.posing footer.console .only-pose { display: inline-flex; }
-      body.posing footer.console .only-build, body.posing footer.console .only-edit { display: none; }
-      body.zen footer.console, body.zen header.bar { display: none; }
       body:not(.pwa) #stage svg text { display: none; }
-      @media (max-width: 1100px) {
-        footer.console .grp::before { display: none; }
-        footer.console .grp { padding-top: 0; }
-        footer.console .grp + .grp { padding-left: 10px; }
-        footer.console .actions { gap: 6px 10px; }
-        footer.console button.sw { font-size: 8px; gap: 4px; letter-spacing: 0.08em; }
-        footer.console .grp[data-label="view"] .row { grid-template-columns: repeat(5, 66px); gap: 4px 2px; }
-        footer.console { padding-top: 12px; }
-      }
-      /* modals and the edit bar sit above the console */
       #editbar { bottom: auto; top: 40px; }
     }
+    @keyframes blink { 50% { opacity: 0.15; } }
     /* the palette open: the view, the top line and the console get narrower by the width of the panel instead of lying behind it */
     @media (min-width: 641px) {
       body.pal { --palR: min(88vw, 320px); }
       body.pal:not(.pwa) #stage { right: var(--palR); }
-      body.pal:not(.pwa) header.bar { right: calc(var(--palR) + 14px); }
-      body.pal:not(.pwa) footer.console { right: var(--palR); }
       body.pal:not(.pwa) footer.console .read, body.pal #editbar { left: calc(50% - var(--palR) / 2); }
     }
     #cmdToast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 40; max-width: min(640px, 92vw); padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 0.9em; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
@@ -939,26 +802,14 @@
     #carPad button { width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(10,14,20,.45); color: #fff; font-size: 28px; touch-action: none; user-select: none; -webkit-user-select: none; }
     #carPad button.on { background: rgba(255,123,84,.7); border-color: #ff7b54; }
 
-    #bgPick { position: absolute; right: -18px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
     .lightpair { position: relative; display: inline-flex; margin-right: 12px; }
-    #bgPick i { display: block; width: 100%; height: 100%; border-radius: 50%; }
-    #bgPick.fog i { box-shadow: inset 0 -6px 0 rgba(255,255,255,.35); }
-    #bgPop { position: fixed; z-index: 60; display: grid; gap: 8px; padding: 10px 12px; min-width: 230px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 30px #0008; font: 500 11px var(--font-mono); color: var(--muted); }
-    #bgPop[hidden] { display: none; }
-    #bgPop label { display: flex; align-items: center; gap: 8px; }
-    #bgPop input[type=color] { width: 34px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
-    #bgPop input[type=range] { flex: 1; }
-    #bgPop b { min-width: 56px; text-align: right; color: var(--fg); }
 
     /* the readouts over the view (the title and build, the target, the speed, the edit bar, the captions): no shadow. Their
        ink follows the sky (showBackdrop): light (as the theme has it) over a dark or a strong colour, dark over a pale sky */
-    body:not(.pwa) header.bar .build, #hud, #flight { color: #e6e6e6; }
-    body.pale-sky:not(.pwa) header.bar h1, body.pale-sky #hud, body.pale-sky #flight, body.pale-sky #editbar, body.pale-sky #storyCaption { color: #15171a; }
-    body.pale-sky:not(.pwa) header.bar h1 span, body.pale-sky:not(.pwa) header.bar .build { color: #3a3d42; }
-    body.pale-sky #fps { color: #1f6b1c; }
+    #hud, #flight { color: #e6e6e6; }
+    body.pale-sky #hud, body.pale-sky #flight, body.pale-sky #editbar, body.pale-sky #storyCaption { color: #15171a; }
     body.pale-sky #flight b, body.pale-sky #hud b { color: #15171a; }
-    body.vivid-sky:not(.pwa) header.bar h1, body.vivid-sky #hud, body.vivid-sky #flight, body.vivid-sky #flight b, body.vivid-sky #hud b, body.vivid-sky #editbar { color: #fff; }
-    body.vivid-sky:not(.pwa) header.bar h1 span, body.vivid-sky:not(.pwa) header.bar .build, body.vivid-sky #fps { color: #ffec9e; }
+    body.vivid-sky #hud, body.vivid-sky #flight, body.vivid-sky #flight b, body.vivid-sky #hud b, body.vivid-sky #editbar { color: #fff; }
     /* no shadowed buttons anywhere */
     button, button:active, button.on, button.down, button.red, button.teal, button.slate, .kb button { box-shadow: none !important; }
 </style>
@@ -988,16 +839,11 @@
       window.addEventListener('unhandledrejection', (e) => fail((e.reason && e.reason.message) || e.reason));
     })();
   </script>
-  <header class="bar">
-    <h1>spider-paint<span>3Draft</span></h1>
-    <p class="build"><span id="fps" title="Frames drawn in the last second (– while nothing moves: a still picture is not redrawn)">–</span> <span id="build" title="Build, YY.MM.DD.NNN">–</span></p>
-  </header>
-
   <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K a ruler (its ends stick to surfaces). Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, Shift+H puts a random human on the surface under the cross; G G (with the HUD: the gg gizmo) handles a model at its origin, Ctrl+D copies it beside itself; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" hidden role="status"><div class="orb" aria-hidden="true"><i></i><b></b><b></b><b></b></div><span>loading…</span><em id="loaderStep"></em><s id="loaderBar"><u></u></s></div><div id="workNote" hidden aria-live="polite"></div></main>
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
-  <div id="editbar" hidden><b id="editText"></b><button id="editHelp" type="button" title="Show / hide the edit help" aria-pressed="false" hidden>?</button><button id="matTagsBtn" type="button" title="the materials of the edges and points: a small square beside each (drag it elsewhere, or click: , for that one)" aria-pressed="false">■ mat</button><span id="editHelpText" hidden>V or a drag: sketch lines (a press on the object, let go at the end; nothing happens yet) · 6: the lathe (select a face first; V draws a contour on it above its bottom line, the axis; Enter, then the number of segments, Enter again = 7) · 1 / 2 / 3: select points / lines / faces (click; Shift+click adds or takes away; A selects all, A A clears) · G: grab the selection (X / Y / Z lock the axis, type metres, click or Enter confirms, Esc cancels) · S: scale (same keys) · E: extrude the selected faces · 4: the saw: V puts 2 points on one face = a cut square to the face, or 3 points = a cut through the triangle; Enter cuts · the arrows (or Shift+W A S D R F) fly · Shift+M: merge the picked points (onto the point under the cursor, else into their middle) · Ctrl/Cmd+click paints · Shift+X deletes the object under the cross · U undo · Esc back, then leave · Q leave</span></div>
+  <div id="editbar" hidden><b id="editText"></b></div>
 
   <aside id="boolq" hidden aria-label="Boolean operation">
     <span id="boolText"></span>
@@ -1088,18 +934,8 @@
 
   <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc)" title="Leave zen (Z or Esc)">Z</button>
 
-  <svg id="vec" viewBox="-70 -70 140 140" aria-hidden="true">
-    <defs><marker id="vecHead" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#2fb8c0"/></marker></defs>
-    <g stroke="#cfc9a0" stroke-opacity=".35" stroke-width="1" fill="none">
-      <path d="M-46 0H46M0 -46V46M-27 24 27 -24"/>
-    </g>
-    <g id="vecDrop" stroke="#2fb8c0" stroke-opacity=".55" stroke-width="1" stroke-dasharray="3 3" fill="none"></g>
-    <line id="vecMain" x1="0" y1="0" x2="0" y2="0" stroke="#2fb8c0" stroke-width="2.5" stroke-linecap="round" marker-end="url(#vecHead)"/>
-    <circle r="2.5" fill="#d9d3a7"/>
-  </svg>
   <div id="vr" aria-hidden="true"><div class="eye"><canvas></canvas><b></b></div><div class="eye"><canvas></canvas><b></b></div></div>
   <div id="flight" aria-hidden="true"></div>
-  <div id="pad" aria-label="Keys"></div>
 
   <aside id="keypanel" hidden aria-label="Key explainer">
     <div class="head"><b>KEYS</b><span class="ctx" id="keyctx"></span><span class="legend" id="keylegend"></span><button id="keyclose" type="button" class="slate" aria-label="Close the key explainer">✕</button></div>
@@ -1107,8 +943,7 @@
     <div id="keyinfo" aria-live="polite"></div>
   </aside>
 
-  <footer class="bar console">
-    <button id="uiSwitch" type="button" aria-label="Switch between the HUD and the classic interface" title="the HUD ↔ the classic interface"></button>
+  <footer class="console">
     <p class="read">
       <span>yaw <b id="yaw">–</b></span>
       <span>pitch <b id="pitch">–</b></span>
@@ -1120,168 +955,31 @@
       <span>live <b id="live" title="MCP link">off</b></span>
       <span class="surface" id="surface">surface <b>–</b></span>
     </p>
+
     <textarea id="gpuerr" readonly hidden rows="4" aria-label="WebGPU error text (select and copy)" style="width:100%;box-sizing:border-box;font:12px/1.4 var(--font-mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:6px"></textarea>
-    <span class="actions">
-      <button id="xrBtn" type="button" class="red" title="VR: show the scene in a headset, one picture per eye (immersive-vr; on a Mac: the Meta Immersive Web Emulator). While on it glows; press again to leave (or X on the left controller)">VR</button>
-      <span class="grp rows" data-label="view">
-        <span class="row">
-          <button id="freeze" type="button" class="sw red" title="Freeze: everything that moves stands still (; — é on a Hungarian keyboard)"><i></i>freeze</button>
-          <button id="gpuBtn" type="button" class="sw" title="The view now: SVG, WebGPU or WebGL2 (9 switches)"><i></i><span>SVG</span></button>
-          <button id="lines" type="button" class="sw" title="Edges and points (E)"><i></i>edges</button>
-          <span class="lightpair"><button id="light" type="button" class="sw on" title="Light (L): on lights the scene, off leaves no light at all: only emitting surfaces (lamps, windows) and the edge lines show"><i></i>light</button><button id="bgPick" type="button" title="Air: the background colour and the fog (right click: the theme's colour, no fog)" aria-label="Background and fog"><i id="bgDot"></i></button><span id="bgPop" hidden><label title="The background colour behind the scene (saved with the scene; black with the light off)">sky <input type="color" id="bgColor" aria-label="Background colour"></label><label title="Fog: far things fade into the background colour (saved with the scene). Leftmost: no fog">fog <input type="range" id="fogRange" min="0" max="100" step="1" value="0" aria-label="Fog distance"><b id="fogText">off</b></label></span></span>
-          <button id="paletteBtn" type="button" class="sw" title="The material palette: paint with Ctrl+click (P)"><i></i>palette</button>
-        </span>
-        <span class="row">
-          <button id="smooth" type="button" class="sw" title="Smooth shading: faces that meet at a shallow angle share their normals (N)"><i></i>smooth</button>
-          <button id="studio" type="button" class="sw" title="Studio light: key, fill and rim light that follow the camera (/studio)"><i></i>studio</button>
-          <button id="filmic" type="button" class="sw" title="Glow: emitting materials light their surroundings as local lights, without shadows (C)"><i></i>glow</button>
-          <button id="editSw" type="button" class="sw red" title="Edit mode on the object under the cross or the target (Q); red while editing"><i></i>edit</button>
-        </span>
-      </span>
-      <span class="grp rows folded" data-label="fly" id="flyGrp" title="The flying keys as buttons. While editing, W A S D R F fly here too (as Shift+key does)">
-        <span class="row">
-          <button type="button" class="slate" data-fly="Escape" title="Esc: lets go of the target (while editing: cancels, then leaves edit mode)"><b>Esc</b>free</button>
-          <button type="button" class="cream" data-fly="w" title="W: forward, one speed step (with a target: closer)"><b>W</b>fwd</button>
-          <button type="button" class="cream" data-fly="r" title="R: up, one speed step (with a target: swing up)"><b>R</b>up</button>
-          <button type="button" class="cream" data-fly="[" data-code="BracketLeft" data-hold="1" title="[: roll left while held (the starship)"><b>[</b>roll</button>
-          <button type="button" class="cream" data-fly="]" data-code="BracketRight" data-hold="1" title="]: roll right while held (the starship)"><b>]</b>roll</button>
-          <button type="button" class="teal" data-fly="t" title="T: target the object under the cross"><b>T</b>target</button>
-          <button type="button" class="teal" data-fly="Tab" title="Tab: the next target (Shift+Tab: the previous one)"><b>Tab</b>next</button>
-        </span>
-        <span class="row">
-          <button type="button" class="cream" data-fly="a" title="A: left, one speed step (with a target: swing left)"><b>A</b>left</button>
-          <button type="button" class="cream" data-fly="s" title="S: back, one speed step (with a target: farther)"><b>S</b>back</button>
-          <button type="button" class="cream" data-fly="d" title="D: right, one speed step (with a target: swing right)"><b>D</b>right</button>
-          <button type="button" class="cream" data-fly="f" title="F: down, one speed step (with a target: swing down)"><b>F</b>down</button>
-          <button type="button" class="slate wide" data-fly=" " data-code="Space" title="Space: speed zero"><b>Space</b>stop</button>
-          <button type="button" class="teal" data-fly="0" data-code="Digit0" title="0: orbit the target"><b>0</b>orbit</button>
-        </span>
-      </span>
-      <span class="grp only-build" data-label="make" style="display:none">
-        <button id="place" type="button" class="red ic" title="Place a prism (M)" aria-label="Place a prism"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg></button>
-        <button id="brush" type="button" class="chip" hidden title="The model M puts down; click to go back to the prism"></button>
-        <button id="delete" type="button" class="slate ic" title="Delete the object or group under the cross (Shift+X)" aria-label="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
-        <button id="travel" type="button" class="teal ic" title="Target the object under the cross (T)" aria-label="Target"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
-      </span>
-      <span class="grp only-edit rows" data-label="edit">
-        <span class="row">
-          <button type="button" class="red" data-key="1" title="Select points (1)"><b>1</b>pt</button>
-          <button type="button" class="red" data-key="2" title="Select lines (2)"><b>2</b>ln</button>
-          <button type="button" class="red" data-key="3" title="Select faces (3)"><b>3</b>fc</button>
-          <button type="button" class="red" data-key="4" title="Saw (4, then V)"><b>4</b>saw</button>
-          <button type="button" class="red" data-key="5" title="Sketch (5): V draws on the surface, Enter makes faces and lines of it"><b>5</b>sketch</button>
-          <button type="button" class="red" data-key="6" title="Lathe (6): select a face first; V draws the contour on its plane, the face's bottom line is the axis, Enter turns it into a new model"><b>6</b>lathe</button>
-          <button type="button" class="teal" data-key="q" title="Leave edit mode (Q)"><b>Q</b>done</button>
-        </span>
-        <span class="row">
-          <button type="button" class="cream" data-key="g" title="Move the selection (G)"><b>G</b>mv</button>
-          <button type="button" class="cream" data-key="s" title="Scale the selection (S)"><b>S</b>sc</button>
-          <button type="button" class="cream" data-key="r" title="Rotate the selection (R)"><b>R</b>rot</button>
-          <button type="button" class="cream" data-key="e" title="Extrude the selected faces (E)"><b>E</b>ex</button>
-          <button type="button" class="cream" data-key="f" title="Fill: make a face of the selected points (F)"><b>F</b>fill</button>
-          <button type="button" class="cream" data-key="m" title="Mirror the selection (M, then - for the minus side, then X Y or Z; move the plane, Enter welds)"><b>M</b>mir</button>
-          <button type="button" class="slate" data-key="x" data-shift="1" title="Delete the object under the cross (Shift+X)"><b>⇧X</b>del</button>
-        </span>
-      </span>
-      <span class="grp only-pose rows" data-label="pose">
-        <span class="row">
-          <button type="button" class="cream" data-key="1" title="The figure as it was made (1)"><b>1</b>rest</button>
-          <button type="button" class="cream" data-key="2" title="Arms out (2)"><b>2</b>T</button>
-          <button type="button" class="cream" data-key="3" title="Wave (3)"><b>3</b>wave</button>
-          <button type="button" class="cream" data-key="4" title="Sit (4)"><b>4</b>sit</button>
-          <button type="button" class="cream" data-key="5" title="Look at a phone (5)"><b>5</b>phone</button>
-        </span>
-        <span class="row">
-          <button type="button" class="red" data-key="6" title="Walk on the spot; again: stand still in that step (6)"><b>6</b>walk</button>
-          <button type="button" class="red" data-key="7" title="Run on the spot; again: stand still in that step (7)"><b>7</b>run</button>
-          <button type="button" class="teal" data-key="Enter" title="Keep the pose: the figure becomes this shape, one U takes it back (Enter)"><b>⏎</b>keep</button>
-          <button type="button" class="slate" data-key="j" title="Leave pose mode; the figure goes back as it was (J or Esc)"><b>J</b>done</button>
-        </span>
-      </span>
-      <span class="grp only-build rows" data-label="scene">
-        <span class="row">
-          <select id="examples" aria-label="Add an example or a saved scene to the scene" title="Add an example or a saved scene to the scene">
-          <option value="">+ scene</option>
-        <optgroup id="savedGroup" label="saved here" hidden></optgroup></select>
-          <button id="mergeSw" type="button" class="sw on" title="Loading a scene (the list, f↑): on adds it to what is there, off clears the scene first and loads it alone"><i></i>merge</button>
-          <select id="vehicle" aria-label="Vehicle: how the camera moves" title="Vehicle: how the camera moves in this scene. starship: T / Tab only turn the ship, it keeps its speed, brakes to the target's surface, 0 orbit / gravity. car: drives on the ground (← → steer, ↑ gas, ↓ brake / reverse, Space handbrake; or two fingers on a trackpad). A scene file may set it (vehicle)">
-          <option value="">– vehicle</option>
-          <option value="starship">starship</option>
-          <option value="car">car</option>
-          </select>
-          <button id="clear" type="button" class="slate ic" title="Remove every object (U brings them back)" aria-label="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M8 7V5h8v2M7 7l1 12h8l1-12"/></svg></button>
-        </span>
-        <span class="row">
-          <input id="sceneName" type="text" placeholder="name" maxlength="40" spellcheck="false" autocapitalize="off" aria-label="Name of the scene to save" title="The name a scene is saved under here (empty: a dated name)">
-          <button id="sceneSave" type="button" class="cream ic" title="Save the scene on this computer (this browser) under that name; it then shows in the list" aria-label="Save scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14l3 3v15H3V3h1M7 3v7h10V3M7 21v-8h10v8M9 6h6"/></svg></button>
-          <button id="sceneDown" type="button" class="cream" title="Download the scene as a .3draft file (3Draft scene JSON)">f↓</button>
-          <button id="sceneOpen" type="button" class="cream" title="Add a scene from a .json file">f↑</button>
-          <button id="svgBtn" type="button" class="cream" title="SVG export: the view as an SVG picture, or an animated SVG (a turntable, or a part of the story's timeline)">svg</button>
-          <button id="sceneForget" type="button" class="slate" title="Forget the saved scene with the name in the box">✕</button>
-          <button id="boolBtn" type="button" class="slate" title="Boolean: select two objects (B), then this; the first taken is A, the second B">bool</button>
-          <button id="charBtn" type="button" class="teal ic" title="Characters: modular low-poly humans and robots (src/modular-characters/): 20 ready ones, or every part and colour chosen; placed as a group of instances of the library's modules" aria-label="Character builder">🧍</button>
-          <input id="sceneFile" type="file" accept=".3draft,.json,application/json" hidden>
-        </span>
-      </span>
-      <span class="grp rows" data-label="sys">
-        <span class="row">
-          <button id="undo" type="button" class="slate ic" title="Undo (U)" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -5)"/></svg></button>
-          <button id="reset" type="button" class="slate ic" title="Reset the view" aria-label="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg></button>
-          <button id="zen" type="button" class="slate ic" title="Zen: only the model (Z)" aria-label="Zen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-          <button id="keys" type="button" class="teal ic" title="Help: every mode and key (?)" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01"/></svg></button><button id="tutorialKeyToggle" type="button" class="slate ic" title="Tutorial keycast: show keyboard shortcuts at the top of the scene (click-through)" aria-label="Toggle tutorial key display" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 9h1M10 9h1M14 9h1M18 9h1M6 12h1M10 12h1M14 12h1M18 12h1M7 15h10"/></svg></button>
-        </span>
-        <span class="row">
-          <button id="rec" type="button" class="red" title="Record: starts from an empty scene and writes every move and key into a JSON file when you press it again">rec</button>
-          <button id="play" type="button" class="slate" title="Play: pick a recording (JSON) and watch it build the scene again from an empty one; press again to stop">play</button>
-          <input id="playFile" type="file" accept=".json,application/json" hidden>
-        </span>
-      </span>
-      <span class="grp" data-label="drive" id="driveGrp" title="The car (vehicle: car): ← → (A D) steer, ↑ (W) gas, ↓ (S) brake and, from a stop, reverse, Space the handbrake; on a touch screen the same as buttons at the bottom corners. Two fingers sideways turn the wheel (it stays while you hold it, and turns back to the middle when you let go); two fingers up give gas, down take it back and then brake; the throttle stays where you leave it">
-        <svg id="wheelGauge" viewBox="-20 -20 40 40" width="38" height="38" aria-hidden="true"><g id="wheelRot"><circle r="15" fill="none" stroke="currentColor" stroke-width="3"/><circle r="3" fill="currentColor"/><path d="M-15 0H-3M3 0H15M0 3V15" stroke="currentColor" stroke-width="2.5"/><path d="M0 -18V-12" stroke="#ff7b54" stroke-width="3"/></g></svg>
-        <span id="gasGauge" aria-hidden="true"><i></i></span>
-        <span id="driveText">0°<br>0%</span>
-        <span id="driveTune">
-          <label title="Steering: trackpad pixels for full lock (half of it below 10 km/h)">wheel <input type="range" id="tSteer" min="50" max="550" step="10"><b>px</b></label>
-          <label title="Throttle: trackpad pixels from zero to full gas (and from zero to full brake)">gas <input type="range" id="tGas" min="100" max="1400" step="10"><b>px</b></label>
-          <label title="How long the let-go steering wheel takes to turn back to the middle">↺ wheel <input type="range" id="tSteerBack" min="0.05" max="2" step="0.05"><b>s</b></label>
-          <label title="How long the let-go gas and brake take to come back to zero">↺ gas <input type="range" id="tBrakeBack" min="0.05" max="2" step="0.05"><b>s</b></label>
-        </span>
-      </span>
-      <span class="grp rows" data-label="sky" id="skyGrp" title="The star map's lines (vehicle: starship)">
-        <span class="row"><button id="skyMine" type="button" class="sw" title="Your star lines: V on a star, then V on another one joins their centres with a light yellow glowing bar. This switch shows or hides all of them"><i></i>lines</button><a id="skyGuide" href="sky.html" target="_blank" rel="noopener" title="The sky guide (a new tab): flying, how stars, planets, black holes and galaxies are handled, and how to make your own space scene (a sky catalogue, or with an AI through MCP)">guide ↗</a></span>
-        <span class="row"><button id="skyOrbit" type="button" class="sw" title="The planets' orbits (and the Moon's): show or hide them"><i></i>orbits</button></span>
-        <span class="row"><button id="skyIau" type="button" class="sw" title="The constellations as seen from Earth (88 IAU figures, lines between the stars' centres): show or hide all of them"><i></i>figures</button></span>
-      </span>
-      <span class="grp rows" data-label="xr" id="xrGrp">
-        <span class="row" id="xrNoteRow"><span id="xrNote">–</span></span>
-        <span class="row story-only">
-          <button id="stStart" type="button" class="slate ic" title="Story: the beginning, an empty scene (Home)" aria-label="To the beginning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button>
-          <button id="stPrev" type="button" class="slate ic" title="Story: one construction step back (←)" aria-label="Step back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <button id="stPlay" type="button" class="teal ic" title="Story: play / pause (Space)" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="stPlayIcon" d="M8 5l11 7-11 7z"/></svg></button>
-          <button id="stNext" type="button" class="slate ic" title="Story: one construction step forward (→)" aria-label="Step forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-          <button id="stEnd" type="button" class="slate ic" title="Story: the end, the finished model (End)" aria-label="To the end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>
-          <select id="stSpeed" aria-label="Playback speed" title="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
-          <button id="stHelp" type="button" class="teal ic" title="Help: every mode and key (?)" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01"/></svg></button>
-          <button id="stSvg" type="button" class="cream" title="SVG export of the story: a picture of this moment, or an animated SVG of a part of its timeline">svg</button>
-          <button id="stExit" type="button" class="slate" title="Leave the story: the scene and the system controls come back (the scene is cleared)">✕</button>
-        </span>
-        <span class="row story-only">
-          <input id="stTime" type="range" min="0" max="1" step="1" value="0" aria-label="Story time" title="Story time: drag to any moment of the build">
-          <span id="stClock">0:00</span>
-          <button id="stInfo" type="button" class="sw" title="The story panel: the chapter, what is being built, the views, the step's details"><i></i>info</button>
-          <button id="stCam" type="button" class="sw on" title="Recorded camera: the story moves the eye; off: look round freely while it plays"><i></i>cam</button>
-          <button id="stText" type="button" class="sw on" title="Narration: the captions (and the voice, when the story has one)"><i></i>text</button>
-        </span>
-      </span>
-      <span class="grp rows" data-label="network" id="netGrp" hidden>
-        <span class="row">
-          <button id="netExit" type="button" class="slate" title="Give the control back to the 3D view (a click outside the page does the same)">exit</button>
-          <button id="netOff" type="button" class="sw red on" title="This screen: on shows its page, off blanks it (turn off)"><i></i>on</button>
-        </span>
-        <span class="row"><a id="netUrl" href="#" target="_blank" rel="noopener noreferrer" title="Open this page in a new tab"></a></span>
-      </span>
-    </span>
+    <input id="sceneFile" type="file" accept=".3draft,.json,application/json" hidden>
+    <input id="playFile" type="file" accept=".json,application/json" hidden>
   </footer>
+  <div id="storyBar" aria-label="Story player">
+    <div class="row">
+      <button id="stStart" type="button" class="slate ic" title="Story: the beginning, an empty scene (Home)" aria-label="To the beginning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button>
+      <button id="stPrev" type="button" class="slate ic" title="Story: one construction step back (←)" aria-label="Step back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button id="stPlay" type="button" class="teal ic" title="Story: play / pause (Space)" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="stPlayIcon" d="M8 5l11 7-11 7z"/></svg></button>
+      <button id="stNext" type="button" class="slate ic" title="Story: one construction step forward (→)" aria-label="Step forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button id="stEnd" type="button" class="slate ic" title="Story: the end, the finished model (End)" aria-label="To the end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>
+      <select id="stSpeed" aria-label="Playback speed" title="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+      <button id="stHelp" type="button" class="teal ic" title="Help: every mode and key (?)" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01"/></svg></button>
+      <button id="stSvg" type="button" class="cream" title="SVG export of the story: a picture of this moment, or an animated SVG of a part of its timeline">svg</button>
+      <button id="stExit" type="button" class="slate" title="Leave the story: the scene and the system controls come back (the scene is cleared)">✕</button>
+    </div>
+    <div class="row">
+      <input id="stTime" type="range" min="0" max="1" step="1" value="0" aria-label="Story time" title="Story time: drag to any moment of the build">
+      <span id="stClock">0:00</span>
+      <button id="stInfo" type="button" class="sw" title="The story panel: the chapter, what is being built, the views, the step's details"><i></i>info</button>
+      <button id="stCam" type="button" class="sw on" title="Recorded camera: the story moves the eye; off: look round freely while it plays"><i></i>cam</button>
+      <button id="stText" type="button" class="sw on" title="Narration: the captions (and the voice, when the story has one)"><i></i>text</button>
+    </div>
+  </div>
 
   <script type="module">
     import { PROCEDURALS, EDGE_PROCEDURALS, VOLUME_PROCEDURALS, PROCEDURAL_DEFAULTS, createTsh, readHands, TSH_BONES, TSH_JOINTS, boolean, health, validate, splitParts, mergeFlat, saw, planeThroughLine, planeThroughTriangle, sectionSegments, moveVertexSet, reshape, outlineOf, faceNormal, project, initKernel, createGpu, createGl, buildInstances, bounds, orbit as orbitView, makeCamera, ray, pick, pickParts, crosshair, standOn, instantiate, lodLevel, box, merge, textMesh, faceFrame, lathe, bevel, renderView, version, displayVersion, humanoidRig, posed, posedJoints, walkPose, HUMANOID_POSES, boneMatrices, poseLift, galaxyPoints, mul4, skyScene, jointNow, hingeTo, pivotTurn, railNear, springStep, springMesh, carried as carriedBy, holderOf, moveMesh } from './engine/42d8bbd1bf71/index.js';
@@ -1457,10 +1155,9 @@
     const pitchEl = document.getElementById('pitch');
     const countEl = document.getElementById('count');
     const surfaceEl = document.getElementById('surface');
-    // The header displays *spider-paint's deployed package version*, never 3Draft's engine version.
+    // /ver tells *spider-paint's deployed package version*, never 3Draft's engine version.
     // /api/version answers from the deployed package.json: Cloud Run (bin/cloud-run.mjs), the local server (bin/) or Vercel (api/version.mjs).
-    const buildEl = document.getElementById('build');
-    buildEl.title = 'spider-paint application version (deployed package.json)';
+    let appVersionText = '';
     fetch('/api/version', { cache: 'no-store' })
       .then((response) => {
         if (!response.ok) throw new Error('Version endpoint: HTTP ' + response.status);
@@ -1475,12 +1172,10 @@
         if (display && display !== readable) throw new Error('Inconsistent spider-paint version');
         const hash = typeof gitHash === 'string' && /^[a-f0-9]{7,40}$/i.test(gitHash)
           ? gitHash.toLowerCase() : null;
-        buildEl.textContent = readable + ' · ' + (hash ? hash.slice(0, 8) : 'git ?');
-        buildEl.title = 'spider-paint ' + readable + '\nGit commit: ' + (hash || 'not included in this deployment');
+        appVersionText = readable + ' · ' + (hash ? hash.slice(0, 8) : 'git ?');
       })
       .catch((error) => {
-        buildEl.textContent = 'spider-paint ?';
-        buildEl.title = 'Unable to verify deployed spider-paint version: ' + error.message;
+        appVersionText = '';
         console.warn('[spider-paint] Cannot verify application version', error);
       });
 
@@ -2046,13 +1741,11 @@
     // not slow down at the target either, it flies on past it; the lens stays the same (SPACE_FOV). While locked it keeps turning
     // towards the target as long as the target is ahead (within STEER_AHEAD); the first turn after T always goes all the way round.
     // A drag (the hand) stops the steering; T again starts it.
-    // The vehicle (the select under the scene list, or a scene file's `vehicle`): 'starship', 'car' (not yet doing anything), or
+    // The vehicle (/vehicle, or a scene file's `vehicle`): 'starship', 'car' (not yet doing anything), or
     // null (the ordinary camera). A scene without the field gets a guess: a point cloud or 50+ glowing instances is a star map.
     let vehicle = null;
-    const vehicleEl = document.getElementById('vehicle');
     const setVehicle = (v) => {
       vehicle = v === 'starship' || v === 'car' ? v : null;
-      if (vehicleEl) vehicleEl.value = vehicle ?? '';
       if (car) roll = 0; // (leaving the car: the horizon level again)
       car = null; // (started at the next frame from where the eye is)
       if (vehicle !== 'starship') {
@@ -2065,10 +1758,6 @@
       }
       redraw();
     };
-    vehicleEl?.addEventListener('change', () => {
-      setVehicle(vehicleEl.value);
-      vehicleEl.blur(); // so the keys work right away
-    });
     const space = () => vehicle === 'starship' && !editing && !bench;
     // ---- The car (vehicle 'car'): it keeps to the ground (the highest surface under it, looked for with a ray straight down from a
     // little above the car, so it climbs slopes and kerbs but does not jump onto roofs; houses are not hit). 1 unit = 1 metre.
@@ -2206,28 +1895,15 @@
       level.f = level.r = level.u = 0;
       placeCarCamera();
     };
-    // the gauges under the console (after sys): the wheel turned as the steering wheel would be (the wheels' angle × 3), the throttle bar
-    const driveGrp = document.getElementById('driveGrp');
-    const wheelRot = document.getElementById('wheelRot');
-    const gasBar = document.querySelector('#gasGauge i');
-    const driveText = document.getElementById('driveText');
+    // the HUD's see-through steering wheel, turned as a steering wheel would be (the wheels' angle × 3)
     let driveShown = '';
     const showDrive = () => {
-      if (!driveGrp) return;
-      const on = vehicle === 'car';
-      const st = car?.steer ?? 0, th = car?.throttle ?? 0;
-      const key = `${vehicle}|${drive()}|${st.toFixed(3)}|${th.toFixed(3)}`;
+      const st = car?.steer ?? 0;
+      const key = `${vehicle}|${drive()}|${st.toFixed(3)}`;
       if (key === driveShown) return;
       driveShown = key;
-      document.body.classList.toggle('car', drive()); // driving: the sys group steps aside
-      driveGrp.classList.toggle('on', on);
-      document.getElementById('skyGrp')?.classList.toggle('on', vehicle === 'starship');
-      wheelRot.setAttribute('transform', `rotate(${(st * CAR_STEER * 57.3 * 3).toFixed(1)})`); // a steering wheel turns ~3x the wheels
-      document.getElementById('hudWheel')?.setAttribute('transform', `rotate(${(st * CAR_STEER * 57.3 * 3).toFixed(1)})`); // (the HUD's see-through wheel too)
-      gasBar.classList.toggle('brake', th < 0);
-      gasBar.style.height = `${Math.abs(th) * 50}%`;
-      const rev = th < 0 && (car?.v ?? 0) <= 0.05;
-      driveText.innerHTML = `${Math.round(st * CAR_STEER * 57.3)}°<br>${th < 0 ? `<span class="brake">${rev ? 'reverse' : 'brake'} ${Math.round(-th * 100)}%</span>` : `${Math.round(th * 100)}%`}`;
+      document.body.classList.toggle('car', drive());
+      document.getElementById('hudWheel')?.setAttribute('transform', `rotate(${(st * CAR_STEER * 57.3 * 3).toFixed(1)})`);
     };
     const placeCarCamera = () => {
       // the view from the car's own frame (its up: the surface's normal), so round a planet the horizon tilts with it (the roll)
@@ -2417,23 +2093,6 @@
     });
     window.addEventListener('pointerup', () => ((carLookHeld = false), drive() && redraw()));
     window.addEventListener('pointercancel', () => (carLookHeld = false));
-    // the four sliders
-    // (beside a slider only its unit; the value is in its tooltip)
-    const tuneEls = { steer: ['tSteer', (v) => `${v} px`], gas: ['tGas', (v) => `${v} px`], steerBack: ['tSteerBack', (v) => `${(+v).toFixed(2)} s`], brakeBack: ['tBrakeBack', (v) => `${(+v).toFixed(2)} s`] };
-    for (const [key, [inId, fmt]] of Object.entries(tuneEls)) {
-      const input = document.getElementById(inId);
-      if (!input) continue;
-      input.value = carTune[key];
-      input.title = fmt(carTune[key]);
-      input.addEventListener('input', () => {
-        carTune[key] = +input.value;
-        input.title = fmt(input.value);
-        try {
-          localStorage.setItem('3draft.carTune', JSON.stringify(carTune));
-        } catch {}
-      });
-      input.addEventListener('change', () => input.blur()); // (the keys work again right away)
-    }
     const SPACE_FOV = (60 * Math.PI) / 180;
     const STEER_RATE = 3; // 1/s: how quickly the heading follows the target
     const STEER_AHEAD = (80 * Math.PI) / 180;
@@ -3158,14 +2817,13 @@
       return Math.hypot(...vsub(o.figure ? o.figure.centre : ballOf(o).center, s));
     };
     // Commands in the same box (the UI-less way): a text starting with / is a command, its rest is searched in the command's own
-    // list. "/" alone lists the commands. /l or /load: the scenes of the + scene list (examples, stories, saved here, online),
-    // Enter opens the chosen one as the list does (merge on: added to the scene, off: alone).
+    // list. "/" alone lists the commands. /l or /load: the scenes (examples, stories, online, saved here), Enter opens the
+    // chosen one (merge on: added to the scene, off: alone).
     let findRows = null; // the rows of a command (null: the objects of the scene)
     const sceneRows = (q, how) => {
-      const rows = [...exampleEl.querySelectorAll('option')].filter((o) => o.value).map((o, k) => {
-        const group = o.parentElement?.tagName === 'OPTGROUP' ? o.parentElement.label.replace(/\s*\(.*\)$/, '') : '';
-        return { k, label: o.textContent.trim(), cat: group, value: o.value };
-      });
+      const loose = sceneList.filter((x) => !x.group), groups = [...new Set(sceneList.filter((x) => x.group).map((x) => x.group))];
+      const all = [...loose, ...groups.flatMap((g) => sceneList.filter((x) => x.group === g)), ...Object.keys(readSaved()).sort().map((n) => ({ value: `saved:${n}`, label: n, group: 'saved here' }))];
+      const rows = all.map((x, k) => ({ k, label: String(x.label ?? x.value).trim(), cat: (x.group ?? '').replace(/\s*\(.*\)$/, ''), value: x.value }));
       const ranked = rows.map((r) => {
         if (!q) return [0, r];
         const a = findRank(fold(r.label), q), b = findRank(fold(r.value.replace(/^[a-z]+:/, '')), q), c = findRank(fold(r.cat), q);
@@ -3204,6 +2862,15 @@
       } catch (e) {
         cmdToast('err', `/${c.names[0]}: ${e.message}`);
       }
+    };
+    // a command line run as if typed in the Enter box (/name arg): for host pages and the tests (the classic buttons are gone)
+    globalThis.spiderCommand = (line) => {
+      const m = /^\/?(\S+)\s*([\s\S]*)$/.exec(String(line ?? '').trim());
+      const c = m && FIND_CMDS.find((x) => x.names.includes(m[1].toLowerCase()) && (x.run || x.rows));
+      if (!c) return Promise.reject(new Error(`no such command: ${line}`));
+      if (c.run) return runCmd(c, m[2]);
+      const row = c.rows(fold(m[2].trim()))[0]; // (a command with its own list: the best row, as Enter takes it)
+      return row ? Promise.resolve(row.take()) : Promise.reject(new Error(`nothing found: ${line}`));
     };
     const cmdRows = (c, argText) => {
       const arg = argText.trim(), q = fold(arg);
@@ -3431,7 +3098,7 @@
     // a tap (or wheel) outside the box: the scene does not get it, the box closes; the pad's buttons still work (they send keys)
     findHooks.outside = (e) => {
       const t = e.target;
-      if (t instanceof Node && (findBox.contains(t) || t.closest?.('#pad, #enterBtn, #gameHud'))) return;
+      if (t instanceof Node && (findBox.contains(t) || t.closest?.('#gameHud'))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.type === 'pointerdown') closeFind();
@@ -3511,9 +3178,10 @@
     const ENGINE_URL = new URL('./engine/42d8bbd1bf71/index.js', import.meta.url).href;
     const PICK_WORKER_SRC = `
       let api = null, kernel = null, mesh = null, ver = -1;
-      const ready = import(ENGINE_URL).then(async (m) => {
-        api = m;
-        try { kernel = await m.initKernel(); } catch (err) { postMessage({ type: 'error', where: 'kernel', message: String(err && err.message || err) }); }
+      // only the two modules it needs (not the engine's index: its every module again, in this thread)
+      const ready = Promise.resolve().then(() => Promise.all(['./pick.js', './kernel.js'].map((f) => import(new URL(f, ENGINE_URL).href)))).then(async ([p, k]) => {
+        api = p;
+        try { kernel = await k.initKernel(); } catch (err) { postMessage({ type: 'error', where: 'kernel', message: String(err && err.message || err) }); }
         postMessage({ type: 'ready', kernel: Boolean(kernel) });
       });
       const ask = (cam, x, y, cull) => (kernel ? kernel.pick(mesh, cam, x, y, { cull }) : api.pick(mesh, cam, x, y, { cull }));
@@ -3650,9 +3318,6 @@
     const screensEl = document.getElementById('screens');
     const screenFrames = new Map(); // key -> { el, url, poly, info }
     let screenCtl = null; // a screen the page controls: { key }
-    const netGrp = document.getElementById('netGrp');
-    const netOff = document.getElementById('netOff');
-    const netUrl = document.getElementById('netUrl');
     const screenOff = new Set(); // screens turned off (their keys)
     const inPoly = (poly, x, y) => {
       let inside = false;
@@ -3666,7 +3331,6 @@
     const exitScreen = () => {
       if (!screenCtl) return;
       screenCtl = null;
-      netGrp.hidden = true;
       if (document.activeElement instanceof HTMLIFrameElement) document.activeElement.blur();
       stage.focus();
       redraw();
@@ -3675,28 +3339,11 @@
       for (const [key, rec] of screenFrames) {
         if (!rec.poly || !rec.info || !inPoly(rec.poly, x, y)) continue;
         screenCtl = { key };
-        showNet(rec);
         redraw();
         return true;
       }
       return false;
     };
-    const showNet = (rec) => {
-      netGrp.hidden = false;
-      netUrl.href = rec.url;
-      netUrl.textContent = rec.url;
-      const off = screenOff.has(screenCtl.key);
-      netOff.classList.toggle('on', !off);
-      netOff.lastChild.textContent = off ? 'off' : 'on';
-    };
-    document.getElementById('netExit').addEventListener('click', exitScreen);
-    netOff.addEventListener('click', () => {
-      if (!screenCtl) return;
-      if (screenOff.has(screenCtl.key)) screenOff.delete(screenCtl.key);
-      else screenOff.add(screenCtl.key);
-      showNet(screenFrames.get(screenCtl.key) ?? { url: '' });
-      redraw();
-    });
     // while a page has the control, a press anywhere outside it hands the control back (and does nothing else)
     // the car on a trackpad: a two-finger swipe anywhere on the page (not only over the 3D view; not over a list or a text box):
     // sideways the wheel (fingers to the right: right), up / down the throttle (fingers up: more, with natural scrolling)
@@ -3716,9 +3363,6 @@
       padRun.ly = ay;
       if (e.deltaX && padRun.x < MOMENTUM_RUN) steerInput((-e.deltaX * unit * steerGain()) / carTune.steer);
       if (e.deltaY && padRun.y < MOMENTUM_RUN) gasInput((e.deltaY * unit) / carTune.gas);
-      driveGrp?.classList.add('in'); // (a flash on the gauges: the input arrived)
-      clearTimeout(driveGrp?._in);
-      if (driveGrp) driveGrp._in = setTimeout(() => driveGrp.classList.remove('in'), 120);
     }, { capture: true, passive: false });
     // the car on a touch screen: two fingers; their mean move sideways turns the wheel, up / down sets the throttle
     const fingers = new Map();
@@ -4063,19 +3707,7 @@
       const t0 = performance.now();
       try { drawFrame(); } finally { drawMs = performance.now() - t0; }
     };
-    // the FPS counter before the version: frames drawn in the last second (the XR loop counts too)
-    let fpsFrames = 0;
-    let fpsShownAt = performance.now();
-    const fpsEl = document.getElementById('fps');
-    setInterval(() => {
-      const t = performance.now();
-      const fps = (fpsFrames * 1000) / (t - fpsShownAt);
-      fpsEl.textContent = fpsFrames ? `${fps >= 10 ? fps.toFixed(0) : fps.toFixed(1)} fps` : '– fps';
-      fpsFrames = 0;
-      fpsShownAt = t;
-    }, 1000);
     const drawFrame = () => {
-      fpsFrames++;
       queued = false;
       stepTravel(performance.now());
       gameStep(performance.now()); // a game: the walk on the bridge
@@ -4462,21 +4094,7 @@
         layer.innerHTML = gpuBooting ? '' : renderView(fore.scene === scene ? shown : flights.length ? merge(fore.scene, ...flights.map((p) => shifted(p.mesh, p.from.map((c) => c * remaining(p, now))))) : fore.scene, view, { size, fit: shown_fit, marks, occlude: true, palette: paletteMap });
       }
       drawScreens(size);
-      document.getElementById('editSw').classList.toggle('on', Boolean(editing));
       speedEl.textContent = `${level.f}·${level.r}·${level.u}`;
-      // the 3D speed vector in the middle (the installed app): right, up and forward as a cabinet projection, stairs dashed
-      if (inApp) {
-        const len = (l) => Math.sign(l) * Math.sqrt(Math.abs(pace(l))) * 9;
-        const [r3, u3, f3] = [len(level.r), len(level.u), len(level.f)];
-        const fx = 0.6, fy = -0.45; // forward leans up and to the right, as if going into the screen
-        const px = Math.max(-62, Math.min(62, r3 + f3 * fx));
-        const py = Math.max(-62, Math.min(62, -u3 + f3 * fy));
-        const main = document.getElementById('vecMain');
-        main.setAttribute('x2', px);
-        main.setAttribute('y2', py);
-        main.style.display = level.f || level.r || level.u ? '' : 'none';
-        document.getElementById('vecDrop').innerHTML = `<path d="M0 0 H${r3} V${-u3} L${px} ${py}"/>`;
-      }
       yawEl.textContent = deg(yaw);
       pitchEl.textContent = deg(pitch);
       countEl.textContent = String(allObjects().length + placed.length);
@@ -4657,25 +4275,13 @@
     const backdropHex = () => (!ui.view.light ? '#000000' : bgColor ?? themeBg());
     const backdrop = () => bgRgb(backdropHex());
     // the fog (3Draft fog): the distance where it is all but fog, in scene units; 0: none. Saved with the scene (view.fog).
-    // The slider is logarithmic: 10 to 100 000 units (10 m to 100 km in a metric scene)
     let fogDist = 0;
-    const fogFromSlider = (v) => (v > 0 ? Math.round(10 ** (1 + (4 * v) / 100)) : 0);
-    const sliderFromFog = (d) => (d > 0 ? Math.max(1, Math.min(100, Math.round(((Math.log10(d) - 1) * 100) / 4))) : 0);
     const fogLabel = (d) => (!d ? 'off' : d >= 1000 ? `${+(d / 1000).toFixed(d >= 10000 ? 0 : 1)} k` : `${d}`);
     const setFog = (d) => {
       fogDist = d > 0 ? d : 0;
-      const r = document.getElementById('fogRange');
-      if (r) r.value = String(sliderFromFog(fogDist));
-      const t = document.getElementById('fogText');
-      if (t) t.textContent = fogLabel(fogDist);
-      document.getElementById('bgPick')?.classList.toggle('fog', fogDist > 0);
       redraw();
     };
     const showBackdrop = () => {
-      const el = document.getElementById('bgColor');
-      if (el) el.value = /^#[0-9a-f]{6}$/i.test(bgColor ?? themeBg()) ? bgColor ?? themeBg() : '#121210';
-      const dot = document.getElementById('bgDot');
-      if (dot) dot.style.background = backdropHex();
       // the readouts' ink: dark only over a pale sky (relative luminance above 0.3); over dark and strong colours (red,
       // magenta, deep blue) the light ink reads better
       const lin = (bgRgb(backdropHex()) ?? [0, 0, 0]).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -4722,10 +4328,8 @@
       const touched = new Set(changes ? changes.map((c) => c.path[0]) : ['view', 'render', 'edit', 'paint']);
       if (touched.has('view')) {
         const v = root.view;
-        for (const id of ['padFreeze', 'freeze']) document.getElementById(id)?.classList.toggle('on', v.frozen);
         stage.classList.toggle('frozen', v.frozen);
         stage.classList.toggle('clean', !v.edges);
-        for (const [id, on] of [['filmic', v.glow], ['smooth', v.smooth], ['studio', v.studio], ['light', v.light], ['lines', v.edges], ['mergeSw', v.merge]]) document.getElementById(id)?.classList.toggle('on', on);
         if (changes) workshopChanged(); // (the shared workshop scene carries the view switches: the agent's `view` step reads and sets them)
         try {
           localStorage.setItem('3draft.merge', v.merge ? '1' : '0');
@@ -4737,11 +4341,6 @@
         stage.classList.toggle('gpu', on);
         modeEl.textContent = !on ? (r.note ? `svg (${r.note})` : 'svg') : r.kind === 'webgl2' ? (r.note ? `webgl2 (${r.note})` : 'webgl2') : 'webgpu';
         modeEl.title = r.why;
-        const btn = document.getElementById('gpuBtn');
-        if (btn) {
-          btn.querySelector('span').textContent = !on ? 'SVG' : r.kind === 'webgpu' ? 'WebGPU' : 'WebGL2'; // the switch names the view that is on
-          btn.classList.toggle('on', on);
-        }
       }
       if (touched.has('edit')) showBar();
       if (touched.has('paint') && !paletteEl.hidden) showPalette();
@@ -4866,7 +4465,7 @@
     let liveSky = { key: '', n: 0, data: null, set: new Set() };
     // the sampling runs in web workers (a pool; a colliding pair takes up to half a second): a recipe not in the cache is asked
     // for and drawn once its points are back; without workers (they failed) it is sampled here, a few per frame
-    const GAL_WORKER_SRC = `import(ENGINE_URL).then(({ galaxyPoints }) => {
+    const GAL_WORKER_SRC = `Promise.resolve().then(() => import(new URL('./galaxy.js', ENGINE_URL).href)).then(({ galaxyPoints }) => {
   postMessage({ type: 'ready' });
   onmessage = ({ data }) => {
     try {
@@ -7203,8 +6802,8 @@
       liveEl.title = '';
       redraw();
     };
-    // the bool button: the two selected objects (the first taken is A) are asked about
-    document.getElementById('boolBtn').addEventListener('click', () => {
+    // /bool without an operation: the two selected objects (the first taken is A) are asked about
+    const askBool = () => {
       const two = pickedObjs();
       if (two.length !== 2) {
         return noteObj('bool: select exactly two objects first (B, drag a box; Shift adds), the first taken is A');
@@ -7214,7 +6813,7 @@
       boolText.textContent = `A = ${two[0].name} (orange), B = ${two[1].name} (green): which operation?`;
       boolEl.hidden = false;
       redraw();
-    });
+    };
     boolEl.addEventListener('click', (e) => {
       const b = e.target instanceof HTMLElement && e.target.closest('button');
       if (!b) return;
@@ -7635,14 +7234,11 @@
       const md = /^([\w./-]+\.md)?(?:#(.+))?$/.exec(href);
       if (md && (md[1] || md[2])) (e.preventDefault(), showHelp(md[1] ?? helpAt, md[2] ?? '')); // another section, or a heading in this one
     });
-    const paletteBtn = document.getElementById('paletteBtn');
     const syncPaletteSwitch = () => {
-      paletteBtn.classList.toggle('on', !paletteEl.hidden);
       document.body.classList.toggle('pal', !paletteEl.hidden);
     };
     new MutationObserver(syncPaletteSwitch).observe(paletteEl, { attributes: true, attributeFilter: ['hidden'] });
     syncPaletteSwitch();
-    paletteBtn.addEventListener('click', () => togglePalette());
     const togglePalette = () => {
       openSide(paletteEl);
       if (!paletteEl.hidden) showPalette();
@@ -7670,7 +7266,6 @@
     // you press M there or when you switch to the build; M then places a copy of it (base middle at the cross), every time. The chip
     // next to the place button names it; a click on the chip goes back to the plain prism.
     let brush = null; // { name, mesh } with the base middle at the origin
-    const brushChip = document.getElementById('brush');
     // the parts of a model that is more than one object (a group, a selection): each with its mesh through f and its place in
     // the group tree, counted from its unit; putParts makes them again elsewhere, as new groups
     const partsOf = (objs, f = (m) => m) =>
@@ -7715,11 +7310,8 @@
     const setBrush = (o) => useBrush(o ? brushOf(o) : null);
     const useBrush = (b) => {
       brush = b;
-      brushChip.hidden = !brush;
-      brushChip.textContent = brush ? `${brush.name} ✕` : '';
-      document.getElementById('place').title = brush ? `Put down a copy of ${brush.name} (M)` : 'Place a prism (M)';
+      redraw(); // (the HUD's mode line says what M puts down)
     };
-    brushChip.addEventListener('click', () => setBrush(null));
     // Shift+M: the target / the model under the cross becomes M's model; its copies are instances of it (one prototype). A planet base
     // (/globe, the start's) is not taken. Shift+M over nothing: M puts the prism again.
     const takeBrush = () => {
@@ -8177,13 +7769,6 @@
       barNote = text;
       showBar();
     };
-    const helpBtn = document.getElementById('editHelp');
-    const helpText = document.getElementById('editHelpText');
-    helpBtn.addEventListener('click', () => {
-      helpText.hidden = !helpText.hidden; // the help is off at the start
-      helpBtn.classList.toggle('on', !helpText.hidden);
-      helpBtn.setAttribute('aria-pressed', String(!helpText.hidden));
-    });
     const showBar = () => {
       bar.hidden = !editing && !xf && !posing && !poseHint && !objNote;
       document.body.classList.toggle('editing', Boolean(editing));
@@ -8200,9 +7785,9 @@
         return;
       }
       // in edit mode no text in the middle of the screen: a note (why a key did nothing, what happened) goes to the info line;
-      // the bar keeps only the ■ mat button, and only without the HUD (the HUD has its own)
+      // (the HUD has the ■ mat button)
       if (barNote) (sceneNote(barNote), (barNote = ''));
-      bar.hidden = document.body.classList.contains('hud');
+      bar.hidden = true;
       barText.innerHTML = '';
     };
     const vsub = (a, b) => a.map((c, i) => c - b[i]);
@@ -10088,7 +9673,6 @@
         })
         .catch((e) => charNote(`no modular character library here (${e.message})`));
     };
-    document.getElementById('charBtn').addEventListener('click', openCharacters);
     document.getElementById('charClose').addEventListener('click', () => closeSide());
     // G outside edit mode: grab the target (T) or the object under the cross, whole. Ctrl+D: a copy (a new model, not an instance) that is
     // grabbed at once.
@@ -10429,13 +10013,10 @@
     document.body.append(tagsEl);
     const tagPool = [];
     const tagsShow = () => {
-      document.getElementById('matTagsBtn').classList.toggle('on', matTagsOn);
-      document.getElementById('matTagsBtn').setAttribute('aria-pressed', String(matTagsOn));
       gameHudEl?.querySelector?.('[data-mattags]')?.classList.toggle('on', matTagsOn);
       redraw();
     };
     const toggleTags = () => ((matTagsOn = !matTagsOn), tagsShow(), noteEdit(matTagsOn ? 'the materials of the edges and points: drag a square, or click it (,)' : 'tags off'));
-    document.getElementById('matTagsBtn').addEventListener('click', (e) => (e.stopPropagation(), toggleTags()));
     frameHooks.tags = () => {
       const on = matTagsOn && editing && gcam && !xf;
       tagsEl.hidden = !on;
@@ -11783,68 +11364,8 @@
         turn(...moves[e.key]);
       }
     });
-    // the console's groups view, fly, scene and sys fold: their label is a button; folded, only the label shows, on its side. Fly
-    // starts folded. Whether each is folded is remembered in this browser (a convenience: without storage they start as above).
-    for (const g of document.querySelectorAll('footer.console .grp[data-label]')) {
-      const name = g.dataset.label;
-      if (!['view', 'fly', 'scene', 'sys'].includes(name)) continue;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'fold';
-      b.textContent = name;
-      try {
-        const kept = localStorage.getItem(`3draft.fold.${name}`);
-        if (kept !== null) g.classList.toggle('folded', kept === '1');
-      } catch {}
-      const sync = () => (b.title = g.classList.contains('folded') ? `Open the ${name} panel` : `Fold the ${name} panel`);
-      sync();
-      b.addEventListener('click', () => {
-        g.classList.toggle('folded');
-        sync();
-        try {
-          localStorage.setItem(`3draft.fold.${name}`, g.classList.contains('folded') ? '1' : '0');
-        } catch {}
-        b.blur();
-      });
-      g.prepend(b);
-    }
-    // the fly panel of the console: each button presses its key. While editing, W A S D R F are edit keys, so there they go with
-    // Shift (Shift+key flies in edit mode); [ and ] are held while the button is held (the roll runs while the key is down)
-    for (const b of document.querySelectorAll('#flyGrp [data-fly]')) {
-      const ev = (type) => {
-        const key0 = b.dataset.fly;
-        const shift = editing && 'wasdrf'.includes(key0) && key0.length === 1 && key0 !== ' ';
-        const key = shift ? key0.toUpperCase() : key0;
-        const code = b.dataset.code ?? (key0.length === 1 && /[a-z]/.test(key0) ? `Key${key0.toUpperCase()}` : key0);
-        document.dispatchEvent(new KeyboardEvent(type, { key, code, shiftKey: shift, bubbles: true, cancelable: true }));
-      };
-      if (b.dataset.hold) {
-        const up = () => b.classList.contains('held') && (b.classList.remove('held'), ev('keyup'));
-        b.addEventListener('pointerdown', (e) => (e.preventDefault(), b.setPointerCapture?.(e.pointerId), b.classList.add('held'), ev('keydown')));
-        b.addEventListener('pointerup', up);
-        b.addEventListener('pointercancel', up);
-        b.addEventListener('lostpointercapture', up);
-      } else b.addEventListener('click', () => (ev('keydown'), ev('keyup'), b.blur()));
-    }
-    // the edit panel of the console: each button presses its key
-    for (const b of document.querySelectorAll('footer.console [data-key]')) {
-      b.addEventListener('click', () => {
-        const init = { key: b.dataset.shift ? b.dataset.key.toUpperCase() : b.dataset.key, shiftKey: Boolean(b.dataset.shift), bubbles: true, cancelable: true };
-        document.dispatchEvent(new KeyboardEvent('keydown', init));
-        document.dispatchEvent(new KeyboardEvent('keyup', init));
-      });
-    }
-    document.getElementById('editSw').addEventListener('click', () => {
-      const init = { key: 'q', bubbles: true, cancelable: true };
-      document.dispatchEvent(new KeyboardEvent('keydown', init));
-      document.dispatchEvent(new KeyboardEvent('keyup', init));
-    });
-    document.getElementById('place').addEventListener('click', place);
-    document.getElementById('delete').addEventListener('click', remove);
-    document.getElementById('travel').addEventListener('click', travelTo);
-
-    // ---- The HUD (/hud, /hud off; kept in the browser): its own layer over the 3D view, apart from the touch pad and the console
-    // (they are hidden while it is on). Top right: Enter. Bottom: two sticks and a row of keys.
+    // ---- The HUD: its own layer over the 3D view, the program's face (a story hides it while it plays). Top right: VR (where a
+    // headset can show it), zen, Enter. Bottom: two sticks and a row of keys.
     //   left stick:  forward / back and sideways (what W S and A D do), right stick: up / down and the roll (R F and [ ])
     // The sticks are not keys: they set the speed levels as far as they are pushed (a little: slow, to the rim: fast) and let
     // them go to zero when released, as a game controller's stick does; hudStick() is where a controller can feed them too.
@@ -11853,7 +11374,7 @@
     const STICK_DEAD = 0.12; // the middle that does nothing (a resting thumb)
     const gameHudEl = document.createElement('div');
     gameHudEl.id = 'gameHud';
-    gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">⏎</button></div>
+    gameHudEl.innerHTML = `<div class="topright"><button type="button" class="vr" id="xrBtn" title="VR: the scene in a headset (immersive-vr; /vr). While on it glows; press again to leave (or X on the left controller)" hidden>VR</button><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">⏎</button></div>
       <button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="xkey" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="dkey" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
@@ -12301,7 +11822,7 @@
     }
     let hudTimer = 0;
     // A viewer (?view, or the host's daily post): the HUD to look round, without the edit parts (Q, VV, painting, deleting, the
-    // material setter); the classic bars give way to the HUD.
+    // material setter).
     let viewOnly = /[?&]view\b/.test(location.search);
     const setViewOnly = (on) => {
       viewOnly = on;
@@ -12313,10 +11834,9 @@
       }
       redraw();
     };
-    // The HUD is the default face of the program (/hud off: the classic bars; the choice is remembered). The store pane keeps
-    // the bars, and a story takes the HUD away while it plays (its player is in the console). Embedded in a chat the program
-    // starts in zen: leaving zen there shows the HUD.
-    let hudWanted = false; // what was chosen; `hudShown` below is what the page shows (a story hides it)
+    // The HUD is the face of the program; a story takes it away while it plays (the story has its own player bar, #storyBar).
+    // Embedded in the store pane (EMBED) there is none, unless a host asks for it (setHud).
+    let hudWanted = !EMBED;
     const hudShow = (on) => {
       document.body.classList.toggle('hud', on);
       clearInterval(hudTimer);
@@ -12330,21 +11850,8 @@
       const on = hudWanted && !document.body.classList.contains('story');
       if (on !== document.body.classList.contains('hud')) hudShow(on);
     };
-    document.getElementById('uiSwitch').addEventListener('click', (e) => (e.stopPropagation(), setHud(!document.body.classList.contains('hud'))));
-    const setHud = (on) => {
-      hudWanted = on;
-      try {
-        localStorage.setItem('3draft.hud', on ? '1' : '0');
-      } catch {}
-      hudShow(on && !document.body.classList.contains('story'));
-    };
-    {
-      let saved = null;
-      try {
-        saved = localStorage.getItem('3draft.hud');
-      } catch {}
-      if (!EMBED && saved !== '0') ((hudWanted = true), hudShow(true)); // (the default; '0': /hud off was chosen here)
-    }
+    const setHud = () => ((hudWanted = true), hudSync());
+    hudSync();
     // ---- The gg gizmo (the HUD): a model standing on a surface, handled with a finger, a pen or the mouse, without keys.
     //   the ring on the surface round its foot (the origin, the dot): drag along it = rotate round the surface normal
     //   the four arrows on the ring: drag = move along that line on the surface's plane; the dot itself: drag = slide over the
@@ -14619,100 +14126,19 @@
       ggTapT = now;
       ggOn(o); // (on its origin)
     });
-    // a host page (spider-diorama): the HUD from the start (the classic bars only with /hud off, not offered there)
+    // a host page (spider-diorama): the HUD from the start
     if (globalThis.SPIDER_HOST) setHud(true);
     document.documentElement.classList.add('booted');
 
-    // The touch pad of the installed app: every button does what its key does.
-    // It is built once, the first time the app look is wanted: in the installed app (or ?pwa), and in any window that is as narrow
-    // as a phone (also a desktop window dragged narrow), where it follows the width live.
-    const buildApp = () => {
-      const padEl = document.getElementById('pad');
-      const press = (key, extra = {}) => {
-        document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra }));
-        document.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true, ...extra }));
-      };
-      const group = (cells, cols = 3, kind = '', fly = false) => {
-        const g = document.createElement('div');
-        g.className = `grp ${kind}`.trim();
-        g.style.setProperty('--cols', cols);
-        for (const [label, key, cls, sub] of cells) {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = cls ?? 'cream';
-          if (!key) b.classList.add('gap');
-          if (label) b.innerHTML = sub ? `${label}<small>${sub}</small>` : label;
-          if (key === 'freeze') {
-            b.id = 'padFreeze';
-            b.classList.add('freeze');
-            b.addEventListener('pointerdown', (e) => {
-              e.preventDefault();
-              toggleFreeze();
-            });
-          } else if (key) {
-            b.addEventListener('pointerdown', (e) => {
-              e.preventDefault();
-              // in Q (edit mode) W A S D R F are edit keys: the camera buttons fly with Shift there, as the console's fly panel does
-              if (fly && editing && 'wasdrf'.includes(key)) press(key.toUpperCase(), { shiftKey: true });
-              else press(key);
-            });
-          }
-          g.append(b);
-        }
-        return g;
-      };
-      // Enter (top right): the find box, in Q it makes the sketch / saws / turns the lathe, while moving it confirms
-      const enterBtn = document.createElement('button');
-      enterBtn.id = 'enterBtn';
-      enterBtn.type = 'button';
-      enterBtn.className = 'teal';
-      enterBtn.textContent = '⏎';
-      enterBtn.title = 'Enter';
-      enterBtn.style.fontSize = '18px';
-      enterBtn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        press('Enter');
-      });
-      document.body.append(enterBtn);
-      const loader = document.createElement('div');
-      loader.id = 'loader';
-      loader.innerHTML = '<i></i><span></span>';
-      document.body.append(loader);
-      // left: the camera (it stays in Q too); right: the tools, swapped for the Q tools while editing (body.editing)
-      //   Freeze W R    Esc Tab Target        1  2  3
-      //   A S D          M   V   ⇧X     Q:     4  5  6
-      //   Space F        .   Q   U             G  S  R
-      //                                        E  F  M
-      //                                        X  Y  Z
-      //                                        V  ⏎  Esc
-      //                                        ⇧X Q  U
-      padEl.append(
-        group([['Freeze', 'freeze', 'teal long'], ['W', 'w'], ['R', 'r', 'teal'], ['A', 'a'], ['S', 's'], ['D', 'd'], ['Space', ' ', 'slate wide2', 'speed 0'], ['F', 'f', 'teal']], 3, 'cam', true),
-        document.getElementById('vec'), // the speed vector sits between the two groups
-        group([['Esc', 'Escape', 'slate'], ['Tab', 'Tab', 'teal', 'next'], ['Target', 't', 'teal long'], ['M', 'm', 'cream', 'place'], ['V', 'v', 'cream', 'bar'], ['⇧X', 'X', 'red', 'del'], [], ['Q', 'q', 'red', 'edit'], ['U', 'u', 'slate', 'undo']], 3, 'tools'),
-        group([
-          ['1', '1', 'red', 'pt'], ['2', '2', 'red', 'ln'], ['3', '3', 'red', 'fc'],
-          ['4', '4', 'red', 'saw'], ['5', '5', 'red', 'sketch'], ['6', '6', 'red', 'lathe'],
-          ['G', 'g', 'cream', 'move'], ['S', 's', 'cream', 'scale'], ['R', 'r', 'cream', 'rot'],
-          ['E', 'e', 'cream', 'extr'], ['F', 'f', 'cream', 'fill'], ['M', 'm', 'cream', 'mirror'],
-          ['X', 'x', 'slate', 'axis'], ['Y', 'y', 'slate', 'axis'], ['Z', 'z', 'slate', 'axis'],
-          ['V', 'v', 'cream', 'draw'], ['⏎', 'Enter', 'teal', 'ok'], ['Esc', 'Escape', 'slate'],
-          ['⇧X', 'X', 'red', 'del'], ['Q', 'q', 'teal', 'done'], ['U', 'u', 'slate', 'undo'],
-        ], 3, 'qtools'),
-      );
-    };
-    let appBuilt = false;
+    // the installed app (or ?pwa) and any window as narrow as a phone: the phone look (body.pwa), the HUD is the controls
     const setApp = (on) => {
       document.body.classList.toggle('pwa', on);
-      if (on) ui.view.edges = false; // no E button on the pad: start without the edge and point clutter
-      if (on && !appBuilt) ((appBuilt = true), buildApp());
+      if (on) ui.view.edges = false; // (a touch screen: start without the edge and point clutter)
       redraw();
     };
     const narrow = matchMedia('(max-width: 640px)');
     setApp(isApp || narrow.matches);
     narrow.addEventListener('change', () => setApp(isApp || narrow.matches));
-    const linesBtn = document.getElementById('lines');
-    linesBtn.addEventListener('click', () => (ui.view.edges = !ui.view.edges)); // (the edges and points start off: ui.view.edges)
     // ?: the key explainer, a keyboard drawn from data. Hover or tap a key to read it, press a real key to see it light up,
     // "run" does what the key does. Colours: teal = target / look, red = editing and making, cream = flying and viewing, slate = system.
     const KEYS = {
@@ -14858,65 +14284,23 @@
       keyRef[keyId(e)]?.classList.remove('down');
       setTimeout(refreshKeyContext, 30);
     }, true);
-    document.getElementById('keys').addEventListener('click', () => toggleHelp());
     document.getElementById('keyclose').addEventListener('click', () => toggleKeys(false));
     // Z: zen, only the model
     const toggleZen = (force) => {
       const on = force ?? !document.body.classList.contains('zen');
       document.body.classList.toggle('zen', on);
       if (on) toggleKeys(false);
-      document.getElementById('zen').classList.toggle('on', on);
       redraw();
     };
-    document.getElementById('zen').addEventListener('click', () => toggleZen());
     document.getElementById('zenOff').addEventListener('click', () => toggleZen(false));
-    document.getElementById('gpuBtn').addEventListener('click', toggleMode);
-    document.getElementById('light').addEventListener('click', turnLight);
-    document.getElementById('bgColor').addEventListener('input', (e) => setBackdrop(e.target.value));
-    document.getElementById('bgPick').addEventListener('contextmenu', (e) => (e.preventDefault(), e.stopPropagation(), setBackdrop(null), setFog(0)));
-    document.getElementById('bgPick').addEventListener('click', (e) => {
-      e.stopPropagation();
-      const pop = document.getElementById('bgPop');
-      pop.hidden = !pop.hidden;
-      if (!pop.hidden) {
-        // over the toolbar, above the swatch (fixed: the toolbar's groups clip what sticks out of them)
-        const r = e.currentTarget.getBoundingClientRect();
-        pop.style.left = `${Math.max(8, Math.min(innerWidth - 250, r.left - 110))}px`;
-        pop.style.bottom = `${innerHeight - r.top + 12}px`;
-      }
-    });
-    document.getElementById('fogRange').addEventListener('input', (e) => setFog(fogFromSlider(+e.target.value)));
-    document.body.append(document.getElementById('bgPop')); // out of the toolbar (its groups clip and stack below the view)
-    document.addEventListener('pointerdown', (e) => {
-      const pop = document.getElementById('bgPop');
-      if (!pop.hidden && !e.target.closest?.('#bgPop, #bgPick')) pop.hidden = true;
-    });
     showBackdrop();
-    document.getElementById('filmic').addEventListener('click', toggleFilmic);
-    document.getElementById('skyMine').addEventListener('click', (e) => (setSky('mine', !skyShow.mine), e.currentTarget.blur()));
-    document.getElementById('skyOrbit').addEventListener('click', (e) => (setSky('orbit', !skyShow.orbit), e.currentTarget.blur()));
-    document.getElementById('skyIau').addEventListener('click', (e) => (setSky('iau', !skyShow.iau), e.currentTarget.blur()));
-    document.getElementById('freeze').addEventListener('click', toggleFreeze);
-    document.getElementById('filmic').classList.toggle('on', ui.view.glow);
-    document.getElementById('smooth').addEventListener('click', toggleSmooth);
-    document.getElementById('smooth').classList.add('on');
-    document.getElementById('studio').addEventListener('click', toggleStudio);
-    document.getElementById('studio').classList.add('on');
-    document.getElementById('clear').addEventListener('click', clearScene);
-    const exampleEl = document.getElementById('examples');
-    const savedGroup = document.getElementById('savedGroup');
-    const listScenes = (scenes) => {
-      const groups = new Map([...exampleEl.querySelectorAll('optgroup')].map((g) => [g.label, g]));
-      for (const s of scenes) {
-        const o = Object.assign(document.createElement('option'), { value: s.value, textContent: s.label ?? s.value });
-        if (!s.group) { exampleEl.insertBefore(o, savedGroup); continue; }
-        if (!groups.has(s.group)) groups.set(s.group, exampleEl.insertBefore(Object.assign(document.createElement('optgroup'), { label: s.group }), savedGroup));
-        groups.get(s.group).append(o);
-      }
-    };
+    // the scenes /load and /add offer: { value, label, group } (the models' index, then the shared catalogue); the ones saved
+    // here are read from the browser's storage each time
+    const sceneList = [];
+    const listScenes = (scenes) => void sceneList.push(...scenes.filter((x) => x?.value));
     MODELS_INDEX.then((idx) => listScenes(idx.scenes ?? []));
     (globalThis.requestIdleCallback ?? ((f) => setTimeout(f, 3000)))(() => sharedModels().then(listScenes), { timeout: 6000 });
-    const nameEl = document.getElementById('sceneName');
+    const nameEl = { value: '' }; // the scene's name (what /save and /download use when no name is typed)
     // The scene file: { format: '3draft-scene', version: 1, name, palette: [the materials the faces use], objects: [{ name, mesh, wire? }] }.
     // The same shape as an example scene, so it loads through the same door: the list holds the examples and what was saved here.
     // the scene as a file. Instances that are still instances (fitInst) are written as scene format v2: the shape once in
@@ -14960,11 +14344,6 @@
         ...(sceneMeta ? { metadata: sceneMeta } : {}),
       };
     };
-    const showSaved = () => {
-      const names = Object.keys(readSaved()).sort();
-      savedGroup.hidden = !names.length;
-      savedGroup.replaceChildren(...names.map((n) => Object.assign(document.createElement('option'), { value: `saved:${n}`, textContent: n })));
-    };
     const sceneNote = (text) => {
       liveEl.textContent = text;
     };
@@ -14973,14 +14352,7 @@
     const fileStem = (a) => String(a ?? '').trim().replace(/^(["'])(.*)\1$/, '$2').trim().replace(/\.(3draft|json)$/i, '').trim();
     // the file's name: letters of any language, digits, . _ - kept, every other run of characters one -
     const fileNameOf = (name) => `${(name.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '') || 'scene')}.3draft`;
-    exampleEl.addEventListener('change', async () => {
-      const name = exampleEl.value;
-      exampleEl.value = '';
-      exampleEl.blur(); // so the shortcuts (U, ...) work right away
-      if (name.startsWith('saved:')) nameEl.value = name.slice(6);
-      if (name) await addExample(name).catch((e) => sceneNote(`scene: ${e.message}`));
-    });
-    document.getElementById('sceneSave').addEventListener('click', () => {
+    const saveHere = () => {
       if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
       try {
@@ -14988,13 +14360,12 @@
         all[name] = packScene(sceneFile(name)); // (v3: compact)
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
         nameEl.value = name;
-        showSaved();
         sceneNote(`saved "${name}" here (${allObjects().length} objects${vv.strokes.length ? `, ${vv.strokes.length} sketch strokes` : ''})`);
       } catch (e) {
-        sceneNote('could not save here (the browser storage is full or blocked): use f↓');
+        sceneNote('could not save here (the browser storage is full or blocked): use /download');
       }
-    });
-    document.getElementById('sceneForget').addEventListener('click', () => {
+    };
+    const forgetHere = () => {
       const name = nameEl.value.trim();
       const all = readSaved();
       if (!(name in all)) return sceneNote(`no saved scene called "${name}"`);
@@ -15002,14 +14373,13 @@
       try {
         localStorage.setItem(SAVED_KEY, JSON.stringify(all));
       } catch {}
-      showSaved();
       sceneNote(`forgot "${name}"`);
-    });
-    document.getElementById('sceneDown').addEventListener('click', () => {
+    };
+    const downloadScene = () => {
       if (!allObjects().length && !vvSaved()) return sceneNote('nothing to save: the scene is empty'); // (a VV sketch alone is saved too)
       const name = nameOrDate();
       handOver(fileNameOf(name), JSON.stringify(packScene(sceneFile(name)))); // (format v3: each material once per mesh) // (in a chat app or another page: handed to it)
-    });
+    };
     // ---- svg export (the svg button): the view as one SVG picture, or an animated SVG: a turntable round the middle (from / to
     // in degrees), or a part of the loaded story's timeline (from / to in seconds). Every frame is drawn by renderView, as
     // the SVG view mode draws; src/svg-anim.js joins the frames (SMIL: it plays in a browser without script). The MCP has
@@ -15107,19 +14477,19 @@
     svgEl('svgFromNow').addEventListener('click', () => story && (svgEl('svgFrom').value = String(+(story.t / 1000).toFixed(3))));
     svgEl('svgToNow').addEventListener('click', () => story && (svgEl('svgTo').value = String(+(story.t / 1000).toFixed(3))));
     svgEl('svgWhole').addEventListener('click', () => svgKindShow(true));
-    svgEl('svgBtn').addEventListener('click', () => {
+    const svgPanelToggle = () => {
       openSide(svgPanelEl);
       if (svgPanelEl.hidden) return;
       if (svgEl('svgKind').value === 'story' && !story) svgEl('svgKind').value = 'turntable';
       svgKindShow(false);
       svgNote(story ? `story loaded: ${story.doc.metadata?.title ?? 'untitled'} (${(story.doc.timeline.durationMs / 1000).toFixed(1)} s)` : '');
-    });
+    };
     svgEl('svgClose').addEventListener('click', () => closeSide());
     svgEl('stSvg').addEventListener('click', () => {
       // from the story bar: the panel on the story's timeline (the whole story to begin with)
       const was = svgEl('svgKind').value;
       svgEl('svgKind').value = 'story';
-      if (svgPanelEl.hidden) svgEl('svgBtn').click();
+      if (svgPanelEl.hidden) svgPanelToggle();
       else closeSide();
       if (was !== 'story') svgKindShow(true);
     });
@@ -15298,7 +14668,6 @@
       }
     });
     const sceneFileEl = document.getElementById('sceneFile');
-    document.getElementById('sceneOpen').addEventListener('click', () => sceneFileEl.click());
     sceneFileEl.addEventListener('change', async () => {
       const f = sceneFileEl.files?.[0];
       sceneFileEl.value = '';
@@ -15595,10 +14964,6 @@
       },
       true,
     );
-    const mergeSw = document.getElementById('mergeSw');
-    mergeSw.addEventListener('click', () => (ui.view.merge = !ui.view.merge)); // (kept in localStorage by uiRender)
-    nameEl.addEventListener('keydown', (e) => e.stopPropagation()); // typing a name is not a command
-    showSaved();
     // ?ply=name: a scene saved here under that name opens in zen at once, standing alone (nothing found: the page starts as usual)
     const plyName = (() => {
       const n = new URLSearchParams(location.search).get('ply');
@@ -15772,23 +15137,24 @@
         { names: ['save', 's'], hint: 'save the scene here under a name: /save my castle (no extension needed)', free: true, bare: 'save it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'overwrite' })), run: (a) => {
           const name = fileStem(a);
           if (name) nameEl.value = name;
-          click('sceneSave');
+          saveHere();
           return said();
         } },
         { names: ['download', 'dl'], hint: 'download the scene as a .3draft file: /download my castle gives my-castle.3draft (no extension needed; none: the name in the box, or a dated one)', free: true, bare: 'download it (the name in the box, or a dated one)', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'as file' })), run: (a) => {
           const name = fileStem(a);
           if (name) nameEl.value = name;
-          click('sceneDown');
+          downloadScene();
           return said();
         } },
-        { names: ['open'], hint: 'add a scene from a file (.json, .3draft)', run: () => click('sceneOpen') },
-        { names: ['new'], hint: 'empty the scene (U brings it back)', run: () => (click('clear'), 'the scene is empty (U brings it back)') },
+        { names: ['open'], hint: 'add a scene from a file (.json, .3draft)', run: () => sceneFileEl.click() },
+        { names: ['new'], hint: 'empty the scene (U brings it back)', run: () => (clearScene(), 'the scene is empty (U brings it back)') },
         { names: ['forget'], hint: 'forget a scene saved here', choices: () => Object.keys(readSaved()).map((n) => ({ label: n, value: n, cat: 'saved here', right: 'forget' })), run: (a) => {
           nameEl.value = a;
-          click('sceneForget');
+          forgetHere();
           return said();
         } },
-        { names: ['svg'], hint: 'save the view as an SVG picture (the svg panel\'s settings; a number: the width)', run: async (a) => {
+        { names: ['svg'], hint: 'save the view as an SVG picture (the svg panel\'s settings; a number: the width; /svg panel: the panel: size, animated SVG, GIF)', run: async (a) => {
+          if (/^\s*panel\s*$/i.test(String(a ?? ''))) return void svgPanelToggle();
           const [w] = nums(a);
           if (w) svgEl('svgSize').value = String(Math.round(w));
           return svgRun('svgSave');
@@ -15908,6 +15274,23 @@
           redraw();
           return n ? `sketch: ${n} stroke${n === 1 ? '' : 's'} forgotten` : 'sketch: nothing to clear';
         } },
+        { names: ['keycast'], hint: 'show the keys pressed over the view (for a tutorial recording): on / off', bare: 'switch it', choices: () => [{ label: 'on', value: 'on', right: globalThis.spiderKeycast?.get() ? 'now' : '' }, { label: 'off', value: 'off', right: globalThis.spiderKeycast?.get() ? '' : 'now' }], run: (a) => {
+          const k = globalThis.spiderKeycast;
+          if (!k) return 'the keycast is not loaded here';
+          k.set(/^\s*(on|off)\s*$/i.test(String(a ?? '')) ? /on/i.test(a) : !k.get());
+          return `keycast: ${k.get() ? 'on' : 'off'}`;
+        } },
+        { names: ['cartune'], hint: 'the car on a trackpad: steer N (px for full lock) · gas N (px to full gas) · steerback S · brakeback S (seconds back to the middle); none: what it is now', free: true, run: (a) => {
+          const m = /^\s*(steer|gas|steerback|brakeback)\s+(-?[\d.]+)\s*$/i.exec(String(a ?? ''));
+          const keyOf = { steer: 'steer', gas: 'gas', steerback: 'steerBack', brakeback: 'brakeBack' };
+          if (m) {
+            carTune[keyOf[m[1].toLowerCase()]] = Number(m[2]);
+            try {
+              localStorage.setItem('3draft.carTune', JSON.stringify(carTune));
+            } catch {}
+          }
+          return `car: steer ${carTune.steer} px · gas ${carTune.gas} px · steerback ${carTune.steerBack} s · brakeback ${carTune.brakeBack} s`;
+        } },
         { names: ['legal'], hint: 'the content disclaimer, in the help: /legal (your browser\'s language) · /legal en · /legal hu', free: true, run: async (a) => {
           const w = String(a ?? '').trim().toLowerCase();
           const hu = w === 'hu' || (w !== 'en' && /^hu\b/.test((navigator.language || '').toLowerCase()));
@@ -15935,11 +15318,6 @@
         } },
         { names: ['proc', 'procedural'], hint: `a procedural surface on the current material: ${PROCEDURALS.join(' · ')} [seed n] [scale x] [amount 0..1] [edge width: rust · worn] · off · demo`, free: true, run: (a) => procCommand(a) },
         { names: ['vv'], hint: 'VV', free: true, run: (a) => vvCommand(a) },
-        { names: ['hud'], hint: 'the HUD over the view: two sticks (W A S D · R F [ ]), Esc Tab T Space, Enter; /hud off: back', free: true, choices: () => [{ label: 'on', value: 'on', right: document.body.classList.contains('hud') ? 'now' : '' }, { label: 'off', value: 'off', right: document.body.classList.contains('hud') ? '' : 'now' }], run: (a) => {
-          const off = /^\s*off\s*$/i.test(String(a ?? ''));
-          setHud(!off);
-          return off ? 'HUD: off' : globalThis.SPIDER_HOST ? 'HUD: on' : 'HUD: on (/hud off: back)';
-        } },
         { names: ['fit', 'reset'], hint: 'frame the scene again (the reset button)', run: () => reset() },
         { names: ['curve'], hint: 'smooth surfaces (the mesh as their cage; the material panel\'s curve switch and slider): /curve 0…1 the chosen material\'s faces become one smooth skin (0: flat again), /curve res N how fine (segments per cage edge); in Q ` or í makes the picked lines sharp; with lines (2) picked /curve gives them control points of a curve the surface follows, /curve off takes them away', choices: () => [
           { label: 'on', value: 'on', cat: 'Q: the picked lines get control points' }, { label: 'off', value: 'off', cat: 'Q: the picked lines lose them' },
@@ -16052,6 +15430,7 @@
           return 'character: a click stands it on a surface, Enter keeps it, Esc takes it away';
         } },
         { names: ['bool'], hint: 'the boolean of the two selected objects (B selects)', choices: () => [['union', 'union'], ['subtract', 'A − B'], ['subtract-swap', 'B − A'], ['intersect', 'what both share']].map(([value, cat]) => ({ label: value, value, cat })), run: (a) => {
+          if (!String(a ?? '').trim()) return void askBool();
           const two = pickedObjs();
           if (two.length !== 2) throw new Error('select exactly two objects first (B, drag a box; Shift adds): the first is A');
           boolPair = { a: two[0], b: two[1] };
@@ -16068,15 +15447,13 @@
           lookFrom(p, (yaw * 180) / Math.PI, (pitch * 180) / Math.PI);
           return `at ${p.join(' ')}`;
         } },
-        { names: ['vehicle'], hint: 'how the camera moves: starship, car or none', choices: () => [['starship', 'starship'], ['car', 'car'], ['none', '']].map(([label, value]) => ({ label, value: value || 'none', right: vehicleEl.value === value ? 'now' : '' })), run: (a) => {
-          vehicleEl.value = a === 'none' ? '' : a;
-          vehicleEl.dispatchEvent(new Event('change'));
+        { names: ['vehicle'], hint: 'how the camera moves: starship, car or none', choices: () => [['starship', 'starship'], ['car', 'car'], ['none', '']].map(([label, value]) => ({ label, value: value || 'none', right: (vehicle ?? '') === value ? 'now' : '' })), run: (a) => {
+          setVehicle(a === 'none' ? null : a);
           return `vehicle: ${a}`;
         } },
         { names: ['stand'], hint: 'stand on the planet (or the ground) below you, at eye height: the speed stops, the roll levels (key: . . twice quickly)', run: () => standHere() },
         { names: ['drive-car', 'drive'], hint: 'drive a car on the ground: ← → steer, ↑ gas, ↓ brake then reverse, Space handbrake', run: () => {
-          vehicleEl.value = 'car';
-          vehicleEl.dispatchEvent(new Event('change'));
+          setVehicle('car');
           return 'driving: ← → steer · ↑ gas · ↓ brake, reverse · Space handbrake';
         } },
         { names: ['fog'], hint: 'fog: far things fade into the sky (a distance in scene units: 800, 2k, 8.5k; off)', free: true, choices: () => [['off', 0], ['500', 500], ['2k', 2000], ['8k', 8000], ['30k', 30000]].map(([label, d]) => ({ label, value: label, right: fogDist === d ? 'now' : '' })), run: (a) => {
@@ -16102,7 +15479,8 @@
           stSeek(t * 1000);
           return `story at ${t} s`;
         } },
-        { names: ['rec'], hint: 'record (or stop recording) every move into a JSON file (the rec button)', run: () => click('rec') },
+        { names: ['rec'], hint: 'record (or stop recording) every move into a JSON file', run: () => recToggle?.() ?? 'recording is not available here' },
+        { names: ['replay'], hint: 'play a recording (a .json file of /rec); again: stop it', run: () => replayToggle?.() ?? 'replaying is not available here' },
         { names: ['legal'], hint: 'the content disclaimer, in the help: /legal (your browser\'s language) · /legal en · /legal hu', free: true, run: async (a) => {
           const w = String(a ?? '').trim().toLowerCase();
           const hu = w === 'hu' || (w !== 'en' && /^hu\b/.test((navigator.language || '').toLowerCase()));
@@ -16143,11 +15521,9 @@
           globalThis.__helpFound = { file: b.file, text: key }; // (the terminal's help view goes to the same place)
         } },
         { names: ['keys'], hint: 'the keyboard map', run: () => toggleKeys(true) },
-        { names: ['ver', 'version'], hint: 'the running version', run: () => buildEl.textContent.trim() || 'the version is not known here' },
+        { names: ['ver', 'version'], hint: 'the running version', run: () => appVersionText || 'the version is not known here' },
       );
     }
-    document.getElementById('undo').addEventListener('click', undo);
-    document.getElementById('reset').addEventListener('click', reset);
     new ResizeObserver(redraw).observe(stage);
     setMode(/[?&]gl\b/.test(location.search) ? 'gl' : 'gpu').finally(() => ((gpuBooting = false), redraw())); // the starting view (?gl: WebGL2); falls back to WebGL2, then SVG, on its own
 
@@ -16167,7 +15543,7 @@
         backdrop: (name) => (name !== undefined && (sceneBackdrop = name), { name: sceneBackdrop, points: backdropData.pts ? backdropData.pts.length / 8 : 0 }),
         tsh: () => xrState.ws?.st && { left: xrState.ws.st.left.fn?.id ?? null, right: xrState.ws.st.right.fn?.id ?? null, icons: xrState.ws.st.left.icons.map((ic) => ({ id: ic.fn.id, at: ic.at, big: Boolean(ic.big) })), ricons: xrState.ws.st.right.icons.map((ic) => ({ id: ic.fn.id, at: ic.at, big: Boolean(ic.big) })), fist: xrState.ws.st.left.g?.fist ?? null, exitHold: xrState.ws.exitHold ?? 0, extra: xrState.ws.extra?.faces.length ?? 0 },
         ws: () => xrState.ws && { pieceAt: (() => { const o = allObjects().find((x) => x.id === xrState.ws.piece); if (!o) return null; const R = vrApi.roomToScene(); return { room: R.back(bounds(o.mesh).center), faces: o.mesh.faces.length, verts: o.mesh.positions.length, objects: allObjects().length, vol: +meshVolume(o.mesh).toFixed(6) }; })(), menu: xrState.ws.menu && [...xrState.ws.menu], piece: xrState.ws.piece, grab: Boolean(xrState.ws.grabs?.left?.id || xrState.ws.grabs?.right?.id), making: Boolean(xrState.ws.make?.id), pal: Boolean(xrState.ws.pal), note: xrState.ws.note, on: xrState.ws.on, moving: xrState.ws.moving, vMode: xrState.ws.vMode ?? null, vArm: xrState.ws.vArm ?? null, ot: xrState.ws.openTrack ?? null, mvAt: xrState.ws.moveAt ?? null, upV: xrState.ws.upV ?? 0, walk: xrState.walk?.origin ?? null },
-        xr: () => ({ log: xrState.log, frames: xrState.frames, on: Boolean(xrState.session), mono: Boolean(xrState.mono), pressed: xrState.pressed, note: xrNote?.textContent }),
+        xr: () => ({ log: xrState.log, frames: xrState.frames, on: Boolean(xrState.session), mono: Boolean(xrState.mono), pressed: xrState.pressed, note: xrNoteText }),
         tshChoose: (side, id) => vrApi?.tsh?.choose(side, id),
         skyZoom: (z) => (z === undefined ? skyZoom() : (xrState.skyZoom = z)),
         debugShot: () => (xrState.debugShot = { hands: xrState.ws?.hands ?? {}, head: null, st: {} }),
@@ -16424,15 +15800,15 @@
     }
 
 
+    let recToggle = null, replayToggle = null; // (set below, outside the store pane)
     // ---- Record / Play. A recording is a JSON file: the starting state (an empty scene, the palette) and every pointer / key / wheel /
     // click event with its time. Play clears the scene, sets the same start and dispatches the events again in real time, so the program
     // does by itself what the hands did. Same viewport size is best: positions are scaled to the current window, nothing more.
     if (!EMBED) {
-      const recBtn = document.getElementById('rec');
-      const playBtn = document.getElementById('play');
+      // (/rec and /replay; what runs shows in the readout line: ● 0:12 while recording, ■ 40% while playing)
       const fileEl = document.getElementById('playFile');
       const TYPES = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'keydown', 'keyup', 'wheel', 'click', 'dblclick', 'contextmenu', 'input', 'change'];
-      const OWN = '#rec, #play, #playFile';
+      const OWN = '#playFile';
       const r1 = (n) => Math.round(n * 10) / 10;
       const pathOf = (el) => {
         const parts = [];
@@ -16543,20 +15919,17 @@
       const label = () => {
         if (rec) {
           const s = Math.round((performance.now() - rec.t0) / 1000);
-          recBtn.textContent = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+          sceneNote(`● rec ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} (/rec: stop)`);
         }
       };
       const startRec = async ({ ask = true } = {}) => {
         if (rec || player) return;
         if (ask && sceneHasObjects() && !confirm('Recording starts from an empty scene: the current scene is removed (it cannot be undone). Continue?')) return;
-        recBtn.disabled = true;
         const seed = (Math.random() * 2 ** 32) >>> 0;
         const start = { materials: materials.map((m) => ({ ...m })), current: ui.paint.current, toggles: toggles() };
         await prepare(start);
         Math.random = seeded(seed);
         rec = { seed, start, events: [], t0: performance.now(), lastMove: -99, lastButtons: 0 };
-        recBtn.disabled = false;
-        recBtn.classList.add('on');
         tick = setInterval(label, 500);
         label();
       };
@@ -16566,8 +15939,7 @@
         Math.random = realRandom;
         const out = { format: '3draft-recording', version: 1, seed: rec.seed, view: [innerWidth, innerHeight], start: rec.start, duration: Math.round(performance.now() - rec.t0), events: rec.events };
         rec = null;
-        recBtn.classList.remove('on');
-        recBtn.textContent = 'rec';
+        sceneNote('recording: done');
         window.rec.last = out;
         if (save) downloadJson(out);
         return out;
@@ -16635,8 +16007,7 @@
         if (ask && sceneHasObjects() && !confirm('Play starts from an empty scene: the current scene is removed (it cannot be undone). Continue?')) return false;
         player = { stop: false, done: 0, total: data.events.length };
         replaying = true;
-        playBtn.classList.add('on');
-        playBtn.textContent = '■ 0%';
+        sceneNote('■ replay 0% (/replay: stop)');
         Math.random = seeded(data.seed ?? 1);
         patchCapture(true);
         try {
@@ -16665,7 +16036,7 @@
               console.warn('recording event failed', r, err);
             }
             player.done++;
-            if (player.done % 8 === 0) playBtn.textContent = `■ ${Math.round((player.done / player.total) * 100)}%`;
+            if (player.done % 8 === 0) sceneNote(`■ replay ${Math.round((player.done / player.total) * 100)}% (/replay: stop)`);
           }
           await wait(150);
           await settle();
@@ -16677,15 +16048,14 @@
           Math.random = realRandom;
           replaying = false;
           player = null;
-          playBtn.classList.remove('on');
-          playBtn.textContent = 'play';
+          sceneNote(result.stopped ? 'replay: stopped' : 'replay: done');
           window.rec.result = result;
         }
         return window.rec.result;
       };
 
-      recBtn.addEventListener('click', () => (rec ? stopRec() : startRec()));
-      playBtn.addEventListener('click', () => (player ? stopPlay() : fileEl.click()));
+      recToggle = () => (rec ? (stopRec(), 'recording saved') : (startRec(), 'recording…'));
+      replayToggle = () => (player ? (stopPlay(), 'replay: stopped') : (fileEl.click(), 'choose a recording (.json)'));
       fileEl.addEventListener('change', async () => {
         const f = fileEl.files[0];
         fileEl.value = '';
@@ -16738,9 +16108,10 @@
     // drawn as one picture over the layer's whole framebuffer from the head's middle (pose.transform), with the first eye's lens
     // made symmetric and stretched to the framebuffer's aspect: no stereo. VR and EM switch into each other while a session runs;
     // pressing the one that is on ends it.
-    const xrBtn = document.getElementById('xrBtn');
-    const xrNote = document.getElementById('xrNote');
-    const xrSay = (t) => (xrNote ? (xrNote.textContent = t) : null);
+    const xrBtn = document.getElementById('xrBtn'); // (the HUD's VR button: shown where the browser can show immersive VR)
+    const xrNote = null; // (the classic console's VR line is gone: the last note is kept for /vr and the tests)
+    let xrNoteText = '';
+    const xrSay = (t) => (xrNoteText = t);
     const XR_AUTO = new URLSearchParams(location.search).has('autovr'); // spider-paint: immersive VR is opt-in
     const XR_HEADSET = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
     const xrLog = (msg, err = false) => {
@@ -16861,7 +16232,6 @@
       get shiftMesh() { return shiftMesh; },
       get shipBasis() { return shipBasis; },
       get shortId() { return shortId; },
-      get showSaved() { return showSaved; },
       get skyZoom() { return skyZoom; },
       get space() { return space; },
       get speed() { return speed; },
@@ -16978,6 +16348,7 @@
       if (!padTimer) padTimer = requestAnimationFrame(padLoop);
     });
     xrBtn?.addEventListener('click', () => (toggleXr(false), xrBtn.blur()));
+    navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => xrBtn && (xrBtn.hidden = !ok)).catch(() => {});
     // autovr on a headset: the browser's own offer, and a full-screen Enter VR on the page (both again after VR ends)
     let xrEnterEl = null;
     const xrEnterHide = () => xrEnterEl && (xrEnterEl.remove(), (xrEnterEl = null));

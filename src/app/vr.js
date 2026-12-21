@@ -3109,7 +3109,6 @@ export const install = (C) => {
       const all = C.readSaved();
       all['vr workshop'] = packScene(C.sceneFile('vr workshop'));
       localStorage.setItem(C.SAVED_KEY, JSON.stringify(all));
-      C.showSaved();
       C.xrLog('workshop: saved as "vr workshop"');
     } catch (err) {
       C.xrLog(`workshop: could not save (${err?.message ?? err})`, true);

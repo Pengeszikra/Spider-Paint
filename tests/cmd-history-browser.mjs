@@ -56,7 +56,7 @@ try {
   await run('/ruler on');
   assert.ok(await D(() => globalThis.__3draft.ruler()), '/ruler on ran');
   await run('/studio off');
-  assert.equal(await D(() => document.getElementById('studio').classList.contains('on')), false, '/studio off ran');
+  assert.equal(await D(() => globalThis.__3draft.ui().view.studio), false, '/studio off ran');
   await run('/ruler off');
   assert.equal(await D(() => globalThis.__3draft.ruler()), null, '/ruler off ran');
   assert.deepEqual(await D(() => JSON.parse(localStorage.getItem('3draft.cmdHistory'))), ['/ruler on', '/studio off', '/ruler off'], 'remembered, in order');

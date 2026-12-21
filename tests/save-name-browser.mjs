@@ -32,7 +32,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, acceptDownloads: true });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.addInitScript(() => localStorage.setItem('3draft.hud', '0'));
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&empty`);
 await page.waitForFunction(() => globalThis.__ready, null, { timeout: 30000 });
 await page.evaluate((j) => globalThis.__3draft.loadScene(j, true), {

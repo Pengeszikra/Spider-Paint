@@ -37,7 +37,6 @@ const square = (cx, cy, h) => [
 ];
 const run = async (mobile) => {
   const ctx = await browser.newContext(mobile ? { viewport: { width: 412, height: 860 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 800 } });
-  if (mobile) await ctx.addInitScript(() => localStorage.setItem('3draft.hud', '1'));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

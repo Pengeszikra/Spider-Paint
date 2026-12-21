@@ -46,9 +46,9 @@ assert.equal((await call('export_svg', { from, story: 'story:lark-4' })).isError
 assert.equal((await call('export_svg', { from, animate: { kind: 'story' } })).isError, true, 'a story motion needs a story');
 assert.equal((await call('export_svg', { from: 'https://x' })).isError, true);
 
-// the viewer's svg panel: the button, the panel and its module are in the editor, and the inline workshop bundles it
+// the viewer's svg panel (/svg panel): the panel and its module are in the editor, and the inline workshop bundles it
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-for (const id of ['svgBtn', 'svgPanel', 'svgSave', 'svgAnim', 'svgKind', 'svgFrom', 'svgTo', 'svgFrames', 'stSvg']) assert.ok(html.includes(`id="${id}"`), id);
+for (const id of ['svgPanel', 'svgSave', 'svgAnim', 'svgKind', 'svgFrom', 'svgTo', 'svgFrames', 'stSvg']) assert.ok(html.includes(`id="${id}"`), id);
 const inline = nativeInlineHTML();
 assert.ok(!/from '\.\/src\//.test(inline), 'the inline editor has the svg module bundled');
 assert.match(inline, /const \{animatedSvg:animatedSvg/);

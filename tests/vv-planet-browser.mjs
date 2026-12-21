@@ -31,7 +31,6 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const intro = process.argv.includes('--intro'); // the diorama's start: the planet choice, Enter takes the Globe
-if (process.argv.includes('--hud')) await ctx.addInitScript(() => localStorage.setItem('3draft.hud', '1'));
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug${intro ? '&planet' : ''}`);
 await page.waitForFunction(() => globalThis.__vv && globalThis.__3draft, null, { timeout: 30000 });
 await sleep(2500);

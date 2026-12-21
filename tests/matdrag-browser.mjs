@@ -30,7 +30,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const page = await browser.newPage({ viewport: { width: 1400, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.addInitScript(() => localStorage.setItem('3draft.hud', '0'));
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html?debug&empty`);
 await page.waitForFunction(() => globalThis.__ready, null, { timeout: 30000 });
 const B = [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [-0.5, 1, -0.5], [-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0.5], [-0.5, 1, 0.5]];
@@ -87,7 +86,7 @@ m = await mesh();
 assert.ok(m.edges.some((e) => e.mat === 'rod' && e.v.includes(near) && e.v.includes(other)), 'the line under the drop took the material');
 // 4. the tags: one square per edge / point with a material; a click on one: , (the thickness field) for it
 await page.keyboard.press('p');
-await page.click('#matTagsBtn');
+await page.dispatchEvent('#gameHud [data-mattags]', 'pointerdown');
 await sleep(400);
 const tags = await page.evaluate(() => [...document.querySelectorAll('#matTags button')].filter((b) => !b.hidden).length);
 assert.equal(tags, (m.edges?.length ?? 0) + (m.points?.length ?? 0), 'a tag for each edge and point with a material');
@@ -95,7 +94,7 @@ await page.evaluate(() => [...document.querySelectorAll('#matTags button')].find
 await sleep(300);
 assert.ok(await page.evaluate(() => !document.getElementById('thickPop').hidden), 'a click on a tag opens , for it');
 await page.keyboard.press('Escape');
-await page.click('#matTagsBtn');
+await page.dispatchEvent('#gameHud [data-mattags]', 'pointerdown');
 await sleep(300);
 assert.ok(await page.evaluate(() => document.getElementById('matTags').hidden), 'the button turns them off');
 assert.deepEqual(errors, []);

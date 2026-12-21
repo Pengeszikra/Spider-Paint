@@ -79,13 +79,13 @@ try {
   // a human turning a switch is published too, so the agent reads the switches as they are
   const native = page.frames().find((f) => f.name() === 'native' || f.url() === 'about:srcdoc' && f.parentFrame()?.parentFrame());
   assert.ok(native, 'the native editor frame');
-  await native.evaluate(() => document.getElementById('studio').click());
+  await native.evaluate(() => globalThis.spiderCommand('/studio'));
   for (let i = 0; i < 40; i++) { v = await lastView(); if (v?.studio === false) break; await page.waitForTimeout(250); }
   assert.equal(v?.studio, false, 'the studio switch of the editor reaches the shared scene');
   assert.equal(await native.evaluate(() => KEYMAP.k), 'ruler', 'K is the ruler, not the studio light');
   console.log('view switches over the widget: OK');
   // /download in the embedded editor: the file goes to the chat app (ui/download-file), not to a blocked browser download
-  await native.evaluate(() => document.getElementById('sceneDown').click());
+  await native.evaluate(() => globalThis.spiderCommand('/download'));
   let dl = null;
   for (let i = 0; i < 40 && !dl; i++) ((dl = await page.evaluate(() => window.__downloads?.[0] ?? null)), await page.waitForTimeout(150));
   assert.ok(dl, 'the host got a ui/download-file request');

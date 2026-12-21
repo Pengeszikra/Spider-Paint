@@ -23,7 +23,6 @@
       #tutorialKeycast.visible { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
       #tutorialKeycast .tutorial-key { padding: 2px 7px; border-radius: 5px; border: 1px solid #ffffff60;
         background: #ffffff12; box-shadow: 0 2px 0 #ffffff35; }
-      #tutorialKeyToggle.on { color: #fff; background: #16756c; border-color: #49cdbb; }
       @media (prefers-reduced-motion: reduce) {
         #tutorialKeycast { transition: none; }
       }
@@ -33,9 +32,7 @@
     tutorialOverlay.id = 'tutorialKeycast';
     tutorialOverlay.setAttribute('aria-hidden', 'true');
     document.body.append(tutorialOverlay);
-    // Use spider-paint's existing SYS panel: icon-only, not a newly invented toolbar.
-    const tutorialButton = document.getElementById('tutorialKeyToggle');
-    if (!tutorialButton) return;
+    // Switched by the /keycast command (globalThis.spiderKeycast): no button of its own.
     let tutorialEnabled = false;
     let tutorialHideTimer = null;
     const tutorialHeld = new Set();
@@ -76,12 +73,10 @@
     };
     const setTutorial = (enabled) => {
       tutorialEnabled = Boolean(enabled);
-      tutorialButton.classList.toggle('on', tutorialEnabled);
-      tutorialButton.setAttribute('aria-pressed', String(tutorialEnabled));
-        if (!tutorialEnabled) tutorialOff();
+      if (!tutorialEnabled) tutorialOff();
       try { localStorage.setItem('spider-paint.tutorial', tutorialEnabled ? '1' : '0'); } catch {}
     };
-    tutorialButton.addEventListener('click', () => setTutorial(!tutorialEnabled));
+    globalThis.spiderKeycast = { set: setTutorial, get: () => tutorialEnabled };
     try { setTutorial(localStorage.getItem('spider-paint.tutorial') === '1'); }
     catch { setTutorial(false); }
     window.addEventListener('keydown', (event) => {
