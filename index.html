@@ -756,7 +756,7 @@
     /* the bottom (sticks, the keys) folds down (▾ at the end of the line), the swatches fold to the right */
     #gameHud button.fold { position: absolute; min-width: 0; width: 44px; height: 22px; padding: 0; border-radius: 11px; font-size: 12px; opacity: 0.8; }
 
-    #gameHud.botclosed .stick, #gameHud.botclosed .mid > :not(.fold) { display: none; }
+    #gameHud.botclosed .stick, #gameHud.botclosed .mid > :not(.fold) { display: none !important; }
     #gameHud .fold.side { right: max(8px, env(safe-area-inset-right, 0px)); top: max(64px, calc(50% - 262px)); width: 22px; height: 40px; }
     #gameHud.swclosed .swatches { display: none !important; }
     /* the edit buttons (Q: the tool column, 1 2 3, X Y Z) fold away to the left: their switch sits after the modes, top left */
@@ -13751,7 +13751,6 @@
       mine.push(obj);
       rebuild();
       ggOn([obj], F, n);
-      noteObj('blade: lead it with the gizmo, . cuts (the smaller part goes) · Esc or Y Y: away');
       redraw();
     };
     // the model under the blade's foot (it is what the blade cuts), or null
@@ -13977,7 +13976,7 @@
             const big = made.reduce((a, p) => (!a || piecesMeasure([p]) > piecesMeasure([a]) ? p : a), null);
             blade.carrier = big?.id ?? null;
             blade.carrierMesh = big?.mesh ?? null;
-            noteObj(`blade: cut, ${pieces.length - keep.length} piece${pieces.length - keep.length === 1 ? '' : 's'} thrown away · . cuts again, Esc: away`);
+            noteObj(`blade: cut, ${pieces.length - keep.length} piece${pieces.length - keep.length === 1 ? '' : 's'} thrown away`);
           } catch (err) {
             noteObj(`blade: not cut (${err.message})`);
           }
