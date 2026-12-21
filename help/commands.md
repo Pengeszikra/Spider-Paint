@@ -35,6 +35,10 @@ A real place as a model, from open data, the same every time: its terrain (Coper
 
 Forget a scene saved here
 
+### `/characters`
+
+The character panel (in the panel column): build a figure from the modular library, place it; again: closed
+
 ### `/svg [width]`, `/svg panel`
 
 Save the view as an SVG (the svg panel's settings: lit colours, background, edges); `/svg panel` opens the panel (size, background, edges, colours, an animated SVG or a GIF of a turntable or of the story)

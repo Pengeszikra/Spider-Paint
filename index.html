@@ -172,39 +172,46 @@
     /* the side panels (palette, help): one vertical panel on the right, one at a time; the desktop console lies over their foot */
     .side { position: fixed; top: 0; right: 0; bottom: 0; z-index: 9; width: min(88vw, 320px); box-sizing: border-box; padding: 12px 14px 104px; overflow-y: auto; background: color-mix(in srgb, #0b0b0a 95%, transparent); border-left: 1.5px solid var(--outline); display: grid; align-content: start; gap: 8px; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
     .side[hidden] { display: none !important; } /* a panel's own #id layout (e.g. #svgPanel: flex) must not show it when hidden */
-    .side.wide { width: min(92vw, 430px); }
+    /* every side panel is the same column: the whole height on the right (a phone: the top third), the palette's look */
+    body .side:not(#palette) { top: 0; right: 0; bottom: 0; left: auto; width: var(--palW); padding: max(18px, env(safe-area-inset-top, 0px)) 20px max(18px, env(safe-area-inset-bottom, 0px)); gap: 12px; border: 0; border-left: 1px solid #ffffff1a; border-radius: 0; background: #0e0f10; color: #c9ccd1; font: 500 13px/1.3 var(--font-mono); z-index: 8; }
+    @media (max-width: 640px) { #charView { height: 18dvh; } }
+    @media (max-width: 640px) { body .side:not(#palette) { left: 0; width: auto; bottom: auto; height: 33dvh; padding: max(10px, env(safe-area-inset-top, 0px)) 14px 10px; border-left: 0; border-bottom: 1px solid #ffffff1a; } }
+    .side button { box-shadow: none; }
+    .side select, .side input[type=text], .side input[type=number] { background: #16181a; color: #e8e8e8; border: 1px solid #2a2d31; border-radius: 6px; padding: 5px 8px; font: inherit; }
     /* the character builder */
-    #charView { width: 100%; height: 340px; flex: none; border-radius: 10px; overflow: hidden; background: #1b1c17; cursor: grab; touch-action: none; }
+    #charView { width: 100%; height: min(300px, 34dvh); flex: none; border-radius: 10px; overflow: hidden; background: #16181a; cursor: grab; touch-action: none; }
     #charView svg { width: 100%; height: 100%; display: block; }
     #charView svg text { display: none; }
     #charView canvas { display: block; margin: 0 auto; }
     #charPanel .crow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    #charPanel .crow button { padding: 6px 10px; border-radius: 8px; }
+    #charPanel .crow button, #svgPanel .crow button { padding: 7px 12px; border: 0; border-radius: 8px; background: #1d2023 !important; color: #e8e8e8 !important; font: 600 13px/1 var(--font-mono); text-transform: none; letter-spacing: 0.02em; }
+    #charPanel .crow button.red, #svgPanel .crow button.red { background: var(--teal) !important; color: #04181a !important; }
+    #charPanel .crow button::first-letter, #svgPanel .crow button::first-letter { text-transform: uppercase; }
+    #charPanel .crow button.teal { background: none !important; color: var(--teal) !important; box-shadow: inset 0 0 0 1px var(--teal); }
     #charPanel #charName { flex: 1; min-width: 90px; }
     #charPanel #charLib { max-width: 140px; }
     #charControls { display: grid; gap: 8px; }
-    #charControls .cgroup { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; padding: 8px; border: 1px solid #ffffff14; border-radius: 10px; }
-    #charControls .cgroup > b { grid-column: 1 / -1; color: var(--cream); font: 600 11px/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
-    #charControls .cgroup > select { grid-column: 1 / -1; }
+    #charControls .cgroup, #svgPanel .cgroup { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 10px; align-items: center; padding: 0; border: 0; border-radius: 0; }
+    #charControls .cgroup > b::first-letter, #svgPanel .cgroup > b::first-letter, #charControls .lab::first-letter, #svgPanel .lab::first-letter { text-transform: uppercase; }
+    #charControls .cgroup > b, #svgPanel .cgroup > b { grid-column: 1 / -1; margin-top: 10px; color: #f2f2f2; font: 600 16px/1 var(--font-mono); letter-spacing: 0.02em; text-transform: none; }
     /* the svg export: label and control on one row per setting */
     #svgPanel { display: flex; flex-direction: column; gap: 10px; }
-    #svgPanel .cgroup { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 8px; border: 1px solid #ffffff14; border-radius: 10px; }
-    #svgPanel .cgroup > b { grid-column: 1 / -1; color: var(--cream); font: 600 11px/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; }
     #svgPanel .cgroup > input, #svgPanel .cgroup > select { width: 100%; box-sizing: border-box; min-width: 0; }
     #svgPanel .crow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     #svgPanel .crow[hidden] { display: none; }
-    #svgPanel .crow button { padding: 6px 10px; border-radius: 8px; }
-    #charControls .slider { grid-column: 1 / -1; display: grid; grid-template-columns: 84px 1fr 36px; gap: 6px; align-items: center; }
+    #charControls .slider { grid-column: 1 / -1; display: grid; grid-template-columns: 96px 1fr 36px; gap: 6px; align-items: center; }
     #charControls .slider em { font-style: normal; text-align: right; color: var(--cream); }
-    #charControls .lab { color: var(--muted); }
+    #charControls .lab, #svgPanel .lab { color: #d5d7da; }
+    #charControls select { width: 100%; min-width: 0; }
+    #charControls input[type=range] { accent-color: var(--teal); }
     #charControls .tick { grid-column: 1 / -1; }
     /* a material choice: the palette entry's name, its colour as a dot */
     #charControls .matpick { display: flex; gap: 6px; align-items: center; min-width: 0; }
     #charControls .matpick i { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #0008; }
     #charControls .matpick select { flex: 1; min-width: 0; }
     .side .sidehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .side .sidehead b { font: 600 13px/1 var(--font-display); letter-spacing: 0.14em; color: var(--cream); text-transform: uppercase; }
-    .side .sidehead button { padding: 6px 10px; border-radius: 8px; }
+    .side .sidehead b { font: 600 19px/1 var(--font-mono); letter-spacing: 0.02em; color: #f2f2f2; text-transform: none; }
+    .side .sidehead button { width: 32px; height: 32px; min-width: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: none !important; color: #e8e8e8 !important; font-size: 20px; }
     @media (min-width: 641px) { .side { z-index: 6; } }
     /* the help page: Markdown rendered into plain HTML */
     /* the help: full screen, as in the terminal version: the sections in a row on top, one section under it, read with the keys */
@@ -386,7 +393,9 @@
     #keyinfo p.on span { color: var(--teal); }
     #keyinfo .run { justify-self: start; margin-top: 4px; }
     /* zen's way out: a see-through button at the bottom, as the HUD's (with or without the HUD) */
-    #zenOff { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 7; display: none; opacity: 0.6; min-width: 52px; height: 40px; padding: 0 12px; background: transparent !important; color: var(--hudInk, #f2ead3); border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: 600 13px var(--font-mono); letter-spacing: 0.06em; text-transform: none; }
+    #zenOff { position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); z-index: 7; display: none; opacity: 0.55; width: 64px; height: 48px; min-width: 0; padding: 0; background: transparent !important; color: var(--hudInk, #f2ead3); border: 0; border-radius: 10px; box-shadow: none; }
+    #zenOff svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #000a); }
+    @media (min-width: 641px) { body.pal #zenOff { right: calc(var(--palR) + 14px); } } /* (a panel open in zen: the spider stays at the view's own corner) */
     #zenOff:hover, #zenOff:focus-visible { opacity: 1; }
 
     /* Zen: only the stage, edge to edge */
@@ -602,7 +611,7 @@
     #palette label.plot textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; background: #0003; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
     #palette:not(.url) label.url, #palette:not(.shader) label.shader { display: none !important; }
     #palette .sw.nopick { outline: 1.5px dashed var(--muted); outline-offset: -5px; }
-    body.hud:has(#palette:not([hidden])) #gameHud :is(.swatches, .fold.side) { display: none; }
+    body.hud.pal #gameHud :is(.swatches, .fold.side) { display: none; }
     #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 6px; max-width: calc(100vw - 2 * var(--stickW) - 48px); overflow-x: auto; scrollbar-width: none; border-radius: 10px; background: color-mix(in srgb, #0b0b0a 62%, transparent); pointer-events: auto; }
     #gameHud .mid::-webkit-scrollbar { display: none; }
     #gameHud .mid button { flex: none; position: static; width: auto; min-width: 34px; height: 32px; padding: 0 9px; border: 0; border-radius: 7px; font-size: 13px; letter-spacing: 0.04em; }
@@ -898,7 +907,7 @@
   <div id="storyCaption" hidden><b id="stCapTitle"></b><span id="stCapText"></span></div>
 
   <aside id="charPanel" class="side wide" hidden aria-label="Characters">
-    <div class="sidehead"><b>characters</b><button id="charClose" type="button" class="slate" aria-label="Close">✕</button></div>
+    <div class="sidehead"><b>Character</b><button id="charClose" type="button" class="slate" aria-label="Close">✕</button></div>
     <!-- the actions first: place, take back, apply (the preview and the choices follow) -->
     <div class="crow"><button id="charPlace" type="button" class="red" title="Put the character down at the cross, facing you (one undo step): a group of instances of the library's modules">place</button><button id="charPick" type="button" class="slate" title="Take the placed character under the cross (or the target) back into the panel">edit selected</button><button id="charApply" type="button" class="cream" disabled>apply to selected</button></div>
     <div id="charView" title="Drag: turn the figure round"></div>
@@ -908,7 +917,7 @@
     <p id="charNote" class="note"></p>
   </aside>
   <aside id="svgPanel" class="side" hidden aria-label="SVG export">
-    <div class="sidehead"><b>svg export</b><button id="svgClose" type="button" class="slate" aria-label="Close">✕</button></div>
+    <div class="sidehead"><b>SVG export</b><button id="svgClose" type="button" class="slate" aria-label="Close">✕</button></div>
     <p class="note">The view as you see it, drawn as vectors: flat-coloured faces in the palette's colours, far to near.</p>
     <div class="cgroup"><b>picture</b>
       <span class="lab">size (px)</span><input id="svgSize" type="number" min="128" max="2400" step="16" value="800">
@@ -957,7 +966,7 @@
     <div class="palfoot bakerow"><button type="button" id="p-bake" title="Bake: what wall, organic and curve make of this material becomes plain geometry (in Q: of the edited object; else every object made of it); the thin cage, the rods' skeleton and the material's switches are no longer parameters there. U undoes it">Bake</button></div>
   </aside>
 
-  <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc)" title="Leave zen (Z or Esc)">Z</button>
+  <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc): the sleeping spider wakes up" title="Leave zen (Z or Esc)"><svg viewBox="8 2 162 122" fill="currentColor" aria-hidden="true"><g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M14 109 33 66 48 60 52 77 41 69Z M164 108 146 66 131 59 127 77 138 69Z"/><path d="M30 118 51 100 81 118Z M148 118 127 100 97 118Z"/></g><path fill-rule="evenodd" d="M19 118 41 78Q42 76 44 77L56 85 55 57Q55 55 57 54L74 44Q76 43 79 43H100Q103 43 105 44L121 54Q123 55 123 57L122 85 134 77Q136 76 137 78L159 118Q160 121 157 119L128 91 91 115Q89 116.5 87 115L50 91 21 119Q18 121 19 118Z M66 90C70 97 80 97 85 90C86.8 87.6 83 84.9 81.2 87.5C78.5 91.6 72.6 91.6 69.8 87.5C68 85 64.4 87.5 66 90Z M93 90C97 97 107 97 112 90C113.8 87.6 110 84.9 108.2 87.5C105.5 91.6 99.6 91.6 96.8 87.5C95 85 91.4 87.5 93 90Z"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="4.6" d="M123.5 23 134 21 124 37 136 35"/><path stroke-width="4" d="M145 10 154 8.5 146 22 156.5 20.5"/></g></svg></button>
 
   <div id="vr" aria-hidden="true"><div class="eye"><canvas></canvas><b></b></div><div class="eye"><canvas></canvas><b></b></div></div>
   <div id="flight" aria-hidden="true"></div>
@@ -7261,9 +7270,9 @@
       if (md && (md[1] || md[2])) (e.preventDefault(), showHelp(md[1] ?? helpAt, md[2] ?? '')); // another section, or a heading in this one
     });
     const syncPaletteSwitch = () => {
-      document.body.classList.toggle('pal', !paletteEl.hidden);
+      document.body.classList.toggle('pal', sidePanels.some((p) => p && !p.hidden)); // (any panel of the column: the view makes room)
     };
-    new MutationObserver(syncPaletteSwitch).observe(paletteEl, { attributes: true, attributeFilter: ['hidden'] });
+    for (const p of sidePanels) if (p) new MutationObserver(syncPaletteSwitch).observe(p, { attributes: true, attributeFilter: ['hidden'] });
     syncPaletteSwitch();
     const togglePalette = () => {
       openSide(paletteEl);
@@ -11403,7 +11412,7 @@
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="vr" id="xrBtn" title="VR: the scene in a headset (immersive-vr; /vr). While on it glows; press again to leave (or X on the left controller)" hidden>VR</button><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">Zz</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">↵ Enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
-      <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off">GG</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" ">Spc</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
+      <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off">GG</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" ">Spc</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="charkey x" title="the character panel: build a figure from the modular library, place it (/characters)">Char</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete), Char (the character panel)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
@@ -11722,6 +11731,7 @@
     }
     gameHudEl.querySelector('.fold.bot').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('botclosed', !gameHudEl.classList.contains('botclosed'))));
     // … in the line: the rarer keys (sh+H, blade, c+D, sh+X) in or out
+    gameHudEl.querySelector('.charkey').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), openCharacters()));
     gameHudEl.querySelector('.morekey').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), e.currentTarget.parentElement.classList.toggle('open')));
     gameHudEl.querySelector('.fold.side').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('swclosed', !gameHudEl.classList.contains('swclosed'))));
     gameHudEl.querySelector('.fold.tools').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('toolsclosed', !gameHudEl.classList.contains('toolsclosed'))));
@@ -14313,7 +14323,7 @@
     const toggleZen = (force) => {
       const on = force ?? !document.body.classList.contains('zen');
       document.body.classList.toggle('zen', on);
-      if (on) toggleKeys(false);
+      if (on) (toggleKeys(false), closeSide()); // (zen: only the model; a panel opened after that shows in zen too)
       redraw();
     };
     document.getElementById('zenOff').addEventListener('click', () => toggleZen(false));
@@ -15443,6 +15453,7 @@
           startTextHere(words);
           return words ? `text: “${words}”` : '';
         } },
+        { names: ['characters', 'chars'], hint: 'the character panel: build a figure from the modular library (in the panel column; again: closed)', run: () => (openCharacters(), document.getElementById('charPanel').hidden ? 'the character panel: closed' : 'the character panel') },
         { names: ['char', 'character'], hint: 'put a character down: random, or the one the panel shows', choices: () => [{ label: 'random', value: 'random', cat: 'a new one' }, { label: 'panel', value: 'panel', cat: 'the one set in the panel' }], bare: 'a random one', run: async (a) => {
           if (!charControls.children.length) {
             openCharacters();
