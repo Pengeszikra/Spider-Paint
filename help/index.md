@@ -1,9 +1,8 @@
-# spider-paint · Help
+# spider-paint
 
-Powered by **3Draft**. The `spider-paint` and `3Draft` repositories remain independent projects.
+A minimal 3D scene builder: fly through a scene, build with solid prisms, and edit them like a woodworker: saw, move, scale, extrude. Powered by **3Draft** (the `spider-paint` and `3Draft` repositories remain independent projects).
 
-
-A minimal 3D scene builder. Fly through a scene, build with solid prisms, and edit them like a woodworker: saw, move, scale, extrude. This help is the `help/` folder: one markdown file a section, listed here; edit a file and the help follows. It fills the screen, as in the terminal version: ↑ ↓ (j k) a line, Space / PgDn / PgUp a page, g / G the top and the end, ← → (Tab, h l) the sections, Esc, q or ? back to the view.
+The chapters are beside the text (on a phone above it). ↑ ↓ (j k) a line, Space / PgDn / PgUp a page, g / G the top and the end, ← → (Tab, h l) the chapters, Esc, q or ? back to the view. Each chapter is a markdown file of the `help/` folder: edit one and the help follows.
 
 [Open the keyboard map](#keys) · [The sky guide (a new tab): flying among the stars, and making your own space scene](sky.html)
 

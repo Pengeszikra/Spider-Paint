@@ -215,21 +215,35 @@
     @media (min-width: 641px) { .side { z-index: 6; } }
     /* the help page: Markdown rendered into plain HTML */
     /* the help: full screen, as in the terminal version: the sections in a row on top, one section under it, read with the keys */
-    #helpPanel { position: fixed; inset: 0; z-index: 70; overflow-y: auto; box-sizing: border-box; padding: 0 0 96px; background: #0b0b0a; font: 500 12px/1.3 var(--font-mono); color: var(--muted); }
-    #helpPanel > .sidehead { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 2; box-sizing: border-box; height: 40px; padding: 0 max(20px, calc(50% - 400px)); background: #0b0b0a; }
-    #helpPanel > .sidehead .keys { flex: 1; font-size: 10.5px; color: #6f7368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #helpDoc { max-width: 780px; margin: 0 auto; padding: 0 20px; color: #c9cdc2; line-height: 1.55; font-size: 14px; }
-    #helpNav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; position: sticky; top: 40px; z-index: 1; margin: 0 0 10px; padding: 10px 14px 8px; background: #0b0b0a; border-bottom: 1px solid var(--line); }
-    #helpNav button { padding: 3px 7px; border-radius: 6px; border: 1px solid #2a2d27; background: #141512; color: var(--muted); font: 500 11px var(--font-mono); cursor: pointer; }
-    #helpNav button.on { background: var(--teal); border-color: var(--teal); color: #04181a; }
-    #helpDoc .brand { display: block; width: 100%; max-width: 360px; aspect-ratio: 1; height: auto; object-fit: contain; margin: 0 auto 24px; border-radius: 16px; }
+    /* the help: the right half of a wide window (a phone: the whole screen); the chapters a quiet list on its left, the text beside it */
+    #helpPanel { position: fixed; inset: 0; z-index: 70; overflow-y: auto; box-sizing: border-box; display: grid; grid-template-columns: 1fr; align-content: start; padding: 0 0 64px; background: #0e0f10; font: 500 12px/1.3 var(--font-mono); color: #9aa0a6; }
+    #helpPanel[hidden] { display: none; }
+    #helpClose { position: sticky; top: 0; justify-self: end; z-index: 3; grid-column: 1 / -1; grid-row: 1; width: 40px; height: 40px; min-width: 0; margin: 6px 8px -46px 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: #e8e8e8; font-size: 20px; }
+    #helpDoc { max-width: 720px; min-width: 0; padding: 18px 28px 0 22px; color: #c9ccd1; line-height: 1.6; font-size: 14px; }
+    #helpNav { position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 10px 52px 8px 14px; background: #0e0f10; border-bottom: 1px solid #ffffff12; }
+    #helpNav::-webkit-scrollbar { display: none; }
+    #helpNav button { flex: none; padding: 6px 10px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: #9aa0a6; font: 500 12px var(--font-mono); text-transform: none; letter-spacing: 0.01em; cursor: pointer; text-align: left; }
+    @media (max-width: 899px) { #helpClose { background: #0e0f10 !important; box-shadow: -10px 0 10px #0e0f10 !important; } }
+    #helpPanel #helpNav { min-height: 46px; box-sizing: border-box; align-items: center; }
+    #helpPanel #helpNav button { height: auto; min-height: 30px; padding: 6px 10px; line-height: 1.3; }
+    #helpNav button:hover { color: #e8e8e8; }
+    #helpNav button.on { color: var(--teal); box-shadow: inset 0 -2px 0 var(--teal); }
+    @media (min-width: 900px) {
+      #helpPanel { left: 50%; grid-template-columns: 168px minmax(0, 1fr); border-left: 1px solid #ffffff1a; }
+      #helpNav { grid-column: 1; grid-row: 1; align-self: start; height: 100dvh; box-sizing: border-box; flex-direction: column; overflow-y: auto; padding: 22px 8px 22px 14px; border-bottom: 0; border-right: 1px solid #ffffff12; }
+      #helpNav button { width: 100%; white-space: normal; padding: 6px 10px; }
+      #helpNav button.on { box-shadow: inset 2px 0 0 var(--teal); background: #ffffff08; }
+      #helpDoc { grid-column: 2; grid-row: 1; padding-top: 22px; }
+    }
+    #helpDoc .brand { display: block; width: 120px; height: auto; margin: 6px 0 18px; color: #e8e8e8; }
+    #helpDoc .brand svg { width: 100%; height: auto; display: block; }
     #helpDoc pre { margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: #121311; color: #c9cdc2; overflow-x: auto; font: 11.5px/1.45 var(--font-mono); tab-size: 2; }
     #helpDoc pre code { padding: 0; background: none; color: inherit; font: inherit; }
     #helpDoc blockquote { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 2px solid #3b4a3b; color: var(--muted); }
     #helpDoc img { max-width: 100%; }
     #helpDoc hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
-    #helpDoc h1 { margin: 0 0 6px; font: 600 18px/1.2 var(--font-display); color: var(--cream); }
-    #helpDoc h2 { margin: 18px 0 6px; padding-top: 8px; border-top: 1px solid var(--line); font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
+    #helpDoc h1 { margin: 0 0 10px; font: 600 22px/1.2 var(--font-mono); color: #f2f2f2; }
+    #helpDoc h2 { margin: 26px 0 8px; font: 600 17px/1.25 var(--font-mono); letter-spacing: 0.01em; text-transform: none; color: #f2f2f2; }
     /* a key or a command: its heading, the text right under it */
     #helpDoc h3, #helpDoc h4 { margin: 16px 0 2px; font-weight: 600; font-size: 1.05em; line-height: 1.3; color: var(--cream); }
     #helpDoc h3 + p, #helpDoc h4 + p { margin-top: 2px; }
@@ -795,6 +809,20 @@
       #gameHud.editing .etools { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 124px); grid-template-rows: repeat(auto-fill, 38px); grid-auto-columns: 42px; gap: 4px; height: calc(100dvh - max(10px, env(safe-area-inset-top, 0px)) - 124px - var(--stickW) - var(--strip) - var(--keyline, 44px) - 56px); }
       #gameHud .etools button { width: 40px; height: 36px; }
     }
+    /* the swatch column: one see-through bar under the fold (›), in the flat style of the other keys */
+    #gameHud .swatches { top: 92px; transform: none; padding: 6px; gap: 6px; border-radius: 10px; background: var(--hudBar, rgba(11, 11, 10, 0.62)); }
+    #gameHud .swatches button { border: 0; border-radius: 6px; }
+    #gameHud .swatches button.on { outline: 2px solid currentColor; outline-offset: 2px; }
+    #gameHud .swatches button.more, #gameHud .swatches button.pip { border: 0; background: transparent; }
+    #gameHud .fold.side { top: 58px !important; right: max(10px, env(safe-area-inset-right, 0px)); width: 46px; height: 28px !important; border-radius: 8px; opacity: 1; }
+    @media (max-height: 820px) { #gameHud .swatches { top: 92px; gap: 4px; padding: 5px; } }
+    body.hud #flight { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 56px) !important; }
+    /* the spider of the empty start: in the middle until the first touch, key or scene */
+    #startSpider { position: fixed; left: 50%; top: 46%; width: min(36vw, 220px); transform: translate(-50%, -50%); z-index: 4; pointer-events: none; color: var(--hudInk, #f2ead3); opacity: 0.5; transition: opacity 0.6s; }
+    #startSpider svg { width: 100%; height: auto; display: block; }
+    #startSpider.gone { opacity: 0; }
+    #helpPanel:not([hidden]) ~ #startSpider, body.zen #startSpider { display: none; }
+    body.pal #startSpider { left: calc((100% - var(--palR, 0px)) / 2); }
     #gameHud button small { display: block; font-size: 8px; font-weight: 500; opacity: 0.75; margin-top: -2px; }
     body.hud.editing #hud, body.hud.editing #flight { visibility: hidden; } /* (the edit HUD takes the corners) */
     body.hud #editbar { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 128px); left: calc(50% + 30px); max-width: calc(100vw - 140px); color: var(--hudInk); } /* the edit's note line: above the middle keys, clear of the tool column */
@@ -903,7 +931,7 @@
   <div id="scrim" hidden></div>
 
   <aside id="helpPanel" hidden aria-label="Help">
-    <div class="sidehead"><b>help</b><span class="keys">↑ ↓ j k · Space PgDn PgUp · g G · ← → Tab h l: sections · Esc q ?: back</span><button id="helpClose" type="button" class="slate" aria-label="Close">✕</button></div>
+    <button id="helpClose" type="button" aria-label="Close" title="close (Esc, q, ?) · ↑ ↓ j k Space PgUp PgDn: read · ← → Tab h l: the chapters">✕</button>
     <article id="helpDoc">loading…</article>
   </aside>
 
@@ -7228,6 +7256,8 @@
     }, true);
     // The help: help/index.md lists the sections (one markdown file each); the panel shows a row of them and one section.
     // All are read once (the /help command searches them all).
+    // the logo: the spider, awake (the help's first page, the empty start); its ink is the text colour
+    const SPIDER_AWAKE = '<svg viewBox="8 2 162 122" fill="currentColor" aria-hidden="true"><g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"> <path d="M14 109 33 66 48 60 52 77 41 69Z M164 108 146 66 131 59 127 77 138 69Z"/> <path d="M30 118 51 100 81 118Z M148 118 127 100 97 118Z"/> </g> <path fill-rule="evenodd" d="M19 118 41 78Q42 76 44 77L56 85 55 57Q55 55 57 54L74 44Q76 43 79 43H100Q103 43 105 44L121 54Q123 55 123 57L122 85 134 77Q136 76 137 78L159 118Q160 121 157 119L128 91 91 115Q89 116.5 87 115L50 91 21 119Q18 121 19 118Z M65.5 83a10.5 10.5 0 1 0 21 0a10.5 10.5 0 1 0 -21 0Z M91.5 83a10.5 10.5 0 1 0 21 0a10.5 10.5 0 1 0 -21 0Z M60 67a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z M68 58a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z M79 54a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z M91 54a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z M102 58a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z M110 67a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/></svg>';
     let helpIndex = [], helpMd = {}, helpAt = 'index.md';
     const helpLink = (h) => (/^(https?:|#|mailto:)/.test(h) || h.endsWith('.html') || /\.md(#|$)/.test(h) ? h : `help/${h}`); // (a picture beside the files)
     const helpNav = document.createElement('nav');
@@ -7239,13 +7269,16 @@
       helpAt = globalThis.__helpAt = file; // (the terminal's help view follows the page's section)
       helpDoc.innerHTML = toHtml(helpMd[file], { link: helpLink });
       if (file === 'index.md') {
-        const brand = Object.assign(document.createElement('img'), { src: 'media/spider-paint-logo.svg', alt: 'spider-paint logo — animated spider', decoding: 'async' });
-        brand.className = 'brand';
-        brand.onerror = () => (brand.src = 'favicon.svg');
+        const brand = Object.assign(document.createElement('div'), { className: 'brand', innerHTML: SPIDER_AWAKE }); // (the logo: the spider, awake)
+        brand.setAttribute('role', 'img');
+        brand.setAttribute('aria-label', 'spider-paint: the spider, awake');
         helpDoc.prepend(brand);
+        const list = [...helpDoc.querySelectorAll('h2')].find((h) => /^sections$/i.test(h.textContent.trim())); // (the chapters are in the list beside: not twice)
+        if (list?.nextElementSibling?.tagName === 'UL') list.nextElementSibling.remove();
+        list?.remove();
       }
       helpNav.replaceChildren(
-        ...[{ file: 'index.md', title: 'Help' }, ...helpIndex].map((x) => Object.assign(document.createElement('button'), { type: 'button', textContent: x.title.replace(/\s*\(.*\)$/, ''), className: x.file === file ? 'on' : '', onclick: () => showHelp(x.file) })),
+        ...[{ file: 'index.md', title: 'Overview' }, ...helpIndex].map((x) => Object.assign(document.createElement('button'), { type: 'button', textContent: x.title.replace(/\s*\(.*\)$/, ''), className: x.file === file ? 'on' : '', onclick: () => showHelp(x.file) })),
       );
       const target = anchor && helpDoc.querySelector(`#${CSS.escape(anchor)}`);
       if (target) target.scrollIntoView({ block: 'start' });
@@ -11361,6 +11394,9 @@
       } else if (e.key === 'q' || e.key === 'Q') {
         e.preventDefault();
         if (!e.repeat) editing ? qqSphere() || leaveEdit() : enterEdit();
+      } else if (editing && (e.key === '-' || e.key === 'ü' || e.key === 'Ü') && !xf && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        if (!e.repeat) toggleTags(); // the materials of the edges and points (the HUD's ■ mat)
       } else if (editing && (e.key === '`' || e.key === 'í' || e.key === 'Í') && !xf) {
         e.preventDefault();
         if (!e.repeat) toggleCrease();
@@ -11369,6 +11405,7 @@
         if (ui.edit.mode === 'saw') applySaw();
         else if (ui.edit.mode === 'draw') buildSketch();
         else if (ui.edit.mode === 'lathe') latheEnter();
+        else if (!e.repeat && findBox.hidden) openFind(true); // (no tool that Enter finishes: the Enter box, as outside Q)
       } else if (editing && e.key === '6') {
         e.preventDefault();
         if (!e.repeat) startLathe();
@@ -11424,14 +11461,14 @@
     const STICK_DEAD = 0.12; // the middle that does nothing (a resting thumb)
     const gameHudEl = document.createElement('div');
     gameHudEl.id = 'gameHud';
-    gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">Zz</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">↵ Enter</button></div>
+    gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">Zz</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">Enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
       <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off">GG</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" ">Spc</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="charkey x" title="the character panel: build a figure from the modular library, place it (/characters)">Char</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete), Char (the character panel)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
-      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><button type="button" data-mattags title="the materials of the edges and points: a small square beside each (drag it, or tap: its thickness)">■<small>mat</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
+      <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><button type="button" data-mattags title="- (ü): the materials of the edges and points: a small square beside each (drag it, or tap: its thickness)">-<small>mat</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
         <button type="button" data-tool="g" title="move: drag">G<small>move</small></button>
@@ -12327,7 +12364,21 @@
     let dkeyState = '';
     const vvhTick = () => {
       vvhDraw();
-      // the HUD's c+D key: alt while the gizmo is out (lit while held)
+      // ---- The spider of the empty start (the logo, awake): in the middle of the view until the first touch, key or wheel, or
+    // until something is in the scene
+    const startSpiderEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'startSpider', innerHTML: SPIDER_AWAKE, hidden: true }));
+    const startSpiderOff = () => {
+      if (startSpiderEl.hidden || startSpiderEl.classList.contains('gone')) return;
+      startSpiderEl.classList.add('gone');
+      setTimeout(() => startSpiderEl.remove(), 700);
+      for (const t of ['pointerdown', 'keydown', 'wheel']) removeEventListener(t, startSpiderOff, true);
+    };
+    for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, startSpiderOff, true);
+    setTimeout(() => {
+      if (!EMBED && !allObjects().length && !startSpiderEl.classList.contains('gone')) startSpiderEl.hidden = false;
+      const watch = setInterval(() => (allObjects().length || startSpiderEl.classList.contains('gone') ? (clearInterval(watch), startSpiderOff()) : 0), 400);
+    }, 1200);
+    // the HUD's c+D key: alt while the gizmo is out (lit while held)
       if (!gg) ggAltSticky = false;
       const ds = `${gg && !editing ? 'alt' : 'c+D'}|${ggAltSticky}`;
       if (ds !== dkeyState) {

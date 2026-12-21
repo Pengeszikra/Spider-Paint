@@ -1,6 +1,6 @@
 # Commands
 
-Enter opens the find box (in the edit mode, where Enter builds, cuts or turns: **Shift+Enter**); a text starting with **/** is a command, the words after it are its argument. **/** alone lists the commands; a command with choices lists them as you type (↑↓ choose, Enter runs, Esc closes); the answer shows for a moment at the bottom.
+Enter opens the find box, in the edit mode too (only where Enter finishes a tool, the saw's cut, the sketch, the lathe, is it **Shift+Enter**); a text starting with **/** is a command, the words after it are its argument. **/** alone lists the commands; a command with choices lists them as you type (↑↓ choose, Enter runs, Esc closes); the answer shows for a moment at the bottom.
 
 **History.** The commands you run are remembered (this browser keeps the last 100, also after a reload). In an empty box **↑** brings back the last one, ↑ again the one before, **↓** forward again (past the newest: empty); Enter runs the one shown. Once you type, the arrows move in the list again.
 

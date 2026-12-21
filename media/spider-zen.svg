@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 2 162 122" fill="currentColor" role="img" aria-labelledby="zen-title">
+  <title id="zen-title">Alvó pók</title>
+  <g stroke="currentColor" stroke-width="2.4" stroke-linejoin="round">
+    <path d="M14 109 33 66 48 60 52 77 41 69Z M164 108 146 66 131 59 127 77 138 69Z"/>
+    <path d="M30 118 51 100 81 118Z M148 118 127 100 97 118Z"/>
+  </g>
+  <path fill-rule="evenodd" d="M19 118 41 78Q42 76 44 77L56 85 55 57Q55 55 57 54L74 44Q76 43 79 43H100Q103 43 105 44L121 54Q123 55 123 57L122 85 134 77Q136 76 137 78L159 118Q160 121 157 119L128 91 91 115Q89 116.5 87 115L50 91 21 119Q18 121 19 118Z
+  M66 90C70 97 80 97 85 90C86.8 87.6 83 84.9 81.2 87.5C78.5 91.6 72.6 91.6 69.8 87.5C68 85 64.4 87.5 66 90Z
+  M93 90C97 97 107 97 112 90C113.8 87.6 110 84.9 108.2 87.5C105.5 91.6 99.6 91.6 96.8 87.5C95 85 91.4 87.5 93 90Z"/>
+  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="4.6" d="M123.5 23 134 21 124 37 136 35"/>
+    <path stroke-width="4" d="M145 10 154 8.5 146 22 156.5 20.5"/>
+  </g>
+</svg>
