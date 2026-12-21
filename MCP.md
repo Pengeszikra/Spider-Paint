@@ -177,7 +177,7 @@ A command reaches only viewers that are open: the result's `sent_to` says how ma
 
 ### What the person can do in the viewer
 
-Enter: find a target by name. Tab: next target. A group is one thing under the cross (one box; G, G G, R, S, Ctrl+D, Shift+X take all of it); Q or a double click goes inside it, Esc comes out; Ctrl+G groups a selection, Ctrl+Shift+G ungroups one level. The program starts with the HUD (`/hud off`: the classic bars); G G or the gg key puts a gizmo on the model or group under the cross: the standing one (on the surfaces: ring, arrows, lean, size) or, switched with `\` (ű), the free one (six arrows along the model's or the world's axes; `'` (á): rings to turn, squares to size; + copies). W/S, A/D, R/F: speed forward, sideways, up. [ / ő and ] / ú: roll. 0 / ö: orbit. Space: stop. Esc: let go. `?` opens the full help (the `help/` folder: one markdown file a section).
+Enter: find a target by name. Tab: next target. A group is one thing under the cross (one box; G, G G, R, S, Ctrl+D, Shift+X take all of it); Q or a double click goes inside it, Esc comes out; Ctrl+G groups a selection, Ctrl+Shift+G ungroups one level. The HUD is the program's face (every switch is a key or a command); G G or the gg key puts a gizmo on the model or group under the cross: the standing one (on the surfaces: ring, arrows, lean, size) or, switched with `\` (ű), the free one (six arrows along the model's or the world's axes; `'` (á): rings to turn, squares to size; + copies). W/S, A/D, R/F: speed forward, sideways, up. [ / ő and ] / ú: roll. 0 / ö: orbit. Space: stop. Esc: let go. `?` opens the full help (the `help/` folder: one markdown file a section).
 
 ## Tools
 
