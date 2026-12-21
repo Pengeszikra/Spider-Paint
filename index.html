@@ -10799,10 +10799,6 @@
     });
     window.addEventListener('blur', () => rollKeys.clear());
     const FLY_KEYS = { w: ['f', 1], s: ['f', -1], d: ['r', 1], a: ['r', -1], r: ['u', 1], f: ['u', -1] };
-    // a click on a button hands the keyboard back to the view (a keyboard activation keeps the focus)
-    document.addEventListener('click', (e) => {
-      if (e.detail > 0 && e.target instanceof HTMLButtonElement) e.target.blur();
-    });
     // ---- Keys are data. ACTIONS is what the program can do; KEYMAP says which key does it (one table, so a mode or a user
     // setting can swap it: `bindKey('q', 'scene')`, or `KEYMAP` replaced as a whole). The console buttons call the actions directly,
     // so they keep working whatever the keys are. `once`: a held key does not repeat; `plain`: not with Ctrl / Cmd / Alt.
@@ -11243,11 +11239,26 @@
       return true;
     };
     Object.assign(window, { ACTIONS, KEYMAP, bindKey });
+    // a slider or a switch moved with the mouse or a finger lets the focus go when it is let go
+    document.addEventListener('pointerup', (e) => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement && /^(range|checkbox|radio)$/.test(t.type)) setTimeout(() => document.activeElement === t && t.blur(), 0);
+    }, true);
+    // a button clicked with the mouse or a finger (a swatch, a panel's ✕, the zen spider) does not keep the focus: else P, Enter and
+    // the other keys would go to it instead of the view (keyboard focus, Tab, stays as it is)
+    document.addEventListener('click', (e) => {
+      const b = e.target instanceof Element ? e.target.closest('button') : null;
+      if (b && e.detail > 0 && document.activeElement === b) b.blur();
+    }, true);
     document.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLTextAreaElement) return; // the error text can be selected and copied
-      if (e.target instanceof HTMLButtonElement) return; // Space and Enter belong to a focused button
+      if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return; // Space and Enter belong to a button focused from the keyboard (Tab); every other key is a command
       // typing in a field (a panel's number, a name, a list) is not a command; Esc leaves the field, the next Esc is a command again
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target?.isContentEditable) {
+      // a slider, a switch or a choice box keeps only the keys that move it: P, Enter and the rest are commands again (the focus
+      // goes back to the view)
+      const chooser = (e.target instanceof HTMLInputElement && /^(range|checkbox|radio|color)$/.test(e.target.type)) || e.target instanceof HTMLSelectElement;
+      if (chooser && !/^(Arrow|Page|Home$|End$|Tab$| $)/.test(e.key) && !(e.target instanceof HTMLSelectElement && e.key.length === 1 && !KEYMAP[e.key.toLowerCase()] && e.key !== 'Enter')) e.target.blur();
+      else if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target?.isContentEditable) {
         if (e.key === 'Escape') e.target.blur();
         return;
       }
