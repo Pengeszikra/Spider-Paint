@@ -538,43 +538,91 @@
     #gameHud button { pointer-events: auto; background: transparent; color: inherit; border: 1.5px solid currentColor; border-radius: 10px; box-shadow: none; font: inherit; text-transform: none; padding: 0 12px; min-width: 52px; height: 40px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #gameHud button:active, #gameHud button.held { background: color-mix(in srgb, currentColor 18%, transparent); }
     #gameHud .topright { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
-    /* the keys in the middle: round, spread in a loose arc as a controller's face buttons (each placed by --x, --y in the cluster) */
+    #gameHud .topright button { border-color: color-mix(in srgb, currentColor 40%, transparent); min-width: 0; height: 34px; padding: 0 12px; font-size: 12px; }
+    /* the keys: one line at the bottom, between the sticks (on a phone: the whole width, the sticks over it) */
     body { --strip: 18px; --stickW: clamp(110px, 30vmin, 170px); } /* (on the body: the material panel keeps clear of the right stick) */
     /* the material panel with the HUD: down to just above the right stick (it scrolls inside), the HUD's swatch column hidden under it */
     /* the material panel (P): one box, the same with and without the HUD; its top row (pipette, name, close) stays, the rest scrolls */
-    body #palette.side { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 56px); right: max(10px, env(safe-area-inset-right, 0px)); bottom: auto; left: auto; width: min(calc(100vw - 20px), 300px); max-height: calc(100dvh - max(10px, env(safe-area-inset-top, 0px)) - 56px - 60px); padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; border: 1.5px solid var(--outline); border-radius: 14px; background: color-mix(in srgb, #0b0b0a 95%, transparent); }
-    body.hud #palette.side { max-height: calc(100dvh - max(10px, env(safe-area-inset-top, 0px)) - 56px - max(14px, env(safe-area-inset-bottom, 0px)) - var(--strip) - var(--stickW) - 70px); }
-    #palette .palhead { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-    #palette .palhead b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #palette .palhead button { flex: none; width: 32px; height: 32px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 8px; background: none; color: var(--fg); border: 1.5px solid var(--line); }
-    #palette .palhead button.on { background: var(--teal); color: #04181a; border-color: var(--teal); }
-    #palette .palbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 12px 12px; display: grid; align-content: start; gap: 8px; }
+    body { --palW: min(88vw, 340px); }
+    body #palette.side { top: 0; right: 0; bottom: 0; left: auto; width: var(--palW); max-height: none; padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; border: 0; border-left: 1px solid #ffffff1a; border-radius: 0; background: #0e0f10; color: #c9ccd1; font: 500 13px/1.3 var(--font-mono); z-index: 8; }
+    #palette .palhead { flex: none; display: flex; align-items: center; justify-content: space-between; padding: max(18px, env(safe-area-inset-top, 0px)) 20px 8px; }
+    #palette .palhead .paltitle { font: 600 19px/1 var(--font-mono); color: #f2f2f2; letter-spacing: 0.02em; }
+    #palette .palhead button { width: 32px; height: 32px; min-width: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; box-shadow: none; color: #e8e8e8; font-size: 20px; }
+    #palette .palbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 20px 14px; display: grid; align-content: start; gap: 10px; scrollbar-width: thin; }
+    #palette .palcur { display: flex; align-items: center; gap: 10px; padding: 2px 0 4px; }
+    #palette .palcur i { flex: none; width: 16px; height: 16px; border-radius: 50%; }
+    #palette .palcur b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8e8e8; font-weight: 500; }
+    #palette .palcur button { flex: none; width: 32px; height: 32px; min-width: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; box-shadow: none; color: #e8e8e8; }
+    #palette .palcur button.on { background: var(--teal); color: #04181a; }
+    #palette .palcur button svg { width: 20px; height: 20px; }
+    #palette .grid { gap: 8px; }
+    #palette .sw { position: relative; border: 0; border-radius: 6px; box-shadow: none; }
+    #palette .sw.on { outline: 0; }
+    #palette .sw.on::after { content: '✓'; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; display: grid; place-items: center; background: var(--teal); color: #04181a; font-size: 12px; font-weight: 700; }
+    #palette .sw.add { border: 1px dashed #ffffff30; color: #c9ccd1; }
+    #palette h4 { margin: 14px 0 0; font: 600 16px/1 var(--font-mono); color: #f2f2f2; letter-spacing: 0.02em; }
+    #palette label { grid-template-columns: 74px minmax(0, 1fr) 40px !important; gap: 10px; color: #d5d7da; }
+    #palette label.thick { grid-template-columns: 74px minmax(0, 1fr) 62px !important; }
+    #palette label.url { grid-template-columns: 74px minmax(0, 1fr) !important; }
+    #palette input[type=range] { -webkit-appearance: none; appearance: none; height: 18px; background: none; }
+    #palette input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: #3a3d42; }
+    #palette input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: #3a3d42; }
+    #palette input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; margin-top: -6px; border-radius: 50%; background: var(--teal); border: 0; }
+    #palette input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: var(--teal); border: 0; }
+    #palette input[type=range]:disabled { opacity: 0.35; }
+    #palette input#pickHue { height: 18px; border-radius: 9px; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+    #palette input#pickHue::-webkit-slider-runnable-track { height: 18px; background: none; }
+    #palette input#pickHue::-webkit-slider-thumb { margin-top: 0; width: 18px; height: 18px; background: #fff; border: 2px solid #000; }
+    #palette label input[type=text] { border: 0; border-bottom: 1px solid #3a3d42; border-radius: 0; text-align: right; padding: 2px 0; }
+    #palette .orgctl input[type=checkbox] { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 34px; height: 18px; margin: 0; border-radius: 9px; background: #3a3d42; cursor: pointer; transition: background 0.12s; }
+    #palette .orgctl input[type=checkbox]::after { content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #9aa0a6; transition: transform 0.12s, background 0.12s; }
+    #palette .orgctl input[type=checkbox]:checked { background: var(--teal); }
+    #palette .orgctl input[type=checkbox]:checked::after { transform: translateX(16px); background: #fff; }
+    #palette .palfoot { flex: none; padding: 10px 20px max(16px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid #ffffff12; }
+    #palette .palfoot button { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--teal); font: 600 19px/1 var(--font-mono); letter-spacing: 0.04em; }
+    #palette .palfoot button:not(:disabled):hover { background: color-mix(in srgb, var(--teal) 12%, transparent); }
+    /* a phone: the panel over the top third of the screen, the HUD below it */
+    @media (max-width: 640px) {
+      body #palette.side { left: 0; right: 0; bottom: auto; width: auto; height: 33dvh; border-left: 0; border-bottom: 1px solid #ffffff1a; }
+      body.pal #gameHud { top: 33dvh; }
+      body.pal :is(#hud, #flight) { display: none !important; }
+      #palette .palhead { padding: max(10px, env(safe-area-inset-top, 0px)) 14px 4px; }
+      #palette .palhead .paltitle { font-size: 16px; }
+      #palette .palbody { padding: 4px 14px 10px; gap: 8px; }
+      #palette .grid { grid-template-columns: repeat(8, 1fr); gap: 6px; }
+      #palette h4 { margin-top: 8px; font-size: 14px; }
+      #palette .palfoot { padding: 4px 14px 8px; }
+      #palette .palfoot button { padding: 6px; font-size: 16px; }
+    }
     #palette .palbody > * { min-width: 0; }
-    #palette label { grid-template-columns: 50px minmax(0, 1fr) 36px !important; }
-    #palette label.thick { grid-template-columns: 50px minmax(0, 1fr) 62px !important; }
     #palette label > span:last-child { overflow: hidden; text-align: right; white-space: nowrap; }
     #palette label input[type=text], #palette label select { width: 100%; min-width: 0; box-sizing: border-box; }
-    #palette label.url { grid-template-columns: 50px minmax(0, 1fr) !important; }
     #palette label.plot { grid-template-columns: minmax(0, 1fr) !important; gap: 4px; }
     #palette label.plot[hidden] { display: none !important; }
     #palette label.plot textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; background: #0003; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
     #palette:not(.url) label.url, #palette:not(.shader) label.shader { display: none !important; }
     #palette .sw.nopick { outline: 1.5px dashed var(--muted); outline-offset: -5px; }
     body.hud:has(#palette:not([hidden])) #gameHud :is(.swatches, .fold.side) { display: none; }
-    #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); width: 400px; height: 128px; }
+    #gameHud .mid { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip)); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 6px; max-width: calc(100vw - 2 * var(--stickW) - 48px); overflow-x: auto; scrollbar-width: none; border-radius: 10px; background: color-mix(in srgb, #0b0b0a 62%, transparent); pointer-events: auto; }
+    #gameHud .mid::-webkit-scrollbar { display: none; }
+    #gameHud .mid button { flex: none; position: static; width: auto; min-width: 34px; height: 32px; padding: 0 9px; border: 0; border-radius: 7px; font-size: 13px; letter-spacing: 0.04em; }
+    #gameHud .mid button.on { background: none; color: var(--teal); box-shadow: inset 0 -2px 0 var(--teal); }
+    #gameHud .mid .sep { flex: none; width: 1px; height: 18px; margin: 0 5px; background: currentColor; opacity: 0.35; }
+    #gameHud .mid .x { display: none; } /* (the rarer keys: behind …, or out while they are in use) */
+    #gameHud .mid.open .x, body.blading #gameHud .mid .bladekey, #gameHud .mid:has(.ggkey.on) .dkey { display: block; }
+    #gameHud .mid.open .morekey { color: var(--teal); }
+    #gameHud .mid .fold.bot { position: static; transform: none; width: 28px; min-width: 0; height: 32px; opacity: 0.7; }
     /* driving: the top of a see-through steering wheel above the round keys (it turns with the wheel), so the mode is plain to see */
-    #gameHud .carwheel { display: none; position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 134px); width: 300px; height: 118px; transform: translateX(-50%); overflow: hidden; pointer-events: none; opacity: 0.5; }
+    #gameHud .carwheel { display: none; position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 52px); width: 300px; height: 118px; transform: translateX(-50%); overflow: hidden; pointer-events: none; opacity: 0.5; }
     body.car #gameHud .carwheel { display: block; }
     #gameHud .carwheel svg { width: 300px; height: 300px; display: block; }
     #gameHud .carwheel g { transition: transform 0.08s linear; }
-    @media (max-width: 780px) { #gameHud .carwheel { width: 190px; height: 76px; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 184px); } #gameHud .carwheel svg { width: 190px; height: 190px; } }
+    @media (max-width: 780px) { #gameHud .carwheel { width: 190px; height: 76px; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 52px + var(--stickW) + 10px); } #gameHud .carwheel svg { width: 190px; height: 190px; } }
     #gameHud .carwheel { transition: bottom 0.2s ease; }
-    #gameHud.botclosed .carwheel { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 28px); } /* the round keys folded away: the wheel comes down to the fold key */
-    #gameHud .mid button[data-shift] { font-size: 11px; letter-spacing: 0; }
+    #gameHud.botclosed .carwheel { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 44px); } /* the keys folded away: the wheel comes down to the line */
     #gameHud .mid button.vvkey { display: none; font-size: 13px; letter-spacing: 0; }
     body.vv #gameHud .mid button.vvkey { display: block; }
-    #gameHud .mid button.bladekey { font-size: 10px; letter-spacing: 0; }
-    body.blading #gameHud .mid button.bladekey { background: color-mix(in srgb, currentColor 26%, transparent); font-size: 18px; }
+    body.blading #gameHud .mid button.bladekey { color: var(--teal); }
     /* the swatches on the right: a few palette materials (the current one ringed); a tap paints, a double tap paints the whole model */
     #gameHud .swatches { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-62%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
     #gameHud .swatches button { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 4px; background: var(--c); }
@@ -586,20 +634,7 @@
       #gameHud .fold.side { top: 62px !important; height: 30px; }
     }
     /* a very narrow frame (a Reddit post's mobile view is ~325 px): smaller round keys and sticks, so they still fit side by side */
-    @media (max-width: 380px) {
-      body.hud { --stickW: 74px; }
-      body.hud #gameHud .mid { width: 158px !important; height: 128px !important; }
-      body.hud #gameHud .mid button { width: 35px !important; height: 35px !important; font-size: 10px !important; }
-      body.hud #gameHud .mid button[data-key='q'], body.hud #gameHud .mid button[data-key='Escape'], body.hud #gameHud .mid button.ggkey { left: 0 !important; }
-      body.hud #gameHud .mid button[data-key='t'], body.hud #gameHud .mid button[data-key='v'], body.hud #gameHud .mid button[data-key='H'] { left: 41px !important; }
-      body.hud #gameHud .mid button[data-key='Tab'], body.hud #gameHud .mid button[data-key=' '], body.hud #gameHud .mid button.bladekey { left: 82px !important; }
-      body.hud #gameHud .mid button[data-key='0'], body.hud #gameHud .mid button[data-key='m'], body.hud #gameHud .mid button.vvkey { left: 123px !important; }
-      body.hud #gameHud .mid button[data-key='q'], body.hud #gameHud .mid button[data-key='t'], body.hud #gameHud .mid button[data-key='Tab'], body.hud #gameHud .mid button[data-key='0'] { top: 0 !important; }
-      body.hud #gameHud .mid button[data-key='Escape'], body.hud #gameHud .mid button[data-key='v'], body.hud #gameHud .mid button[data-key=' '], body.hud #gameHud .mid button[data-key='m'] { top: 45px !important; }
-      body.hud #gameHud .mid button.ggkey, body.hud #gameHud .mid button[data-key='H'], body.hud #gameHud .mid button.bladekey, body.hud #gameHud .mid button.vvkey { top: 90px !important; }
-      body.hud #gameHud .fold.bot { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 134px) !important; }
-      body.hud #gameHud .ukey, body.hud #gameHud .xkey { width: 38px; height: 38px; }
-    }
+    @media (max-width: 380px) { body.hud { --stickW: 74px; } }
     #gameHud .swatches button.more, #gameHud .swatches button.pip { background: transparent; font-size: 12px; display: grid; place-items: center; }
     /* the gg gizmo (the HUD): drawn over the view in the HUD's ink with a dark rim; the handles catch the pointer, the rest lets it through */
     #thickPop { position: fixed; z-index: 40; background: rgba(18, 20, 24, 0.94); color: #e8e4d8; border: 1px solid #ffd43b88; border-radius: 10px; padding: 6px 8px; font: 600 12px ui-monospace, Menlo, monospace; box-shadow: 0 4px 18px #0008; }
@@ -656,13 +691,9 @@
     #ggGizmo .hot .gg-line, #ggGizmo .gg-line.hot { stroke-width: 3.6; }
     #ggGizmo .gg-dot.hot, #ggGizmo .gg-size.hot { transform-box: fill-box; transform-origin: center; transform: scale(1.35); }
     /* (the gizmo stays in zen: the model is still worked on there) */
-    /* the gizmo's help: one line at the top, in the middle; not on a phone (no room, no keys), not in zen */
-    #ggHelp { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(56vw, 760px); z-index: 6; pointer-events: none; text-align: center; font: 12px/1.45 ui-monospace, Menlo, monospace; color: var(--hudInk, #f2ead3); opacity: 0.82; text-shadow: 0 0 3px #000, 0 0 3px #000; }
     /* the free gizmo's amount box (a double click on an arrow, a square or a ring) */
     #ggAsk { position: fixed; z-index: 7; width: 21ch; padding: 4px 8px; border: 1.5px solid var(--hudInk, #f2ead3); border-radius: 6px; background: rgba(0, 0, 0, 0.72); color: var(--hudInk, #f2ead3); font: 14px ui-monospace, Menlo, monospace; outline: none; }
     #ggAsk.bad { border-color: #ff6b6b; }
-    #ggHelp:empty, body.zen #ggHelp, body.pwa #ggHelp { display: none; }
-    @media (pointer: coarse), (max-width: 640px) { #ggHelp { display: none; } }
     #vvHeight { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; overflow: visible; color: #3ee6f0; display: none; }
     #vvHeight * { pointer-events: none; }
     #vvHeight .gg-line { fill: none; stroke: currentColor; stroke-width: 2; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
@@ -672,19 +703,12 @@
     #vvHeight .vh-knob.hot { stroke-width: 4; }
     #vvHeight .vh-label { fill: currentColor; font: 600 13px ui-monospace, monospace; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
     #gameHud .swatches button.pip.on { background: color-mix(in srgb, currentColor 26%, transparent); }
-    #gameHud .mid button { position: absolute; left: var(--x); top: var(--y); width: var(--d, 48px); height: var(--d, 48px); min-width: 0; padding: 0; border-radius: 50%; }
     #gameHud .toprow { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); display: flex; gap: 6px; align-items: center; }
     #gameHud .modes { display: flex; gap: 4px; }
     #gameHud .modes i { font-style: normal; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 6px; background: var(--m); color: #111; font-size: 12px; font-weight: 700; box-sizing: border-box; }
     #gameHud .stick { position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip)); width: var(--stickW); aspect-ratio: 1; border: 1.5px solid currentColor; border-radius: 50%; pointer-events: auto; touch-action: none; }
     #gameHud .stick.l { left: max(14px, env(safe-area-inset-left, 0px)); }
     /* U over the left stick (to the left), Shift+X over the right one (to the right) */
-    #gameHud .ukey, #gameHud .xkey { position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--stickW) + 14px); width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; }
-    #gameHud .ukey { left: max(10px, env(safe-area-inset-left, 0px)); }
-    #gameHud .xkey { right: max(10px, env(safe-area-inset-right, 0px)); font-size: 11px; letter-spacing: 0; }
-    #gameHud.botclosed :is(.ukey, .xkey, .dkey) { display: none; }
-    #gameHud .dkey { position: absolute; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--stickW) + 14px); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font-size: 11px; letter-spacing: 0; }
-    body.hud #gameHud .dkey { width: 38px; height: 38px; right: calc(max(10px, env(safe-area-inset-right, 0px)) + 46px); }
     body.viewonly #gameHud .dkey { display: none !important; }
     #gameHud .topright .daily { font-size: 12px; letter-spacing: 0; }
     #gameHud .topright .daily[hidden] { display: none; }
@@ -700,23 +724,18 @@
     /* a phone (or a narrow window: a Reddit post's own frame is ~625 px wide even on a desktop): smaller sticks, the round keys closer,
        still between them */
     @media (max-width: 780px) {
-      body { --stickW: clamp(84px, 24vw, 124px); }
+      body { --stickW: clamp(84px, 24vw, 124px); --keyline: 44px; }
       #gameHud .stick.l { left: 8px; } #gameHud .stick.r { right: 8px; }
-      #gameHud .mid { width: 176px; height: 150px; }
-      #gameHud .mid button { width: 40px !important; height: 40px !important; font-size: 11px; }
-      #gameHud .mid button[data-key='q'] { left: 0; top: 0; } #gameHud .mid button[data-key='t'] { left: 46px; top: 0; }
-      #gameHud .mid button[data-key='Tab'] { left: 92px; top: 0; } #gameHud .mid button[data-key='0'] { left: 136px; top: 0; }
-      #gameHud .mid button[data-key='Escape'] { left: 0; top: 52px; } #gameHud .mid button[data-key='v'] { left: 46px; top: 52px; }
-      #gameHud .mid button[data-key=' '] { left: 92px; top: 52px; } #gameHud .mid button[data-key='m'] { left: 136px; top: 52px; }
-      #gameHud .mid button.ggkey { left: 0; top: 104px; } #gameHud .mid button[data-key='H'] { left: 46px; top: 104px; font-size: 10px; }
-      #gameHud .mid button.bladekey { left: 92px; top: 104px; } #gameHud .mid button.vvkey { left: 136px; top: 104px; }
+      #gameHud .stick { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--keyline) + 18px); }
+      #gameHud .mid { left: 6px; right: 6px; transform: none; max-width: none; justify-content: space-between; padding: 3px 4px; gap: 0; }
+      #gameHud .mid button { min-width: 26px; height: 34px; padding: 0 5px; font-size: 11px; }
+      #gameHud .mid .sep { margin: 0 2px; }
+      #gameHud .mid.open { justify-content: flex-start; }
     }
-    /* the bottom (sticks, round keys) folds down, the swatches fold to the right */
+    /* the bottom (sticks, the keys) folds down (▾ at the end of the line), the swatches fold to the right */
     #gameHud button.fold { position: absolute; min-width: 0; width: 44px; height: 22px; padding: 0; border-radius: 11px; font-size: 12px; opacity: 0.8; }
-    #gameHud .fold.bot { left: 50%; transform: translateX(-50%); bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 136px); }
-    @media (max-width: 780px) { #gameHud .fold.bot { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 158px); } }
-    #gameHud.botclosed .stick, #gameHud.botclosed .mid { display: none; }
-    #gameHud.botclosed .fold.bot { bottom: calc(max(6px, env(safe-area-inset-bottom, 0px)) + var(--strip)); }
+
+    #gameHud.botclosed .stick, #gameHud.botclosed .mid > :not(.fold) { display: none; }
     #gameHud .fold.side { right: max(8px, env(safe-area-inset-right, 0px)); top: max(64px, calc(50% - 262px)); width: 22px; height: 40px; }
     #gameHud.swclosed .swatches { display: none !important; }
     /* the edit buttons (Q: the tool column, 1 2 3, X Y Z) fold away to the left: their switch sits after the modes, top left */
@@ -784,9 +803,11 @@
     @keyframes blink { 50% { opacity: 0.15; } }
     /* the palette open: the view, the top line and the console get narrower by the width of the panel instead of lying behind it */
     @media (min-width: 641px) {
-      body.pal { --palR: min(88vw, 320px); }
+      body.pal { --palR: var(--palW); }
       body.pal:not(.pwa) #stage { right: var(--palR); }
       body.pal:not(.pwa) footer.console .read, body.pal #editbar { left: calc(50% - var(--palR) / 2); }
+      body.pal #gameHud { right: var(--palR); }
+      body.pal #flight { right: calc(var(--palR) + 44px) !important; }
     }
     #cmdToast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 40; max-width: min(640px, 92vw); padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 0.9em; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
     #cmdToast.busy { background: #24303a; color: #cfe6f0; }
@@ -909,27 +930,31 @@
     <p id="svgNote" class="note"></p>
   </aside>
   <aside id="palette" class="side" hidden aria-label="Material palette">
-    <div class="palhead"><button id="pickMat" type="button" title="the pipette: the material of a face (I)" aria-label="pipette"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button><b id="current">–</b><button id="palClose" type="button" aria-label="Close" title="close (P)">✕</button></div>
+    <div class="palhead"><b class="paltitle">Material</b><button id="palClose" type="button" aria-label="Close" title="close (P)">✕</button></div>
     <div class="palbody">
+    <div class="palcur"><i id="curDot"></i><b id="current">–</b><button id="pickMat" type="button" title="the pipette: the material of a face (I)" aria-label="pipette"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.5a2.1 2.1 0 0 1 3 3l-2.5 2.5-3-3zM14.5 5.5l-9 9-1 4.5 4.5-1 9-9"/></svg></button></div>
     <div class="grid" id="swatches"></div>
-    <label>metal <input type="range" id="p-metal" min="0" max="1" step="0.05" /><span id="v-metal"></span></label>
-    <label>rough <input type="range" id="p-rough" min="0" max="1" step="0.05" /><span id="v-rough"></span></label>
-    <label>alpha <input type="range" id="p-alpha" min="0" max="1" step="0.05" /><span id="v-alpha"></span></label>
-    <label>emit <input type="range" id="p-emit" min="0" max="5" step="0.1" /><span id="v-emit"></span></label>
-    <label class="plot" title="A plot: the material draws its data (JSON or CSV) on its faces (2D: line, scatter, bar, area) or inside the box they make (3D: scatter3d, line3d, surface, bars3d). /plot TYPE makes one with sample data; edit the JSON here (it is read when you leave the field)">plot <textarea id="p-plot" rows="7" spellcheck="false" autocapitalize="off" aria-label="the plot (JSON)"></textarea></label>
-    <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
-    <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
-    <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
-    <label class="org" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
-    <label class="org" title="Curve: the faces of this material are a smooth surface and the mesh its cage (Q edits the cage, the surface follows); neighbouring faces of it melt into one smooth skin, ` or í in Q makes the picked lines sharp. The slider: how smooth (0 flat … 1 fully). /curve res N: how fine">curve <span class="orgctl"><input type="checkbox" id="p-curve" aria-label="curve" /><input type="range" id="p-curvek" min="0.05" max="1" step="0.05" aria-label="smoothness" /></span><span id="v-curvek"></span></label>
-    <div class="row bakerow"><button type="button" id="p-bake" title="Bake: what wall, organic and curve make of this material becomes plain geometry (in Q: of the edited object; else every object made of it); the thin cage, the rods' skeleton and the material's switches are no longer parameters there. U undoes it">bake</button></div>
-    <label class="shader" title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">shader <select id="p-proc"></select><span></span></label>
+    <h4>Surface</h4>
+    <label>Metal <input type="range" id="p-metal" min="0" max="1" step="0.05" /><span id="v-metal"></span></label>
+    <label>Rough <input type="range" id="p-rough" min="0" max="1" step="0.05" /><span id="v-rough"></span></label>
+    <label>Alpha <input type="range" id="p-alpha" min="0" max="1" step="0.05" /><span id="v-alpha"></span></label>
+    <label>Emit <input type="range" id="p-emit" min="0" max="5" step="0.1" /><span id="v-emit"></span></label>
+    <label class="shader" title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">Shader <select id="p-proc"></select><span></span></label>
+    <label class="plot" title="A plot: the material draws its data (JSON or CSV) on its faces (2D: line, scatter, bar, area) or inside the box they make (3D: scatter3d, line3d, surface, bars3d). /plot TYPE makes one with sample data; edit the JSON here (it is read when you leave the field)">Plot <textarea id="p-plot" rows="7" spellcheck="false" autocapitalize="off" aria-label="the plot (JSON)"></textarea></label>
+    <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">Url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
+    <h4>Geometry</h4>
+    <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">Soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
+    <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">Wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
+    <label class="org" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">Organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
+    <label class="org" title="Curve: the faces of this material are a smooth surface and the mesh its cage (Q edits the cage, the surface follows); neighbouring faces of it melt into one smooth skin, ` or í in Q makes the picked lines sharp. The slider: how smooth (0 flat … 1 fully). /curve res N: how fine">Curve <span class="orgctl"><input type="checkbox" id="p-curve" aria-label="curve" /><input type="range" id="p-curvek" min="0.05" max="1" step="0.05" aria-label="smoothness" /></span><span id="v-curvek"></span></label>
+    <h4>Colour</h4>
     <div class="picker" id="picker">
       <div class="sv" id="pickSV" aria-label="Saturation and brightness"><i id="pickDot"></i></div>
       <input type="range" id="pickHue" min="0" max="359" step="1" aria-label="Hue" />
     </div>
     <div class="row"><input type="text" id="custom" value="#c0392b" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour of the material (hex)" /></div>
     </div>
+    <div class="palfoot bakerow"><button type="button" id="p-bake" title="Bake: what wall, organic and curve make of this material becomes plain geometry (in Q: of the edited object; else every object made of it); the thin cage, the rods' skeleton and the material's switches are no longer parameters there. U undoes it">Bake</button></div>
   </aside>
 
   <button id="zenOff" type="button" class="slate" aria-label="Leave zen mode (Z or Esc)" title="Leave zen (Z or Esc)">Z</button>
@@ -6893,6 +6918,7 @@
       swatchesEl.append(add);
       const m = materials[ui.paint.current];
       currentEl.textContent = m.name;
+      document.getElementById('curDot').style.background = m.color;
       document.getElementById('custom').value = m.color;
       if (pickerSet) pickerSet(m.color);
       for (const k of PROPS) {
@@ -11374,15 +11400,13 @@
     const STICK_DEAD = 0.12; // the middle that does nothing (a resting thumb)
     const gameHudEl = document.createElement('div');
     gameHudEl.id = 'gameHud';
-    gameHudEl.innerHTML = `<div class="topright"><button type="button" class="vr" id="xrBtn" title="VR: the scene in a headset (immersive-vr; /vr). While on it glows; press again to leave (or X on the left controller)" hidden>VR</button><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">zen</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">⏎</button></div>
-      <button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="xkey" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="dkey" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button>
+    gameHudEl.innerHTML = `<div class="topright"><button type="button" class="vr" id="xrBtn" title="VR: the scene in a headset (immersive-vr; /vr). While on it glows; press again to leave (or X on the left controller)" hidden>VR</button><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">Zz</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">↵ Enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
-      <div class="mid"><button type="button" data-key="Escape" style="--x:0px;--y:66px">esc</button><button type="button" data-key="Tab" style="--x:64px;--y:40px">tab</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)" style="--x:114px;--y:80px">V</button><button type="button" data-key="q" title="the edit mode (Q): in, out" style="--x:122px;--y:6px;--d:52px">Q</button><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)" style="--x:170px;--y:64px">0</button><button type="button" data-key="t" style="--x:186px;--y:8px">t</button><button type="button" data-key=" " style="--x:232px;--y:58px;--d:58px">spc</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)" style="--x:244px;--y:4px">M</button><button type="button" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo" style="--x:350px;--y:22px">sh+H</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off" style="--x:352px;--y:78px">gg</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)" style="--x:296px;--y:-16px">/~</button><button type="button" class="bladekey" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away" style="--x:-52px;--y:20px">blade</button></div>
+      <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="gg: the gizmo on the object under the cross (with its group); again: off">GG</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" ">Spc</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
-      <button type="button" class="fold bot" title="the sticks and the round keys: down, up">▾</button>
       <div class="toprow"><span class="modes" aria-label="The modes that are on"></span><button type="button" class="fold tools" title="the edit buttons (Q): in, out">‹</button><div class="etop"><button type="button" data-mode="vertex">1<small>pt</small></button><button type="button" data-mode="edge">2<small>ln</small></button><button type="button" data-mode="face">3<small>fc</small></button><button type="button" data-mattags title="the materials of the edges and points: a small square beside each (drag it, or tap: its thickness)">■<small>mat</small></button><i></i><button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button></div></div>
       <div class="etools">
         <button type="button" data-tool="select" title="select: a tap picks, a drag turns the view">sel</button>
@@ -11697,6 +11721,8 @@
       hudFold(cls, was);
     }
     gameHudEl.querySelector('.fold.bot').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('botclosed', !gameHudEl.classList.contains('botclosed'))));
+    // … in the line: the rarer keys (sh+H, blade, c+D, sh+X) in or out
+    gameHudEl.querySelector('.morekey').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), e.currentTarget.parentElement.classList.toggle('open')));
     gameHudEl.querySelector('.fold.side').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('swclosed', !gameHudEl.classList.contains('swclosed'))));
     gameHudEl.querySelector('.fold.tools').addEventListener('pointerdown', (e) => (e.preventDefault(), e.stopPropagation(), hudFold('toolsclosed', !gameHudEl.classList.contains('toolsclosed'))));
     swatchEl.addEventListener('pointerdown', (e) => {
@@ -11948,8 +11974,7 @@
       hudModes();
       ggLoop();
     };
-    const ggHelpEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ggHelp' }));
-    const ggNote = () => gg && (ggHelpEl.textContent = gg.free ? `gg ${gg.name} (free, ${ggLocal ? 'local' : 'global'} axes): ${gg.tool === 'move' ? 'arrows move (Alt: a copy · double click: the distance, ++ 2m x 3: copies) · dot moves freely' : 'rings turn (double click: degrees) · squares size (double click: a factor) · dot sizes the whole'} · X Y Z lock · ' turn+size · g move · \\ standing · Esc` : `gg ${gg.name}: ring turn · arrows move · dot slide · ▲▼ size · top lean · Ctrl+D copy · \\ the free gizmo · Esc`);
+    const ggNote = () => {}; // (no gizmo help text: the handles speak for themselves, ? has the keys)
     // \ (ű): the other gizmo, on the model it is on (and for the next ones)
     const ggSwitch = () => {
       if (!gg && !viewOnly) {
@@ -11980,7 +12005,6 @@
       ggHandles = [];
       ggHover(null);
       ggSvg.style.display = 'none';
-      ggHelpEl.textContent = '';
       hudModes();
     };
     // the model's size round its foot: how high it reaches along the up, how wide its footprint is

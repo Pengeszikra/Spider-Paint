@@ -2,12 +2,12 @@
 
 ## The screen
 
-The program's face is the **HUD** over the view (the round keys, the two sticks, the swatches; see [Flying and looking](flying.md)). Everything else is a key or a command of the Enter box (**⏎**, top right; `/` lists the commands). A story hides the HUD while it plays and shows its own player bar at the bottom; embedded in a chat the program starts in zen, and leaving zen shows the HUD.
+The program's face is the **HUD** over the view (the line of keys, the two sticks, the swatches; see [Flying and looking](flying.md)). Everything else is a key or a command of the Enter box (**⏎**, top right; `/` lists the commands). A story hides the HUD while it plays and shows its own player bar at the bottom; embedded in a chat the program starts in zen, and leaving zen shows the HUD.
 
 - **Middle:** the 3D view, full screen. The **cross** follows the surface under the pointer; most keys act on what is under it. The small box at the top left says what is under the cross and whether a target is set.
 - **Top right:** **VR** (only where the browser can show immersive VR: a headset, the emulator), **zen** and **⏎** (the Enter box).
-- **Bottom:** the HUD's sticks and round keys, and under them a quiet line of readouts: the notes (saved, …), the surface, yaw, pitch, speed, pick, objects, view, live.
-- **Side panel:** the material palette (**P**), this help (**?**), the characters (`/char panel`), the svg export (`/svg panel`) open on the right, one at a time. **Esc** closes it.
+- **Bottom:** the HUD's sticks and its line of keys, and under them a quiet line of readouts: the notes (saved, …), the surface, yaw, pitch, speed, pick, objects, view, live.
+- **Side panel:** the material palette (**P**: the whole height on the right; on a phone the top third of the screen), this help (**?**), the characters (`/char panel`), the svg export (`/svg panel`) open on the right, one at a time. **Esc** closes it.
 - **Phone:** the same HUD, a little more compact.
 
 What the old console's switches did is a key or a command now: **E** edges, **9** the renderer (`/gpu svg`, `/gpu webgpu`), **C** glow, **N** smooth, `/studio`, **;** freeze, **L** light, `/bg` the sky colour and `/fog` the fog (both saved with the scene), **Q** edit, **M** a prism, **Shift+X** delete, **T** target, `/l` and `/merge` the scene list, `/new` clear, **U** undo, `/fit` frame the scene, **Z** zen, `/vehicle`, `/rec` and `/replay`, `/keycast`.

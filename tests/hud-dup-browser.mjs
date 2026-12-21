@@ -45,6 +45,7 @@ await sleep(800);
 if (await page.evaluate(() => globalThis.__3draft.gizmo())) await tapEl('#gameHud .mid .ggkey'); // (M may leave the gizmo on its prism: off, for the plain copy first)
 const n0 = (await names()).length;
 assert.equal(await label(), 'c+D');
+await tapEl('#gameHud .mid .morekey'); // (c+D is one of the rarer keys: behind …)
 await tapEl('#gameHud .dkey');
 await sleep(800);
 const n1 = (await names()).length;
