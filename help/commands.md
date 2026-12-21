@@ -135,9 +135,9 @@ The story: play / pause, go to a moment
 
 Record every move into a JSON file (again: stop and save it); play such a recording back (again: stop). See [Saving](saving.md)
 
-### `/keycast`, `/keycast off`
+### `/tutorial`, `/tutorial off` (`/keycast`)
 
-The keys pressed, shown big over the view (for a tutorial video); the browser keeps the choice
+The tutorial display for a recording: the keys (with Ctrl, Alt, Shift, Cmd), the clicks (left, right, middle, double), a drag, the wheel, a tap, the HUD's keys by name, a command sent from the Enter box, and the mouse moved after G, R, S, E, B, M (once, not every move). The newest stays in the middle at the top, the three before it step left and fade; the same key again counts up (×3); after a pause the row fades out. The browser keeps the choice
 
 ### `/cartune steer 280 · gas 750 · steerback 0.45 · brakeback 0.05`
 
