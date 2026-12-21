@@ -127,6 +127,10 @@ Target an object, or fly to a point
 
 How the camera moves
 
+### `/drive-starship` (`/starship`), `/drive-car` (`/drive`)
+
+Fly a starship (the deep sky's own mode; the HUD shows **starship**), or drive a car
+
 ### `/play`, `/seek seconds`
 
 The story: play / pause, go to a moment

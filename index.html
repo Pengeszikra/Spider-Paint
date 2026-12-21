@@ -5344,6 +5344,7 @@
     const bigBall = () => {
       if (!gcam || gcam.ortho) return null;
       const { eye, f, r, u, k } = gcam;
+      const half = (gcam.size ?? 800) / 2; // (the panel is a square round the view)
       let best = null;
       for (const o of allObjects()) {
         const i = o.inst;
@@ -5352,7 +5353,11 @@
         const depth = dx * f[0] + dy * f[1] + dz * f[2];
         if (depth <= 0) continue;
         const R = ((instSize(i, 'core') || 0) * k) / depth;
-        if (R > 2 && (!best || R > best.R)) best = { x: ((dx * r[0] + dy * r[1] + dz * r[2]) / depth) * k, y: -((dx * u[0] + dy * u[1] + dz * u[2]) / depth) * k, R, depth, i };
+        if (R <= 2) continue;
+        const x = ((dx * r[0] + dy * r[1] + dz * r[2]) / depth) * k, y = -((dx * u[0] + dy * u[1] + dz * u[2]) / depth) * k;
+        // only a ball whose disc reaches into the view: the host star just off screen must not take the place of the planet in it
+        if (Math.abs(x) - R > half || Math.abs(y) - R > half) continue;
+        if (!best || R > best.R) best = { x, y, R, depth, i };
       }
       return best;
     };
@@ -11609,6 +11614,7 @@
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
+      if (space()) m('starship', '#a5d8ff', 'starship: flying among the stars (/drive-car: the car, /vehicle none: on foot)');
       if (matModeNow.plot) m('plot', '#e9c46a', 'plot: the material (chosen, or under the cross) draws data');
       if (matModeNow.organic) m('organic', '#c98d6b', 'organic: rods and balls melted into one body (the edited object, the one under the cross, or the chosen material)');
       if (matModeNow.curve) m('curve', '#8ecae6', 'curve: smooth surfaces, the mesh their cage (the edited object, the one under the cross, or the chosen material); in Q ` or í: sharp lines');
@@ -15676,6 +15682,10 @@
           return `vehicle: ${a}`;
         } },
         { names: ['stand'], hint: 'stand on the planet (or the ground) below you, at eye height: the speed stops, the roll levels (key: . . twice quickly)', run: () => standHere() },
+        { names: ['drive-starship', 'starship', 'fly-starship'], hint: 'fly a starship: the stars, planets and galaxies at their real distances (the deep sky\'s own mode)', run: () => {
+          setVehicle('starship');
+          return 'starship: W A S D fly · R F up, down · [ ] speed';
+        } },
         { names: ['drive-car', 'drive'], hint: 'drive a car on the ground: ← → steer, ↑ gas, ↓ brake then reverse, Space handbrake', run: () => {
           setVehicle('car');
           return 'driving: ← → steer · ↑ gas · ↓ brake, reverse · Space handbrake';
@@ -15783,6 +15793,8 @@
         placeBrush: (name, mesh, parts) => placeBrush({ name, mesh, parts: partsIn(parts) }), // like gg on a model in the store (parts: a group)
         brushOf: (name) => brushOf(allObjects().find((o) => o.name === name)), // the model M would take from the store: a group comes with its parts
         select: (names) => ((picked = unitsOf(allObjects().filter((o) => names.includes(o.name))).map((o) => o.id)), redraw(), picked.length), // like B round those objects (a member: its whole group)
+        ball: () => { const b = bigBall(); return b && { x: b.x, y: b.y, R: b.R, depth: b.depth, name: b.i?.name, far: b.i?.far }; }, // (the planet / star ball that hides the sky behind it)
+        shadow: () => (gcam ? cloudShadow() : null),
         xf: () => xf && { kind: xf.kind, place: Boolean(xf.place) }, // (the transform running now: G G's free move is a grab)
         place: () => placing && { phase: placing.phase, steps: placing.steps.length, kind: xf?.kind, foot: placing.foot.map((v) => +v.toFixed(3)), n: placing.n.map((v) => +v.toFixed(3)), name: placing.name }, // like opening a scene file: its palette (screens, scene screens) comes too
         screens: () => ({ mode: ui.render.mode, gpu: Boolean(gpu), kind: ui.render.kind, iframes: screenFrames.size, spots: [...sceneSpots].map(([addr, s]) => ({ addr, ready: s.ready, error: s.error })) }),
