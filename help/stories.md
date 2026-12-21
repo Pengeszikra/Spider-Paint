@@ -1,6 +1,6 @@
 # Stories
 
-A **story** (a Spider Build file, `.build.json`) is a recorded build: how a model was put together step by step, with its own camera moves and narration. Load one from the **+ scene** list (the *stories* group) or with **f↑**. While a story is open the console becomes a player: the scene and system controls give way to the playback controls.
+A **story** (a Spider Build file, `.build.json`) is a recorded build: how a model was put together step by step, with its own camera moves and narration. Load one with **/l** (the *stories* group, e.g. `/l lark`) or **/open**. While a story is open the HUD gives way to the story's player bar at the bottom: start, step back, play / pause, step forward, end, the speed, help, svg, ✕, the time slider, and the **info** (the story panel), **cam** (the recorded camera) and **text** (the captions) switches.
 
 Stories can also contain an animated scene, with moving objects and characters, cinematic
 cameras and a compact native environment. Their camera and captions stay independent

@@ -4,7 +4,7 @@ Draw loose lines on a surface, tap inside a closed shape, and it becomes a patch
 
 ## Turning it on
 
-- **V V** (two quick V, not in edit mode) or `/vv`; again (or `/vv off`, or Esc) turns it off. On a phone: `/hud`, then the HUD's **V** button twice.
+- **V V** (two quick V, not in edit mode) or `/vv`; again (or `/vv off`, or Esc) turns it off. On a phone: the HUD's **V** button twice.
 - An empty VV (no strokes yet) starts the **orbit mode** (0): the camera turns onto the middle of what is in front and goes round it; Esc (after VV is off) ends it.
 - While it is on the view still flies: the keys, the HUD's sticks, and Shift + drag (or the right button) to turn the view.
 

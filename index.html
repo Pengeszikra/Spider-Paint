@@ -15218,6 +15218,7 @@
         onOff('smooth', 'smooth'),
         onOff('glow', 'glow'),
         onOff('frozen', 'freeze'),
+        onOff('merge', 'merging'), // (/open, a dropped file: added to the scene, or alone)
         { names: ['gpu', 'renderer'], hint: 'the renderer: webgpu, webgl or svg', choices: () => [['webgpu', 'gpu'], ['webgl', 'gl'], ['svg', 'svg']].map(([label, value]) => ({ label, value, right: (value === 'svg' ? ui.render.mode === 'svg' : ui.render.mode === 'gpu' && ui.render.kind === (value === 'gl' ? 'webgl2' : 'webgpu')) ? 'now' : '' })), run: async (a) => {
           await setMode(a);
           return `renderer: ${modeEl.textContent}`;

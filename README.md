@@ -18,10 +18,9 @@ These are packaging files only. They do **not** change the existing custom MCP c
 
 ## Native UI refinements (Nov 2026)
 
-- (Dec 2026) Standalone spider-paint starts with the **HUD** (`/hud off` brings the classic bars back; the choice is kept). **Groups** are real: a group is handled like one object by the keys, the gizmos and every MCP step, groups nest, and **Q** goes inside one. The **gg gizmo** has two forms, switched with `\`: the standing one (on surfaces) and the free one (axis arrows, rings and squares). The details: `help/flying.md`, `help/building.md`.
+- (Dec 2026) Standalone spider-paint's face is the **HUD** (the classic console, header and touch pad were removed in Dec 2026: every switch is a key or a command; a story plays with its own player bar). **Groups** are real: a group is handled like one object by the keys, the gizmos and every MCP step, groups nest, and **Q** goes inside one. The **gg gizmo** has two forms, switched with `\`: the standing one (on surfaces) and the free one (axis arrows, rings and squares). The details: `help/flying.md`, `help/building.md`.
 - The ChatGPT-embedded editor (`?workshop=1`) starts in spider-paint's **existing Zen mode** (model full-screen), with the native **Leave zen** control, **Z**, or **Esc** to restore the full UI. Normal standalone spider-paint starts with the HUD; leaving zen in the embedded editor shows the HUD too.
-- The **SYS** panel now has an icon-only keyboard button for the **tutorial keycast**. When enabled, actual pressed keys and modifiers appear briefly at the top, without intercepting events or creating a second toolbar. Its enabled state is local to the browser (`spider-paint.tutorial`). To enable it in a Zen-started workshop, exit Zen, activate the keyboard icon in SYS, then return to Zen with Z.
-- **Save** is a disk icon; **Character builder** is a person emoji. Both retain their original actions, titles, and accessible names.
+- The **tutorial keycast** (`/keycast`): actual pressed keys and modifiers appear briefly at the top, without intercepting events. Its enabled state is local to the browser (`spider-paint.tutorial`).
 - `node tests/tutorial-ui.mjs` tests the native controls, Zen activation, and passive keycast; the MCP App CI workflow runs the test.
 
 ## ChatGPT-native collaborative MCP App Workshop

@@ -9,7 +9,7 @@ A minimal 3D scene builder. Fly through a scene, build with solid prisms, and ed
 
 ## Sections
 
-- [The screen and the console](screen.md)
+- [The screen](screen.md)
 - [Flying and looking](flying.md)
 - [Commands (Enter, then /)](commands.md)
 - [Building](building.md)

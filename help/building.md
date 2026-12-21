@@ -119,7 +119,7 @@ With the palette open: no click, every face the pointer passes over takes the se
   - **pivot**: a ball joint: **G** turns the part round the point, round the view's axis; **X Y Z** lock a world axis; the limits hold per axis.
   - **rail**: **G** slides the part along the rail, following the pointer, between its limits.
   - **spring**: the held part hangs on a spring: move it (or its holder) and it swings back to the rest length, damped; a spring object (a coil) stretches between the ends. **freeze** stops the springs.
-- Try the **Mechanics** scene (+ scene list): a hinged door, a cart on a rail carrying a lamp, a lever on a pivot, a weight on a spring and a grouped table.
+- Try the **Mechanics** scene (`/l mechanics`): a hinged door, a cart on a rail carrying a lamp, a lever on a pivot, a weight on a spring and a grouped table.
 
 ## Characters (the char button)
 

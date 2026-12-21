@@ -8,7 +8,7 @@ While the box is open the scene feels nothing: keys go to the box, a tap outside
 
 ### `/l name`, `/load`
 
-Open a scene of the + scene list (examples, stories, saved here, online) **alone**: the scene before goes (U brings it back)
+Open a scene of the list (examples, stories, online, saved here) **alone**: the scene before goes (U brings it back)
 
 ### `/merge name`
 
@@ -35,9 +35,9 @@ A real place as a model, from open data, the same every time: its terrain (Coper
 
 Forget a scene saved here
 
-### `/svg [width]`
+### `/svg [width]`, `/svg panel`
 
-Save the view as an SVG (the svg panel's settings: lit colours, background, edges)
+Save the view as an SVG (the svg panel's settings: lit colours, background, edges); `/svg panel` opens the panel (size, background, edges, colours, an animated SVG or a GIF of a turntable or of the story)
 
 ### `/png [size]`
 
@@ -67,10 +67,6 @@ Look at the scene from there
 
 Only the model; frame the scene again
 
-### `/hud`, `/hud off`
-
-The HUD over the view: two sticks (W A S D · R F [ ]), esc tab t spc (0 among the stars), enter; off: back to the pad and the console
-
 ### `/proc rust [seed n] [scale x] [amount 0..1] [edge w]`, `/proc off`, `/proc demo`
 
 A **procedural surface** on the current material: rust, marble, wood, granite, patina, worn, cloud or foliage, computed per pixel by the WebGPU and WebGL2 views from the point in space (no UV, no texture). The material's own colour, metal and rough are its base (rust: the iron under it); seed gives another pattern of the same kind, scale is the size of its features in model units, amount how much of it. **Shape-aware:** worn and rust read the model's edges (like Blender's bevel + dot-product edge mask): worn paint chips off on the convex edges and grime gathers in the creases, rust starts there; edge is the band's width in model units. **Volume:** cloud and foliage are not painted on the surface but fill the object (like the galaxies): the faces only mark the place, a box or a sphere becomes a lit, see-through cloud or a tree crown, built of voxels (fast, blocky, not smoothed) that always stay inside the object's own shape (a pyramid becomes a pine): scale is a voxel's size (cloud and foliage: up to 0.4). `/proc demo` puts the samples (a worn stair and crate, a cloud and a tree too) next to the scene. Also the **shader** dropdown in the HUD's material setter (…) and in the palette (P): -- is the plain material. The SVG view shows the base.
@@ -97,7 +93,7 @@ The VV sketch's colour (`/tint` alone: orange again). Saved with the scene.
 
 ### `/vr` (`/xr`)
 
-VR in or out, as the VR button (a headset's browser, WebXR).
+VR in or out, as the HUD's VR button (a headset's browser, WebXR).
 
 ### `/mat name`
 
@@ -127,9 +123,21 @@ Target an object, or fly to a point
 
 How the camera moves
 
-### `/play`, `/seek seconds`, `/rec`
+### `/play`, `/seek seconds`
 
-The story: play / pause, go to a moment; record the moves
+The story: play / pause, go to a moment
+
+### `/rec`, `/replay`
+
+Record every move into a JSON file (again: stop and save it); play such a recording back (again: stop). See [Saving](saving.md)
+
+### `/keycast`, `/keycast off`
+
+The keys pressed, shown big over the view (for a tutorial video); the browser keeps the choice
+
+### `/cartune steer 280 · gas 750 · steerback 0.45 · brakeback 0.05`
+
+The car on a trackpad: pixels for full lock and for full gas, seconds for the wheel and the pedals to come back; alone: what it is now
 
 ### `/legal`, `/legal en`, `/legal hu`
 
