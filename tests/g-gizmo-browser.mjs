@@ -35,6 +35,8 @@ const wait = (ms) => page.waitForTimeout(ms);
 await page.mouse.move(640, 400);
 await page.keyboard.press('m'); await wait(600);
 await page.keyboard.press('Escape'); await wait(300);
+await page.mouse.move(642, 402); // (the cross on the prism again)
+await page.waitForFunction(() => /prism/.test(document.getElementById('hud').textContent), null, { timeout: 10000 });
 const state = () => page.evaluate(() => ({ gg: document.querySelector('#gameHud .ggkey').classList.contains('on'), xf: globalThis.__3draft.xf?.() ?? null, objects: globalThis.__3draft.objects().length }));
 assert.equal((await state()).objects, 1, 'a prism');
 assert.equal((await state()).gg, false, 'no gizmo after Esc');
