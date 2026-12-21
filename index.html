@@ -814,7 +814,7 @@
     #gameHud .swatches button { border: 0; border-radius: 6px; }
     #gameHud .swatches button.on { outline: 2px solid currentColor; outline-offset: 2px; }
     #gameHud .swatches button.more, #gameHud .swatches button.pip { border: 0; background: transparent; }
-    #gameHud .fold.side { top: 58px !important; right: max(10px, env(safe-area-inset-right, 0px)); width: 46px; height: 28px !important; border-radius: 8px; opacity: 1; }
+    #gameHud .fold.side { top: 58px !important; right: max(10px, env(safe-area-inset-right, 0px)); width: 46px; height: 28px !important; border-radius: 8px; opacity: 1; display: grid; place-items: center; padding: 0; line-height: 1; }
     @media (max-height: 820px) { #gameHud .swatches { top: 92px; gap: 4px; padding: 5px; } }
     body.hud #flight { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 56px) !important; }
     /* the spider of the empty start: in the middle until the first touch, key or scene */
