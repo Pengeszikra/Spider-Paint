@@ -68,12 +68,13 @@ await key('u');
 assert.deepEqual((await T('groupTree()')).groups.map((g) => g.name), ['set'], 'U ungroups again');
 await key('Escape');
 
-// the pointer on a member: the HUD names the group, G takes the group, Shift+X deletes it, U brings it back
+// the pointer on a member: the HUD names the group, G G (the free move) takes the group, Shift+X deletes it, U brings it back
 await point('vase');
 assert.equal(await T('under()'), 'vase');
 assert.ok(await ev('document.getElementById("hud").textContent.includes("group")'), 'the HUD says it is a group');
 await key('g');
-assert.equal((await T('edit()')).xf?.kind, 'grab', 'G on a member grabs the group');
+await key('g');
+assert.equal((await T('edit()')).xf?.kind, 'grab', 'G G on a member grabs the group');
 assert.deepEqual(await T('picked()'), [], 'the grabbed group is moved, not made the selection');
 assert.equal(await boxes(), 0, 'no selection box on a grabbed group');
 await key('Escape');

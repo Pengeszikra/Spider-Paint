@@ -1,8 +1,8 @@
 // spider-paint service worker: the app works offline once it has been opened.
 // The page, models and icons come from the cache first and are refreshed in the background;
 // (the program's own files, the engine among them: a copy in engine/; no outside fonts, the system's letters are used).
-const CACHE = 'spider-paint-v32';
-const SHELL = ['./', 'index.html', 'src/tutorial-keycast.js', 'src/groups.js', 'manifest.webmanifest', 'favicon.svg', 'media/spider-paint-logo.svg', 'help/index.md', 'DISCLAIMER.md', 'DISCLAIMER.hu.md', 'sky.html', 'sky.md', 'models/index.json', 'src/spider-build/spider-build-v2.mjs'];
+const CACHE = 'spider-paint-v33';
+const SHELL = ['./', 'index.html', 'src/tutorial-keycast.js', 'src/groups.js', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'help/index.md', 'DISCLAIMER.md', 'DISCLAIMER.hu.md', 'sky.html', 'sky.md', 'models/index.json', 'src/spider-build/spider-build-v2.mjs'];
 // the models kept offline are the project's own: the "offline" list of models/index.json
 const offlineModels = () => fetch('models/index.json').then((r) => r.json()).then((idx) => (idx.offline ?? []).map((f) => `models/${f}`)).catch(() => []);
 
