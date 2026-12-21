@@ -622,7 +622,15 @@
     #palette label input[type=text], #palette label select { width: 100%; min-width: 0; box-sizing: border-box; }
     #palette label.plot { grid-template-columns: minmax(0, 1fr) !important; gap: 4px; }
     #palette label.plot[hidden] { display: none !important; }
-    #palette label.plot textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; background: #0003; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+    #palette label.plot .plotwrap { position: relative; margin: 2px -20px 0; background: #16181b; }
+    #palette label.plot .plotwrap :is(pre, textarea) { margin: 0; padding: 10px 20px; border: 0; border-radius: 0; font: 11.5px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-word; tab-size: 2; }
+    #palette label.plot .plotwrap pre { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: #c9ccd1; }
+    #palette label.plot .plotwrap textarea { position: relative; display: block; width: 100%; min-height: 120px; box-sizing: border-box; resize: vertical; background: transparent; color: transparent; caret-color: #f2f2f2; outline: none; }
+    #palette label.plot .plotwrap textarea::selection { background: #5fd4d940; color: transparent; }
+    #palette label.plot .plotwrap:focus-within { background: #1a1d21; }
+    #p-plot-hl .k { color: #8fc7ff; } #p-plot-hl .s { color: #b5e08a; } #p-plot-hl .n { color: #f2c66d; } #p-plot-hl .b { color: #e08fd0; } #p-plot-hl .p { color: #6b7179; }
+    @media (max-width: 640px) { #palette label.plot .plotwrap { margin: 2px -14px 0; } #palette label.plot .plotwrap :is(pre, textarea) { padding: 8px 14px; } }
+    #palette label.plot textarea.old { width: 100%; box-sizing: border-box; resize: vertical; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; background: #0003; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
     #palette:not(.url) label.url, #palette:not(.shader) label.shader { display: none !important; }
     #palette .sw.nopick { outline: 1.5px dashed var(--muted); outline-offset: -5px; }
     body.hud.pal #gameHud :is(.swatches, .fold.side) { display: none; }
@@ -770,7 +778,8 @@
     #thickPop .matedit .mh b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #thickPop .matedit .mh button { min-width: 0; width: 32px; height: 28px; padding: 0; }
     #thickPop .matedit .mall { display: none; grid-template-columns: repeat(8, 1fr); gap: 4px; max-height: 120px; overflow-y: auto; }
-    #thickPop .matedit.choose .mall { display: grid; }
+    #thickPop .matedit .mall { display: grid; max-height: none; overflow: visible; gap: 3px; margin-bottom: 2px; } /* (the most used, three rows, always there) */
+    #thickPop .matedit .mh .mname { cursor: default; flex: 1; }
     #thickPop .matedit .mh .mname { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; cursor: pointer; }
     #thickPop .matedit .mall button { width: 100%; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 3px; background: var(--c); border: 1px solid #ffffff33; }
     #thickPop .matedit .mall button.on { outline: 2px solid currentColor; outline-offset: 2px; }
@@ -795,7 +804,8 @@
     #thickPop .matedit .mh { gap: 2px; }
     #thickPop .matedit .mh .mname { color: #f2f2f2; font-weight: 600; }
     #thickPop .matedit .mh button:not(.mname) { width: 24px; height: 22px; border: 0; border-radius: 6px; background: none; box-shadow: none; color: #c9ccd1; }
-    #thickPop .matedit.choose .mall { display: grid; }
+    #thickPop .matedit .mall { display: grid; max-height: none; overflow: visible; gap: 3px; margin-bottom: 2px; } /* (the most used, three rows, always there) */
+    #thickPop .matedit .mh .mname { cursor: default; flex: 1; }
     #thickPop .matedit .chip { height: 6px; border: 0; border-radius: 3px; }
     #thickPop .matedit label { grid-template-columns: 4.6em minmax(0, 1fr) 2.6em; gap: 6px; height: 22px; margin: 0; padding: 0; color: #b9bdc2; }
     #thickPop .matedit .hue input::-webkit-slider-thumb { width: 10px; height: 10px; margin-top: -1px; }
@@ -1019,7 +1029,7 @@
     <label>Alpha <input type="range" id="p-alpha" min="0" max="1" step="0.05" /><span id="v-alpha"></span></label>
     <label>Emit <input type="range" id="p-emit" min="0" max="5" step="0.1" /><span id="v-emit"></span></label>
     <label class="shader" title="A procedural surface, computed per pixel (-- : the plain material); /proc sets its seed, scale and amount">Shader <select id="p-proc"></select><span></span></label>
-    <label class="plot" title="A plot: the material draws its data (JSON or CSV) on its faces (2D: line, scatter, bar, area) or inside the box they make (3D: scatter3d, line3d, surface, bars3d). /plot TYPE makes one with sample data; edit the JSON here (it is read when you leave the field)">Plot <textarea id="p-plot" rows="7" spellcheck="false" autocapitalize="off" aria-label="the plot (JSON)"></textarea></label>
+    <label class="plot" title="A plot: the material draws its data (JSON or CSV) on its faces (2D: line, scatter, bar, area) or inside the box they make (3D: scatter3d, line3d, surface, bars3d). /plot TYPE makes one with sample data; edit the JSON here (it is read when you leave the field)">Plot <div class="plotwrap"><pre id="p-plot-hl" aria-hidden="true"></pre><textarea id="p-plot" rows="14" spellcheck="false" autocapitalize="off" aria-label="the plot (JSON)"></textarea></div></label>
     <label class="url" title="A screen: this page is shown on every four-cornered face of the material (an iframe over the picture; sites that forbid framing stay blank). A 3Draft scene file (.json) is played there instead, turning round its middle. An image (.png .jpg .webp .gif .avif .svg) is laid on the face as a texture (in VR too; its server must allow it: CORS).">Url <input type="text" id="p-url" placeholder="https://… a page, an image (.png .jpg…) or a scene .json (empty: no screen)" spellcheck="false" autocapitalize="off" style="grid-column:2 / 4;width:100%;box-sizing:border-box;min-width:0;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:2px 6px;font:inherit" /></label>
     <h4>Geometry</h4>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">Soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
@@ -6995,10 +7005,28 @@
       document.getElementById('p-url').value = m.url ?? m.scene ?? m.image ?? '';
       const plotEl = document.getElementById('p-plot');
       plotEl.closest('label').hidden = !m.plot;
-      if (m.plot && document.activeElement !== plotEl) plotEl.value = JSON.stringify(m.plot, null, 1);
+      if (m.plot && document.activeElement !== plotEl) ((plotEl.value = plotJson(m.plot)), plotPaint());
       const procSel = document.getElementById('p-proc');
       if (!procSel.options.length) procSel.innerHTML = ['--', ...PROCEDURALS].map((k) => `<option value="${k}">${k}</option>`).join('');
       procSel.value = m.procedural?.kind ?? '--';
+    };
+    // the plot's JSON, readable: what fits on one line (a point [1, 0, 0], a short object) stays on one line
+    const plotJson = (v, ind = '') => {
+      const flat = JSON.stringify(v);
+      if (flat === undefined) return 'null';
+      if (typeof v !== 'object' || v === null || flat.length + ind.length <= 72) return flat.replace(/,(?=["\[{\d-tfn])/g, ', ').replace(/":/g, '": ');
+      const inner = ind + '  ';
+      if (Array.isArray(v)) return `[\n${v.map((x) => inner + plotJson(x, inner)).join(',\n')}\n${ind}]`;
+      return `{\n${Object.entries(v).map(([k, x]) => `${inner}${JSON.stringify(k)}: ${plotJson(x, inner)}`).join(',\n')}\n${ind}}`;
+    };
+    // the colours under the see-through field: keys, strings, numbers, true / false / null, the punctuation
+    const plotPaint = () => {
+      const el = document.getElementById('p-plot'), hl = document.getElementById('p-plot-hl');
+      if (!el || !hl) return;
+      const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      hl.innerHTML = el.value.replace(/("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([[\]{},:])|([^"\d\[\]{},:tfn-]+|[\s\S])/g, (all, str, colon, num, lit, punct) =>
+        str ? `<span class="${colon ? 'k' : 's'}">${esc(str)}</span>${colon ? `<span class="p">${colon}</span>` : ''}` : num ? `<span class="n">${num}</span>` : lit ? `<span class="b">${lit}</span>` : punct ? `<span class="p">${punct}</span>` : esc(all)) + '\n';
+      hl.scrollTop = el.scrollTop;
     };
     // does the material make anything (wall, organic, curve)? then its bake button works
     const makesSome = (m) => Boolean(m && (m.thick > 0 || m.organic === true || m.curve > 0));
@@ -7102,6 +7130,9 @@
     }
     // the plot's JSON: read when the field is left (or Ctrl+Enter)
     const plotEl = document.getElementById('p-plot');
+    const plotHl = document.getElementById('p-plot-hl');
+    plotEl.addEventListener('input', () => plotPaint());
+    plotEl.addEventListener('scroll', () => (plotHl.scrollTop = plotEl.scrollTop));
     const plotSet = () => {
       const m = materials[ui.paint.current];
       if (!m?.plot) return;
@@ -11664,6 +11695,20 @@
     // The HUD's material setter (not the palette): every material to choose, the current one's colour (hue, saturation,
     // brightness) and surface (metal, rough, alpha, emit, soft), + a new one (a copy). Changes go where the palette's go.
     // (the setter lives in the , pipette: the material of the surface, edited on the spot; matEditFor: what choosing another does)
+    // the materials most used in the scene (its faces, edges and points), the current one always among them; then the palette's
+    // order fills up to n (the little popup's three rows)
+    let usedMemo = { at: 0, order: [] };
+    const mostUsedMats = (n) => {
+      const now = performance.now();
+      if (now - usedMemo.at > 1500) {
+        const count = new Map();
+        for (const o of allObjects()) for (const x of [...(o.mesh.faces ?? []), ...(o.mesh.edges ?? []), ...(o.mesh.points ?? [])]) if (x.mat) count.set(x.mat, (count.get(x.mat) ?? 0) + 1);
+        usedMemo = { at: now, order: materials.map((m, i) => [i, count.get(m.name) ?? 0]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([i]) => i) };
+      }
+      const out = usedMemo.order.filter((i) => i < materials.length).slice(0, n);
+      if (!out.includes(ui.paint.current) && materials[ui.paint.current]) out[Math.min(out.length, n - 1)] = ui.paint.current;
+      return out;
+    };
     const matEditEl = Object.assign(document.createElement('div'), { className: 'matedit', hidden: true });
     matEditEl.setAttribute('aria-label', 'The material');
     let matEditFor = null; // { choose(i), close() }
@@ -11672,12 +11717,12 @@
     const matEditShow = () => {
       const m = materials[ui.paint.current];
       if (!m) return;
-      const sig = `${ui.paint.current}|${materials.length}|${materials.map((x) => x.color).join()}|${m.procedural?.kind ?? ''}`;
+      const sig = `${ui.paint.current}|${materials.length}|${materials.map((x) => x.color).join()}|${m.procedural?.kind ?? ''}|${mostUsedMats(24).join()}`;
       const c = hexToHsv(m.color);
       if (sig !== matEditSig || !matEditEl.firstChild) {
         matEditSig = sig;
-        matEditEl.innerHTML = `<div class="mh"><button type="button" class="mname" data-me="list" title="choose another material">${m.name} ▾</button><button type="button" data-me="new" title="a new material: a copy of this one">+</button><button type="button" data-me="close" title="close">✕</button></div>
-          <div class="mall">${materials.map((x, i) => `<button type="button" data-mi="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${x.color}" title="${x.name}"></button>`).join('')}</div>
+        matEditEl.innerHTML = `<div class="mh"><b class="mname">${m.name}</b><button type="button" data-me="new" title="a new material: a copy of this one">+</button><button type="button" data-me="close" title="close">✕</button></div>
+          <div class="mall">${mostUsedMats(24).map((i) => `<button type="button" data-mi="${i}" class="${i === ui.paint.current ? 'on' : ''}" style="--c:${materials[i].color}" title="${materials[i].name}"></button>`).join('')}</div>
           <div class="chip" style="--c:${m.color}"></div>
           <label class="hue">hue <input type="range" data-hsv="h" min="0" max="359" step="1" value="${Math.round(c.h)}"><span>${Math.round(c.h)}</span></label>
           <label>sat <input type="range" data-hsv="s" min="0" max="1" step="0.01" value="${c.s.toFixed(2)}"><span>${c.s.toFixed(2)}</span></label>
