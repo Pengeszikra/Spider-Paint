@@ -2814,7 +2814,7 @@
       if (!ui.view.frozen) ((level.f = level.r = level.u = 0), (throttle = 1), (cruise = { f: 0, r: 0, u: 0 }), (gravity = null), (orbit = null));
     };
     let backoff = 1; // how far the eye is backed off for a wide stage right now (eases to its goal, so nothing jumps)
-    let fovNow = (35 * Math.PI) / 180; // the lens: wide while flying inside the scene, eased both ways
+    let fovNow = (35 * Math.PI) / 180; // the lens: the same while flying (in a star map its own), eased when it changes
     // the zoom (the wheel): the lens narrows or widens, the eye stays where it is; = (ó on a Hungarian keyboard) back to 1
     let zoomGoal = 1;
     let zoomNow = 1;
@@ -2996,16 +2996,6 @@
       return (foreMemo = { key, scene0: scene, mesh: editing.mesh, scene: merge(nothing, ...parts), parts, lines });
     };
     const eyeNow = () => makeCamera(orbit_({ yaw, pitch }), nothing, 100, fit).eye;
-    const INSIDE_FOV = (80 * Math.PI) / 180;
-    let inMemo = { scene: null, c: [0, 0, 0], r: 0 };
-    const eyeInScene = () => {
-      if (!gcam?.eye) return false;
-      if (inMemo.scene !== scene) {
-        const o = overview();
-        inMemo = { scene, c: o.center, r: o.radius };
-      }
-      return Math.hypot(...gcam.eye.map((e, i) => e - inMemo.c[i])) < inMemo.r * 1.2;
-    };
     const STOP = 1.05; // the closest the camera comes: this many radii from the centre
     const SWING = 0.175; // rad/s per speed unit round the target
     const ZOOM = 0.09; // relative distance change per second per speed unit
@@ -4093,7 +4083,7 @@
       const base = Math.max(160, Math.min(900, Math.floor(Math.min(r.width, r.height) * (touchy && !inApp ? 1.12 : 1))));
       const eye0 = makeCamera(view, nothing, 100, fit).eye;
       const dist = Math.hypot(...eye0.map((e, i) => e - fit.center[i]));
-      // flying = an eye in the scene: a wider lens, like standing in a room; the lens and the backing off ease to their goals
+      // the lens and the backing off ease to their goals
       const FOV0 = (35 * Math.PI) / 180;
       const dtDraw = Math.min(0.1, (performance.now() - lastDraw) / 1000);
       const ease1 = 1 - Math.exp(-dtDraw * 9);
@@ -4101,7 +4091,7 @@
       if (planet) planetTick(dtDraw);
       if (SHOW && !ui.view.frozen && !travel && !fly) ((yaw += dtDraw * SHOW_SPIN), redraw()); // the turntable: round the model's middle, like A / D on a target
       const storyFov = story?.cameraFov;
-      const fovGoal = storyFov ?? (space() ? SPACE_FOV : fly && eyeInScene() ? INSIDE_FOV : FOV0); // a story's recorded lens is independent of flight controls
+      const fovGoal = storyFov ?? (space() ? SPACE_FOV : FOV0); // one lens all the way (flying into a scene once opened it to 80°: a jump); a story's recorded lens is independent of flight controls
       if (storyFov !== undefined) fovNow = storyFov;
       fovNow += (fovGoal - fovNow) * (fly ? 1 - Math.exp(-dtDraw * 2.2) : ease1); // the lens opens slowly: a quick zoom-out looks like a jump
       if (Math.abs(fovGoal - fovNow) < 1e-3) fovNow = fovGoal;
