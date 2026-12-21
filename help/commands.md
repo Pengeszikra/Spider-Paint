@@ -97,7 +97,7 @@ The VV sketch's colour (`/tint` alone: orange again). Saved with the scene.
 
 ### `/vr` (`/xr`)
 
-VR in or out, as the HUD's VR button (a headset's browser, WebXR).
+VR in or out (a headset's browser, WebXR); there is no button for it.
 
 ### `/mat name`
 

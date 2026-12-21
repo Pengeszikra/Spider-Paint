@@ -5,7 +5,7 @@
 The program's face is the **HUD** over the view (the line of keys, the two sticks, the swatches; see [Flying and looking](flying.md)). Everything else is a key or a command of the Enter box (**⏎**, top right; `/` lists the commands). A story hides the HUD while it plays and shows its own player bar at the bottom; embedded in a chat the program starts in zen, and leaving zen shows the HUD.
 
 - **Middle:** the 3D view, full screen. The **cross** follows the surface under the pointer; most keys act on what is under it. The small box at the top left says what is under the cross and whether a target is set.
-- **Top right:** **VR** (only where the browser can show immersive VR: a headset, the emulator), **zen** and **⏎** (the Enter box).
+- **Top right:** **Zz** (zen) and **↵ Enter** (the Enter box). VR has no button: `/vr` goes in and out.
 - **Bottom:** the HUD's sticks and its line of keys, and under them a quiet line of readouts: the notes (saved, …), the surface, yaw, pitch, speed, pick, objects, view, live.
 - **Side panel:** the material palette (**P**), this help (**?**), the characters (`/characters`, or **Char** behind the HUD's **…**), the svg export (`/svg panel`) open in one column: the whole height on the right (on a phone the top third of the screen), one at a time. **Esc** closes it. Zen (**Z**) closes it too; opened again in zen it stays, and the sleeping spider (the way out of zen) stays in the view's corner.
 - **Phone:** the same HUD, a little more compact.
