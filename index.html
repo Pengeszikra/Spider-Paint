@@ -12395,24 +12395,32 @@
     };
     window.addEventListener('pointerup', vvhEnd, true);
     window.addEventListener('pointercancel', vvhEnd, true);
+    // ---- The spider of the empty start (the logo, awake): in the middle of the view until the first touch, key or wheel, or until
+    // something is in the scene. Once per page: never inside a frame loop.
+    {
+      const el = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'startSpider', innerHTML: SPIDER_AWAKE, hidden: true }));
+      const events = ['pointerdown', 'keydown', 'wheel'];
+      let watch = 0, gone = false;
+      const off = () => {
+        if (gone) return;
+        gone = true;
+        clearInterval(watch);
+        for (const t of events) removeEventListener(t, off, true);
+        el.classList.add('gone');
+        setTimeout(() => el.remove(), 700);
+      };
+      for (const t of events) addEventListener(t, off, { capture: true, passive: true });
+      setTimeout(() => {
+        if (gone) return;
+        if (EMBED || allObjects().length) return off();
+        el.hidden = false;
+        watch = setInterval(() => allObjects().length && off(), 400);
+      }, 1200);
+    }
     let dkeyState = '';
     const vvhTick = () => {
       vvhDraw();
-      // ---- The spider of the empty start (the logo, awake): in the middle of the view until the first touch, key or wheel, or
-    // until something is in the scene
-    const startSpiderEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'startSpider', innerHTML: SPIDER_AWAKE, hidden: true }));
-    const startSpiderOff = () => {
-      if (startSpiderEl.hidden || startSpiderEl.classList.contains('gone')) return;
-      startSpiderEl.classList.add('gone');
-      setTimeout(() => startSpiderEl.remove(), 700);
-      for (const t of ['pointerdown', 'keydown', 'wheel']) removeEventListener(t, startSpiderOff, true);
-    };
-    for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, startSpiderOff, true);
-    setTimeout(() => {
-      if (!EMBED && !allObjects().length && !startSpiderEl.classList.contains('gone')) startSpiderEl.hidden = false;
-      const watch = setInterval(() => (allObjects().length || startSpiderEl.classList.contains('gone') ? (clearInterval(watch), startSpiderOff()) : 0), 400);
-    }, 1200);
-    // the HUD's c+D key: alt while the gizmo is out (lit while held)
+      // the HUD's c+D key: alt while the gizmo is out (lit while held)
       if (!gg) ggAltSticky = false;
       const ds = `${gg && !editing ? 'alt' : 'c+D'}|${ggAltSticky}`;
       if (ds !== dkeyState) {
