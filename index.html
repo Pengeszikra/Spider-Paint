@@ -13,7 +13,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="spider-paint">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=DM+Mono:wght@400;500&display=swap">
   <style>
     /* Layout: one-screen instrument. Slim title bar, one square drawing stage, readout bar below. */
     :root {
@@ -26,8 +25,9 @@
       --point: #d6336c;
       --cursor: #0b7285;
       --accent: #c2255c;
-      --font-display: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif;
-      --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      /* the system's own letters: nothing to download, nothing blocks the first picture */
+      --font-display: 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
+      --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, 'Liberation Mono', monospace;
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
@@ -1335,6 +1335,8 @@
     // per task (batch -> uiRender). Only small values live here; meshes, the scene and the render loop stay outside it.
     // view: the look switches; render: which renderer draws (mode 'svg' | 'gpu', kind 'webgpu' | 'webgl2', note and why: what
     // the label says when the asked one is missing); edit: the edit mode (1-5, L) and the gizmo's axes; paint: the chosen material.
+    // until the starting view is set up (WebGPU, WebGL2 or, failing both, SVG) frames draw no SVG picture
+    let gpuBooting = true;
     const ui = zignal(batch((root, changes) => uiRender(root, changes)))({
       view: { frozen: false, smooth: true, studio: true, glow: false, light: true, edges: false, merge: true },
       render: { mode: 'svg', kind: 'webgpu', note: '', why: '' },
@@ -4444,7 +4446,8 @@
       } else {
         drawBridge(0, 0); // (the SVG view: no bridge)
         layer.className = '';
-        layer.innerHTML = renderView(fore.scene === scene ? shown : flights.length ? merge(fore.scene, ...flights.map((p) => shifted(p.mesh, p.from.map((c) => c * remaining(p, now))))) : fore.scene, view, { size, fit: shown_fit, marks, occlude: true, palette: paletteMap });
+        // (while the GPU view is still being set up at the start, no SVG picture: it would only be thrown away)
+        layer.innerHTML = gpuBooting ? '' : renderView(fore.scene === scene ? shown : flights.length ? merge(fore.scene, ...flights.map((p) => shifted(p.mesh, p.from.map((c) => c * remaining(p, now))))) : fore.scene, view, { size, fit: shown_fit, marks, occlude: true, palette: paletteMap });
       }
       drawScreens(size);
       document.getElementById('editSw').classList.toggle('on', Boolean(editing));
@@ -6804,8 +6807,10 @@
     const MODELS_BASE = new URLSearchParams(location.search).get('models') || MODELS_HOME;
     const MODEL_FILES = new Map(); // value -> the address of its .3draft file
     MODELS_INDEX.then((idx) => { for (const s of idx.scenes ?? []) MODEL_FILES.set(s.value, `./models/${s.file ?? `${s.value}.3draft`}`); });
-    // the shared models not in the project's own list: [{ value, label, group }] (empty when the library does not answer)
-    const SHARED_MODELS = (async () => {
+    // the shared models not in the project's own list: [{ value, label, group }] (empty when the library does not answer). Asked
+    // for when a shared model is wanted, or once the start is over (an idle moment): never on the way to the first picture
+    let sharedAsked = null;
+    const sharedModels = () => (sharedAsked ??= (async () => {
       const own = await MODELS_INDEX;
       const get = (base) => fetch(base + 'index.json', { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : Promise.reject(Error(`HTTP ${r.status}`)))).then((idx) => ({ base, idx }));
       let lib = null;
@@ -6819,11 +6824,11 @@
       const extra = (lib?.idx?.scenes ?? []).filter((s) => s?.value && s.file && !ownValues.has(s.value));
       for (const s of extra) MODEL_FILES.set(s.value, new URL(s.file, lib.base).href);
       return extra.map((s) => ({ value: s.value, label: s.label ?? s.value, group: `3draft-models · ${s.group ?? 'scenes'}` }));
-    })();
+    })());
     // the address of a model by its value in the list ('globe', 'story:lark-4', 'game:lark', 'sky:trappist-1', ...)
     const modelUrl = async (value) => {
       if (!MODEL_FILES.has(value)) await MODELS_INDEX;
-      if (!MODEL_FILES.has(value)) await SHARED_MODELS;
+      if (!MODEL_FILES.has(value)) await sharedModels();
       const url = MODEL_FILES.get(value);
       if (!url) throw new Error(`no model "${value}" (neither here nor in 3draft-models)`);
       return url;
@@ -14894,7 +14899,8 @@
         groups.get(s.group).append(o);
       }
     };
-    MODELS_INDEX.then((idx) => listScenes(idx.scenes ?? [])).then(() => SHARED_MODELS).then(listScenes);
+    MODELS_INDEX.then((idx) => listScenes(idx.scenes ?? []));
+    (globalThis.requestIdleCallback ?? ((f) => setTimeout(f, 3000)))(() => sharedModels().then(listScenes), { timeout: 6000 });
     const nameEl = document.getElementById('sceneName');
     // The scene file: { format: '3draft-scene', version: 1, name, palette: [the materials the faces use], objects: [{ name, mesh, wire? }] }.
     // The same shape as an example scene, so it loads through the same door: the list holds the examples and what was saved here.
@@ -16126,7 +16132,7 @@
     document.getElementById('undo').addEventListener('click', undo);
     document.getElementById('reset').addEventListener('click', reset);
     new ResizeObserver(redraw).observe(stage);
-    setMode(/[?&]gl\b/.test(location.search) ? 'gl' : 'gpu'); // the starting view (?gl: WebGL2); falls back to WebGL2, then SVG, on its own
+    setMode(/[?&]gl\b/.test(location.search) ? 'gl' : 'gpu').finally(() => ((gpuBooting = false), redraw())); // the starting view (?gl: WebGL2); falls back to WebGL2, then SVG, on its own
 
     // ?debug: read the WebGPU frame back through an offscreen texture (a headless browser shows no canvas)
     if (new URLSearchParams(location.search).has('debug')) {

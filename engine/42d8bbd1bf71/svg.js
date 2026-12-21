@@ -144,29 +144,47 @@ const panel = (mesh, view, o, x = 0, y = 0) => {
     // Occlusion: a depth buffer finds the faces that own a pixel; only those go on to the painter's order.
     let idBuf = null;
     let visible = items;
-    if (o.occlude) {
-        const buf = new Int32Array(o.size * o.size).fill(-1);
-        const zb = new Float32Array(o.size * o.size).fill(-Infinity);
+    // (nothing to draw: no buffers; with faces, the passes over the buffer cover only the rows and columns the faces reach)
+    if (o.occlude && items.length) {
+        const N = o.size;
+        const buf = new Int32Array(N * N).fill(-1);
+        const zb = new Float32Array(N * N).fill(-Infinity);
         const alive = new Set();
+        let x0 = N, y0 = N, x1 = -1, y1 = -1;
         items.forEach((it, idx) => {
-            const w = it.screen.map((p) => (cam.ortho ? -p.depth : 1 / p.depth));
-            fill(buf, zb, o.size, it.screen, w, idx, alive, it.alpha >= 1);
+            const sc = it.screen;
+            const w = sc.map((p) => (cam.ortho ? -p.depth : 1 / p.depth));
+            for (const p of sc)
+                if (Number.isFinite(p.x) && Number.isFinite(p.y))
+                    ((x0 = Math.min(x0, p.x)), (x1 = Math.max(x1, p.x)), (y0 = Math.min(y0, p.y)), (y1 = Math.max(y1, p.y)));
+                else
+                    ((x0 = 0), (y0 = 0), (x1 = N), (y1 = N)); // (a point it cannot place: the whole buffer)
+            fill(buf, zb, N, it.screen, w, idx, alive, it.alpha >= 1);
         });
-        for (const id of buf)
-            if (id >= 0)
-                alive.add(id);
+        const X0 = Math.max(0, Math.floor(x0) - 1), X1 = Math.min(N - 1, Math.ceil(x1) + 1);
+        const Y0 = Math.max(0, Math.floor(y0) - 1), Y1 = Math.min(N - 1, Math.ceil(y1) + 1);
+        for (let y = Y0; y <= Y1; y++)
+            for (let x = X0, i = y * N + X0; x <= X1; x++, i++)
+                if (buf[i] >= 0)
+                    alive.add(buf[i]);
         const remap = new Map(); // item index -> index among the visible faces
         visible = items.filter((_, idx) => alive.has(idx) && (remap.set(idx, remap.size), true));
-        idBuf = buf.map((id) => (id < 0 ? -1 : (remap.get(id) ?? -1)));
+        for (let y = Y0; y <= Y1; y++)
+            for (let x = X0, i = y * N + X0; x <= X1; x++, i++)
+                if (buf[i] >= 0)
+                    buf[i] = remap.get(buf[i]) ?? -1;
+        idBuf = buf;
     }
     let ordered = paintOrder(visible); // far to near
-    if (idBuf) {
+    if (idBuf && visible.length) {
         // ids point into `visible`; the painter's order permutes it
         const at = new Map();
         visible.forEach((it, n) => at.set(it, n));
         const perm = new Int32Array(visible.length);
         ordered.forEach((it, n) => (perm[at.get(it)] = n));
-        idBuf = idBuf.map((id) => (id < 0 ? -1 : perm[id]));
+        for (let i = 0; i < idBuf.length; i++)
+            if (idBuf[i] >= 0)
+                idBuf[i] = perm[idBuf[i]];
     }
     // A point is drawn right after the nearest painted face that holds it, so
     // faces painted later (closer to the camera) still cover it.

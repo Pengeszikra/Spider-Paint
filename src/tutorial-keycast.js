@@ -14,7 +14,7 @@
         gap: 6px; padding: 0; max-width: calc(100vw - 36px);
         box-sizing: border-box; border: 0; border-radius: 0;
         background: transparent; color: #fff; box-shadow: none;
-        font: 600 clamp(16px, 2.5vw, 28px)/1.25 'DM Mono', monospace;
+        font: 600 clamp(16px, 2.5vw, 28px)/1.25 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
         letter-spacing: .02em; white-space: nowrap;
         opacity: 0; visibility: hidden; transition: opacity .16s ease, transform .16s ease, visibility .16s;
         pointer-events: none !important; user-select: none !important; -webkit-user-select: none !important;
