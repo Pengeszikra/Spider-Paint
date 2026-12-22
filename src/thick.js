@@ -5,8 +5,11 @@
 //                                           modelled), in an open one it is centred on the face; where the shell ends (an open
 //                                           edge, an edge next to a hidden face) a rim closes it. Each wall is exactly as thick
 //                                           as its material says, at the corners too (the planes are offset, not the normals).
-//   an edge with a material (mesh.edges) -> a cylinder of radius thick; at a joint of thick edges a sphere; a free end flat
+//   an edge with a material (mesh.edges) -> on its own (no other thick edge at either end): a cylinder of radius thick, its ends
+//                                           flat; joined to others (a frame): a square beam 2 x thick wide, the joints closed
 //   a point with a material (mesh.points)-> a sphere of radius thick (50 000 km on a point: a small planet)
+//   a face whose material is a frame     -> no face: its edges are square beams as thick as the wall (frame: true with
+//   (frame: true, with thick > 0)           thick: a ladder, a window frame, a lattice is a few faces of such a material)
 //   the material "∅" (NONE)              -> nothing: the face, edge or point is not there (helper geometry for Q)
 //
 // Organic (the material's `organic` switch, with `blend` 0…1): the rods and balls of such materials (its edges and points)
@@ -71,6 +74,7 @@ const thickOf = (palette, mat) => {
   const t = mat !== undefined && mat !== null ? palette?.[mat]?.thick : 0;
   return typeof t === 'number' && Number.isFinite(t) && t > 0 ? t : 0;
 };
+const frameOf = (palette, mat) => mat !== undefined && mat !== null && mat !== NONE && palette?.[mat]?.frame === true && palette?.[mat]?.organic !== true && thickOf(palette, mat) > 0;
 const organicOf = (palette, mat) => mat !== undefined && mat !== null && mat !== NONE && palette?.[mat]?.organic === true && thickOf(palette, mat) > 0;
 export const blendOf = (m) => (typeof m?.blend === 'number' && Number.isFinite(m.blend) ? Math.max(0, Math.min(1, m.blend)) : 0.5);
 export const ORGANIC_CELLS = 80; // the most grid cells along the longest side of an organic body
@@ -154,6 +158,28 @@ const sphere = (c, r, mat, color, out) => {
   for (let i = 0; i < around; i++) face([base, ring(1, i + 1), ring(1, i)]);
   for (let j = 1; j < up - 1; j++) for (let i = 0; i < around; i++) face([ring(j, i), ring(j, i + 1), ring(j + 1, i + 1), ring(j + 1, i)]);
   for (let i = 0; i < around; i++) face([bottom, ring(up - 1, i), ring(up - 1, i + 1)]);
+};
+
+// a square beam from a to b, h half its width; n: the side its flat faces turn to (the frame's plane normal), ext: how far
+// each end goes on past the point (a joint: closed with the neighbours)
+const beam = (a, b, h, n, extA, extB, mat, color, out) => {
+  const axis = sub(b, a);
+  if (len(axis) < 1e-12) return;
+  const d = norm(axis);
+  let w = sub(n, mul(d, dot(n, d)));
+  if (len(w) < 1e-6) w = cross(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);
+  w = norm(w);
+  const u = cross(w, d);
+  const A = sub(a, mul(d, extA)), B = add(b, mul(d, extB));
+  const base = out.positions.length;
+  for (const p of [A, B]) for (const [su, sw] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) out.positions.push(add(p, add(mul(u, su * h), mul(w, sw * h))));
+  const face = (v) => (out.faces.push({ v, ...(mat !== undefined ? { mat } : {}), ...(color ? { color } : {}) }), out.src.push(-1));
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    face([base + i, base + j, base + 4 + j, base + 4 + i]);
+  }
+  face([base + 3, base + 2, base + 1, base]);
+  face([base + 4, base + 5, base + 6, base + 7]);
 };
 
 const cylinder = (a, b, r, mat, color, out) => {
@@ -274,7 +300,8 @@ const thickCore = (mesh, palette, { organic = 'with' } = {}) => {
   }));
   const closed = faces.length > 0 && [...uses.values()].every((u) => u.length === 2);
   const org = (mat) => organicOf(palette, mat);
-  const shown = (f) => f.mat !== NONE;
+  const frame = (f) => frameOf(palette, f.mat);
+  const shown = (f) => f.mat !== NONE && !frame(f); // (a frame's face is not there: its edges are beams)
   const T = faces.map((f) => (shown(f) ? thickOf(palette, f.mat) : 0));
   const N = faces.map((f) => norm(newell(f.v.map((i) => P[i]))));
   // each vertex of a thick face: its inner (and, open, its outer) point, from the planes of the shown faces round it offset by
@@ -350,28 +377,56 @@ const thickCore = (mesh, palette, { organic = 'with' } = {}) => {
       out.src.push(fi);
     });
   });
-  // 3. the edges with a material and thickness: cylinders; their joints spheres
-  const joint = new Map(); // vertex -> [radius, mat, color] of the thickest edge there
-  const degree = new Map();
+  // 3. the rods: the thick edges, and the edges of the frame faces. An edge with no other rod at either end is a cylinder with
+  //    flat ends; joined ones are a frame of square beams (closed at the joints), their flat sides turned to the frame's plane
+  const rods = new Map(); // edge key -> { a, b, h, mat, color, n, cyl }
   for (const e of mesh.edges ?? []) {
     const [a, b] = e?.v ?? [];
     const r = e && e.mat !== NONE && !org(e.mat) ? thickOf(palette, e.mat) : 0;
     if (!(r > 0) || !P[a] || !P[b] || a === b) continue;
-    cylinder(P[a], P[b], r, e.mat, e.color, out);
-    for (const v of [a, b]) {
-      degree.set(v, (degree.get(v) ?? 0) + 1);
-      if (!joint.has(v) || joint.get(v)[0] < r) joint.set(v, [r, e.mat, e.color]);
-    }
+    rods.set(ekey(a, b), { a, b, h: r, mat: e.mat, color: e.color, n: [0, 0, 0], cyl: true });
   }
-  // 4. the points with a material and thickness: spheres (a point's own sphere also covers a joint there)
-  const own = new Set();
+  faces.forEach((f, fi) => {
+    if (!frame(f)) return;
+    const h = thickOf(palette, f.mat) / 2;
+    f.v.forEach((a, k) => {
+      const b = f.v[(k + 1) % f.v.length];
+      if (a === b || !P[a] || !P[b]) return;
+      const key = ekey(a, b);
+      const r = rods.get(key) ?? rods.set(key, { a, b, h, mat: f.mat, color: f.color, n: [0, 0, 0], cyl: false }).get(key);
+      if (len(r.n) < 1e-9) r.n = N[fi]; // (the beam's flat side: its frame face's plane)
+    });
+  });
+  const degree = new Map();
+  for (const r of rods.values()) for (const v of [r.a, r.b]) degree.set(v, (degree.get(v) ?? 0) + 1);
+  // a joined rod with no face normal: the plane of its neighbours at the joints (or any side)
+  const nAt = new Map();
+  for (const r of rods.values()) for (const v of [r.a, r.b]) (nAt.get(v) ?? nAt.set(v, []).get(v)).push(r);
+  for (const r of rods.values()) {
+    const free = degree.get(r.a) === 1 && degree.get(r.b) === 1;
+    if (r.cyl && free) {
+      cylinder(P[r.a], P[r.b], r.h, r.mat, r.color, out);
+      continue;
+    }
+    // its flat side: its frame face's plane, else a face of the mesh along it (a hidden one too), else the plane of a joined rod
+    let n = r.n;
+    if (len(n) < 1e-9) n = N[(uses.get(ekey(r.a, r.b)) ?? [])[0]] ?? n;
+    if (len(n) < 1e-9) {
+      const d = norm(sub(P[r.b], P[r.a]));
+      for (const v of [r.a, r.b]) for (const q of nAt.get(v)) {
+        const c = q === r ? [0, 0, 0] : cross(d, norm(sub(P[q.b], P[q.a])));
+        if (len(n) < 1e-9 && len(c) > 1e-6) n = c;
+      }
+    }
+    const ext = (v) => ((degree.get(v) ?? 0) >= 2 ? r.h : 0);
+    beam(P[r.a], P[r.b], r.h, n, ext(r.a), ext(r.b), r.mat, r.color, out);
+  }
+  // 4. the points with a material and thickness: spheres
   for (const p of mesh.points ?? []) {
     const r = p && p.mat !== NONE && !org(p.mat) ? thickOf(palette, p.mat) : 0;
     if (!(r > 0) || !P[p.v]) continue;
     sphere(P[p.v], r, p.mat, p.color, out);
-    own.add(p.v);
   }
-  for (const [v, [r, mat, color]] of joint) if ((degree.get(v) ?? 0) >= 2 && !own.has(v)) sphere(P[v], r, mat, color, out);
   // 5. the organic body: the organic edges and points of the mesh (rods and balls) melted into one smooth surface
   //    (an organic material on a face is an ordinary wall: the organic body grows on the skeleton)
   const prims = [];

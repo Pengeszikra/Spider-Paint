@@ -1044,6 +1044,7 @@
     <h4>Geometry</h4>
     <label title="Soft, skin-like light: it wraps round the form, with a warm scattered band at the shade edge">Soft <input type="range" id="p-soft" min="0" max="1" step="0.05" /><span id="v-soft"></span></label>
     <label class="thick" title="Wall thickness: a face with this material is a wall this thick (a closed model grows inward), an edge a rod, a point a ball of this radius. The slider goes 1 mm … 100 000 km; or type it: 2cm, 0.5m, 50000km (0: none). , in the view shows and sets it too">Wall <input type="range" id="p-thick" min="0" max="1" step="0.001" /><input type="text" id="t-thick" size="8" placeholder="0" spellcheck="false" aria-label="wall thickness (2cm, 0.5m, 50000km; 0: none)" /></label>
+    <label class="org" title="Frame: the faces of this material are not there, only their edges, as square beams as thick as the wall (a ladder, a window frame, a lattice: a few faces of such a material). Needs a wall thickness">Frame <span class="orgctl"><input type="checkbox" id="p-frame" aria-label="frame" /></span></label>
     <label class="org" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">Organic <span class="orgctl"><input type="checkbox" id="p-org" aria-label="organic" /><input type="range" id="p-blend" min="0" max="1" step="0.05" aria-label="blend" /></span><span id="v-blend"></span></label>
     <label class="org" title="Curve: the faces of this material are a smooth surface and the mesh its cage (Q edits the cage, the surface follows); neighbouring faces of it melt into one smooth skin, ` or í in Q makes the picked lines sharp. The slider: how smooth (0 flat … 1 fully). /curve res N: how fine">Curve <span class="orgctl"><input type="checkbox" id="p-curve" aria-label="curve" /><input type="range" id="p-curvek" min="0.05" max="1" step="0.05" aria-label="smoothness" /></span><span id="v-curvek"></span></label>
     <h4>Colour</h4>
@@ -7071,6 +7072,7 @@
       document.getElementById('p-thick').value = thickToSlider(m.thick ?? 0);
       if (document.activeElement !== document.getElementById('t-thick')) document.getElementById('t-thick').value = m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : '';
       document.getElementById('p-org').checked = m.organic === true;
+      document.getElementById('p-frame').checked = m.frame === true;
       document.getElementById('p-blend').value = blendOf(m);
       document.getElementById('p-blend').disabled = m.organic !== true;
       document.getElementById('v-blend').textContent = blendOf(m).toFixed(2);
@@ -7149,6 +7151,15 @@
       setCurve(m, m.curve > 0, Number(e.target.value));
     });
     document.getElementById('p-org').addEventListener('change', (e) => setOrganic(materials[ui.paint.current], e.target.checked));
+    document.getElementById('p-frame').addEventListener('change', (e) => {
+      const m = materials[ui.paint.current];
+      if (e.target.checked) m.frame = true;
+      else delete m.frame;
+      saveMaterial(m);
+      syncPalette();
+      swatchSig = '';
+      redraw();
+    });
     document.getElementById('p-blend').addEventListener('input', (e) => {
       const m = materials[ui.paint.current];
       document.getElementById('v-blend').textContent = Number(e.target.value).toFixed(2);
@@ -11823,6 +11834,7 @@
           <label>light <input type="range" data-hsv="v" min="0" max="1" step="0.01" value="${c.v.toFixed(2)}"><span>${c.v.toFixed(2)}</span></label>
           ${ME_PROPS.map(([k, lo, hi, st]) => `<label>${k} <input type="range" data-prop="${k}" min="${lo}" max="${hi}" step="${st}" value="${m[k] ?? 0}"><span>${(m[k] ?? 0).toFixed(2)}</span></label>`).join('')}
           <label class="mthick" title="wall thickness: 1 mm … 100 000 km, or typed (2cm, 0.5m, 50000km; 0: none)">wall <input type="range" data-thick min="0" max="1" step="0.001" value="${thickToSlider(m.thick ?? 0)}"><input type="text" data-thicktxt size="6" spellcheck="false" placeholder="0" value="${m.thick > 0 ? lengthText(m.thick).replace(/\s+/g, '') : ''}"></label>
+          <label class="morg" title="Frame: the faces of this material are not there, only their edges, as square beams as thick as the wall (a ladder, a window frame, a lattice). Needs a wall thickness">frame <span class="orgctl"><input type="checkbox" data-frame${m.frame === true ? ' checked' : ''}></span></label>
           <label class="morg" title="Organic: the rods and balls of this material (its edges and points) melt into one smooth body: a few points and edges become a creature, a branch, a blob of clay; the slider: how far they blend into each other. Needs a wall thickness. Painted on a face it goes to that face's edges and corners">organic <span class="orgctl"><input type="checkbox" data-org${m.organic ? ' checked' : ''}><input type="range" data-blend min="0" max="1" step="0.05" value="${blendOf(m)}"${m.organic ? '' : ' disabled'}></span><span class="blendv">${blendOf(m).toFixed(2)}</span></label>
           <label class="morg" title="Curve: the faces of this material are a smooth surface and the mesh its cage (Q edits the cage, the surface follows); \` or í in Q: the picked lines sharp. The slider: how smooth">curve <span class="orgctl"><input type="checkbox" data-curve${m.curve > 0 ? ' checked' : ''}><input type="range" data-curvek min="0.05" max="1" step="0.05" value="${m.curve > 0 ? m.curve : curveWas(m)}"${m.curve > 0 ? '' : ' disabled'}></span><span class="curvev">${(m.curve > 0 ? m.curve : curveWas(m)).toFixed(2)}</span></label>
           <button type="button" class="mbake" data-me="bake" title="bake: what wall, organic and curve make of this material becomes plain geometry (in Q: the edited object; else every object made of it). U undoes it"${makesSome(m) ? '' : ' disabled'}>bake</button>
@@ -11885,6 +11897,13 @@
           setCurve(m, m.curve > 0, Number(el.value));
         }
         return matEditAfter(m);
+      }
+      if (el.dataset.frame !== undefined) {
+        if (el.checked) m.frame = true;
+        else delete m.frame;
+        saveMaterial(m);
+        matEditAfter(m);
+        return void redraw();
       }
       if (el.dataset.org !== undefined || el.dataset.blend !== undefined) {
         if (el.dataset.org !== undefined) {
@@ -13579,7 +13598,7 @@
       }),
     });
     // a material's plain copy for baked faces: no wall, no organic, no curve ("wood solid"; the same one again next time)
-    const PLAIN_KEYS = ['thick', 'base', 'organic', 'blend', 'curve', 'curveRes'];
+    const PLAIN_KEYS = ['thick', 'base', 'organic', 'blend', 'curve', 'curveRes', 'frame'];
     const plainVariant = (m) => {
       const baseName = m.base ?? m.name;
       const base = materials.find((x) => x.name === baseName) ?? m;
@@ -16259,7 +16278,7 @@
         if (!pm?.name) continue;
         let m = materials.find((x) => x.name === pm.name);
         if (!m) ((m = { ...pm }), materials.push(m), (palChanged = true));
-        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot', 'curve', 'curveRes']) {
+        for (const k of ['url', 'scene', 'image', 'color', 'thick', 'base', 'organic', 'blend', 'pickable', 'plot', 'curve', 'curveRes', 'frame']) {
           if (pm[k] === undefined ? k !== 'color' && m[k] !== undefined : m[k] !== pm[k]) {
             if (pm[k] === undefined) delete m[k];
             else m[k] = pm[k];

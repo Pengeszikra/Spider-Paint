@@ -52,7 +52,7 @@ assert.equal(fm.edges.length, 2);
 assert.equal(fm.points.length, 1);
 assert.ok(pal().rod && pal().atom, 'edge and point materials go with the scene');
 const fs = thickMesh(fm, pal()).mesh;
-assert.ok(fs.faces.length > 40, 'rods, a joint ball and a point ball');
+assert.ok(fs.faces.length > 40, 'two joined rods (beams) and a point ball');
 fails('add_mesh', { name: 'bad', positions: [[0, 0, 0]], faces: [], edges: [{ v: [0, 3], mat: 'rod' }] }, /index 3/);
 fails('add_mesh', { name: 'bad', positions: [[0, 0, 0], [1, 0, 0]], faces: [] }, /non-empty/);
 // get_mesh lists them
@@ -74,7 +74,7 @@ assert.ok(sheetSolid.faces.every((f) => f.mat !== '∅'), 'the ∅ face is not t
 
 // the render shows the solid
 const svg = s.call('render', { view: 'front' }).text;
-assert.ok((svg.match(/data-face=/g) ?? []).length > 100, 'the render draws the walls and the rods');
+assert.ok((svg.match(/data-face=/g) ?? []).length > 60, 'the render draws the walls and the rods (beams)');
 
 // bake: plain geometry in the thin material, no edges / points
 const b = call('bake_thickness', { name: 'crate' });
@@ -84,6 +84,12 @@ call('bake_thickness', { name: 'frame' });
 assert.equal(obj('frame').mesh.edges, undefined);
 assert.ok(obj('frame').mesh.faces.length > 40);
 assert.ok(obj('frame').mesh.faces.every((f) => !/·/.test(f.mat)));
+
+// frame: a ladder of two faces in a frame material is seven beams, no faces
+call('material', { name: 'rungs', like: 'wood', thickness: '4cm', frame: true });
+call('add_mesh', { name: 'ladder', positions: [[0, 0, 0], [0.5, 0, 0], [0.5, 0.4, 0], [0, 0.4, 0], [0, 0.8, 0], [0.5, 0.8, 0]], faces: [{ v: [0, 1, 2, 3], mat: 'rungs' }, { v: [3, 2, 5, 4], mat: 'rungs' }] });
+assert.equal(pal().rungs.frame, true);
+assert.equal(thickMesh(obj('ladder').mesh, pal()).mesh.faces.length, 7 * 6);
 
 // organic: the switch and the blend on the material; the thick copies keep it
 const og = call('material', { name: 'clay', like: 'plaster', thickness: '5cm', organic: true, blend: 0.7 });

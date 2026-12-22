@@ -93,7 +93,7 @@ assert.equal(needsThick(plain, pal), false);
   assert.deepEqual(ys, [-0.05, 0.05], 'half above, half under');
 }
 
-// 5. edges: a cube's twelve edges as 2 cm rods (faces hidden): cylinders with spheres at the eight joints
+// 5. edges: a cube's twelve edges as 2 cm rods (faces hidden): joined, a frame of square beams (6 faces each, the joints closed)
 {
   const m = box({ size: [1, 1, 1], mat: NONE });
   const seen = new Set(), edges = [];
@@ -105,13 +105,27 @@ assert.equal(needsThick(plain, pal), false);
   assert.equal(edges.length, 12);
   const { mesh, src } = thickMesh({ ...m, edges }, pal);
   assert.equal(src.filter((s) => s >= 0).length, 0, 'no faces of its own');
-  const cyl = 16 + 2, sph = 16 + 16 * 8 + 16;
-  assert.equal(mesh.faces.length, 12 * cyl + 8 * sph);
+  const cyl = 16 + 2;
+  assert.equal(mesh.faces.length, 12 * 6);
+  // each beam is 4 cm wide (2 x the radius) and reaches 2 cm past its joints
+  const xs = mesh.positions.slice(m.positions.length).map((p) => p[0]);
+  assert.ok(near(Math.max(...xs) - Math.min(...xs), 1 + 0.04, 1e-6), `the frame closes its corners (${Math.max(...xs) - Math.min(...xs)})`);
   assert.ok(mesh.faces.every((f) => f.mat === 'rod'));
   assert.equal(mesh.edges, undefined);
   // a free line: flat ends, no sphere
   const line = { positions: [[0, 0, 0], [0, 1, 0]], faces: [], edges: [{ v: [0, 1], mat: 'rod' }] };
   assert.equal(thickMesh(line, pal).mesh.faces.length, cyl);
+}
+
+// 5b. a frame material: two faces of a ladder become the beams of their seven edges, no faces
+{
+  const lad = { positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 2, 0], [1, 2, 0]], faces: [{ v: [0, 1, 2, 3], mat: 'fr' }, { v: [3, 2, 5, 4], mat: 'fr' }] };
+  const { mesh } = thickMesh(lad, { fr: { thick: 0.1, frame: true } });
+  assert.equal(mesh.faces.length, 7 * 6, 'seven beams, no face');
+  const zs = mesh.positions.slice(6).map((p) => p[2]);
+  assert.ok(near(Math.max(...zs), 0.05, 1e-9) && near(Math.min(...zs), -0.05, 1e-9), 'the beams lie flat in the ladder\'s plane, as thick as the wall');
+  // without frame the same material is a wall
+  assert.ok(thickMesh(lad, { fr: { thick: 0.1 } }).src.some((k) => k >= 0), 'without frame: a wall');
 }
 
 // 6. a point of 50 000 km: a small planet; a point and an edge without thickness: a dot and a line for the marks
