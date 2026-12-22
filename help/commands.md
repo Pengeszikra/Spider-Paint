@@ -159,9 +159,13 @@ Search this help (the found paragraph is marked), the keyboard map, the running 
 
 A spot keeps this camera place for the demo: where the eye is and where it looks, the target (T) or the orbit (0) it has, and the view settings (light, edges, background, studio, glow, fog). The same name again replaces it; with no name it gets a number. The spots go with the scene file. `/spot-go` (or `/spots`) goes to one; U undoes a new or deleted spot
 
+### `/stand`, `/stand off`, ; ; (twice quickly)
+
+The stand: the eye stays where it is and the view only looks round. A D ← → and the left stick sideways turn it, W S ↑ ↓, the stick up / down and the wheel zoom; R F and Space do nothing. The HUD shows **stand**. Esc, ; ; again or `/stand off` end it, and the lens comes back as it was. A spot of the demo with neither a target nor the orbit is a stand (there Esc does not end it). Walking on a planet is `/walk` (or . . )
+
 ### `/demo`, `/demo story`, `/demo off`
 
-The demo: only moving round. Nothing can be edited, loaded or changed (Q, M, Delete, U and the commands that change things do nothing). With spots, the bar at the top and the keys 1-9 go between them; at a spot its target and orbit stay (Esc, Space, T, Tab and 0 do not let go) and the camera cannot go far from it. `/demo story` plays the open story again and again. `/demo off` ends it; `?demo` in the address starts it with the first scene
+The demo: only moving round. Nothing can be edited, loaded or changed (Q, M, Delete, U and the commands that change things do nothing). With spots, the bar at the top and the keys 1-9 go between them; at a spot its target and orbit stay (Esc, Space, T, Tab and 0 do not let go) and the camera cannot go far from it; a spot with neither is a stand: only looking round from there. `/demo story` plays the open story again and again. `/demo off` ends it; `?demo` in the address starts it with the first scene
 
 ### `/demo-save name`
 

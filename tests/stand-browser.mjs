@@ -1,4 +1,4 @@
-// Stand (. . or /stand): from anywhere above the planet the eye comes down onto its surface at eye height, the speed stops,
+// Stand (. . or /walk): from anywhere above the planet the eye comes down onto its surface at eye height, the speed stops,
 // the roll levels with the ground. Needs playwright: node tests/stand-browser.mjs
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -83,10 +83,10 @@ await page.keyboard.press('Escape');
 await sleep(300);
 assert.equal(await pos(), null, 'Esc ends the walk');
 // the command does the same
-await page.keyboard.press('Enter'); await sleep(150); await page.keyboard.type('/stand'); await page.keyboard.press('Enter'); await sleep(800);
+await page.keyboard.press('Enter'); await sleep(150); await page.keyboard.type('/walk'); await page.keyboard.press('Enter'); await sleep(800);
 const s2 = await state();
-assert.ok(Math.abs(Math.hypot(...s2.eye) - 12.12) < 0.15, '/stand stands too');
+assert.ok(Math.abs(Math.hypot(...s2.eye) - 12.12) < 0.15, '/walk stands too');
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();
-console.log('stand on the planet (. . and /stand): OK');
+console.log('stand on the planet (. . and /walk): OK');

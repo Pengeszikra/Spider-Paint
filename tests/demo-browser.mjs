@@ -105,13 +105,24 @@ try {
   assert.equal(d.spotAt, 1);
   assert.equal(d.target, null);
   assert.ok(far(d.eye, freeEye) < 0.05, `at the spot's eye (${d.eye} vs ${freeEye})`);
-  await hold('s', 4000);
+  assert.ok(d.stand?.bySpot, 'a free spot is a stand');
+  const yaw0 = d.yaw;
+  await hold('s', 1500);
+  await hold('ArrowUp', 1500); // zooms in
+  await hold('a', 800); // turns
   d = await D();
-  assert.ok(far(d.eye, freeEye) <= d.spotMax * 1.02, `held near the free spot (${far(d.eye, freeEye)} > ${d.spotMax})`);
+  assert.ok(far(d.eye, freeEye) < 0.01, `the stand: the eye stays (${far(d.eye, freeEye)})`);
+  assert.ok(d.zoom > 1.3, `W S ↑ ↓ zoom (${d.zoom})`);
+  assert.ok(Math.abs(d.yaw - yaw0) > 0.3, `A turns (${d.yaw - yaw0})`);
+  await page.keyboard.press('Escape');
+  await sleep(200);
+  assert.ok((await D()).stand, 'Esc does not end the stand at a spot');
   // the bar: back to the crate
   await page.click('#spotBar button[data-i="0"]');
   await sleep(500);
   assert.equal((await D()).target, 'crate');
+  d = await D();
+  assert.ok(!d.stand && d.zoom === 1, `leaving the stand: no stand, the lens back (${d.zoom})`);
 
   // off: editing again; the spots: delete, U brings it back
   await run('/demo off');
@@ -124,6 +135,23 @@ try {
   await page.keyboard.press('u');
   await sleep(400);
   assert.deepEqual((await D()).spots, ['crate', 'overview'], 'U brings the spot back');
+  // the stand outside the demo: /stand, ;; ; Esc ends it, the lens comes back
+  await run('/stand');
+  d = await D();
+  assert.ok(d.stand && !d.stand.bySpot && d.target === null, '/stand');
+  await hold('w', 1000);
+  assert.ok((await D()).zoom > 1.2);
+  await page.keyboard.press('Escape');
+  await sleep(200);
+  d = await D();
+  assert.ok(!d.stand && d.zoom === 1, 'Esc: away, the lens back');
+  await page.keyboard.press(';');
+  await sleep(120);
+  await page.keyboard.press(';');
+  await sleep(300);
+  assert.ok((await D()).stand, ';; : the stand');
+  await run('/stand off');
+  assert.ok(!(await D()).stand, '/stand off');
   // /demo-save: a demo file; opened, the program starts in the demo, at its first spot
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), run('/demo-save castle')]);
   assert.equal(dl.suggestedFilename(), 'castle-demo.3draft');

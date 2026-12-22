@@ -1911,7 +1911,7 @@
     const CAR_SLOW = 10 / 3.6; // m/s
     const steerGain = () => (car && car.v < CAR_SLOW ? 2 : 1);
     let car = null; // { p, heading, v, steer, throttle, steerAt, touchHold, lookYaw, lookPitch }
-    let walk = null; // the walk mode (stand, . . or /stand): { p: the feet, up, fall } (see stepWalk)
+    let walk = null; // the walk mode (. . or /walk): { p: the feet, up, fall } (see stepWalk)
     // The keyboard, as racing games do it (a key is all or nothing, so the car smooths it): ← → (A D) turn the wheel towards
     // full lock in CAR_KEY_STEER s and let it come back to the middle in CAR_KEY_RETURN s when let go (a counter-steer, the other
     // key while turned, goes twice as fast); ↑ (W) is the gas; ↓ (S) brakes, and from a stop it reverses (up to CAR_REV_TOP);
@@ -2021,12 +2021,12 @@
     let driveShown = '';
     const showDrive = () => {
       const st = car?.steer ?? 0;
-      const key = `${vehicle}|${drive()}|${st.toFixed(3)}`;
+      const key = `${vehicle}|${drive()}|${st.toFixed(3)}|${Boolean(stay)}`;
       if (key === driveShown) return;
       driveShown = key;
       document.body.classList.toggle('car', drive());
       const [lb, rb] = [document.querySelector('#gameHud .stick.l b'), document.querySelector('#gameHud .stick.r b')]; // (driving: the sticks are the wheel and the pedals)
-      if (lb) lb.textContent = drive() ? 'steer' : 'W A S D';
+      if (lb) lb.textContent = drive() ? 'steer' : stay ? 'turn · zoom' : 'W A S D';
       if (rb) rb.textContent = drive() ? 'gas · brake' : 'R F [ ]';
       document.getElementById('hudWheel')?.setAttribute('transform', `rotate(${(st * CAR_STEER * 57.3 * 3).toFixed(1)})`);
     };
@@ -2673,11 +2673,23 @@
     let demoStarted = false;
     const num3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
     const spotOk = (x) => x && typeof x.name === 'string' && num3(x.eye) && Number.isFinite(x.yaw) && Number.isFinite(x.pitch) && (!x.orbit || (num3(x.orbit.center) && Number.isFinite(x.orbit.radius)));
+    // The stand (/stand, ;; , a free spot of the demo): the eye stays where it is, the view only turns round and zooms: A D ← →
+    // and the left stick sideways turn, W S ↑ ↓, the stick up / down and the wheel zoom; leaving it the lens comes back.
+    let stay = null; // { eye, bySpot } or null
+    const stayStick = { f: 0, r: 0 }; // (the left stick in the stand: turn and zoom, not a move)
+    let stayKey = null, stayTick = null, stayWheel = null; // (set further down)
     window.addEventListener('keydown', (e) => {
-      if (!demo || !demoKeyGate || demoKeyGate(e)) return;
-      e.stopImmediatePropagation();
-      if (!e.ctrlKey && !e.metaKey) e.preventDefault(); // (the browser's own shortcuts stay)
+      if (demo && demoKeyGate && !demoKeyGate(e)) {
+        e.stopImmediatePropagation();
+        if (!e.ctrlKey && !e.metaKey) e.preventDefault(); // (the browser's own shortcuts stay)
+        return;
+      }
+      if (stayKey?.(e, true)) (e.stopImmediatePropagation(), e.preventDefault());
     }, true);
+    window.addEventListener('keyup', (e) => {
+      if (stayKey?.(e, false)) e.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('wheel', (e) => stayWheel?.(e), { capture: true, passive: false });
     const orbiting = () => Boolean((pin && !space()) || (locked && (!space() || orbitOn())));
     const frontBall = () => {
       const cam = gcam;
@@ -3836,6 +3848,7 @@
       jointTick(performance.now()); // the joints: a held part's drag, the springs
       asShip(() => {
         stepFly(performance.now());
+        stayTick?.();
         demoTick?.();
         measureMotion(performance.now(), eyeNow(), shipBasis().forward); // once a frame, after the moves
       });
@@ -11653,6 +11666,7 @@
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
+      if (stay) m('stand', '#c3fae8', `stand: only looking round from here (A D ← →: turn · W S ↑ ↓, wheel: zoom${stay.bySpot ? '' : ' · Esc, ;; or /stand off: away'})`);
       if (demo) m('demo', '#ffd43b', demo.story ? 'demo: the story plays (/demo off: back)' : 'demo: only moving round (/demo off: back)');
       if (space()) m('starship', '#a5d8ff', 'starship: flying among the stars (/drive-car: the car, /vehicle none: on foot)');
       if (matModeNow.plot) m('plot', '#e9c46a', 'plot: the material (chosen, or under the cross) draws data');
@@ -11984,6 +11998,7 @@
     // a stick's push (x right, y up, each -1 .. 1) -> the camera: 'move' f and r, 'lift' u and the roll
     const hudLevel = (axis, v) => {
       if (ui.view.frozen || drive()) return;
+      if (stay) return void (axis !== 'u' && ((stayStick[axis] = v), redraw())); // (the stand: the stick turns and zooms)
       if (v && level[axis] === 0) {
         throttle = 1;
         if (!orbiting()) enterFly();
@@ -15279,9 +15294,10 @@
         spotMax = Math.max(fit.dist * 2.5, b.radius * 3);
       } else {
         lookFrom(x.eye, (x.yaw * 180) / Math.PI, (x.pitch * 180) / Math.PI);
-        sceneBall ??= scene.positions.length ? bounds(scene) : { radius: 10 };
-        spotMax = Math.max(2, sceneBall.radius * 0.35);
+        spotMax = 0;
       }
+      if (pin || o) stayOff();
+      else stayOn(true); // (a spot with neither target nor orbit: a stand there)
       spotBarShow();
       redraw();
       return x;
@@ -15317,6 +15333,7 @@
       const was = demo.wasView;
       demo = null;
       document.body.classList.remove('demo');
+      if (stay?.bySpot) stayOff();
       setViewOnly(was);
       if (show) (spotBarShow(), redraw());
       return true;
@@ -15350,8 +15367,77 @@
         if ((fit.dist ?? 0) > spotMax) fit.dist = spotMax;
         return;
       }
-      const d = vsub(eyeNow(), x.eye), n = Math.hypot(...d);
-      if (n > spotMax) fit.center = fit.center.map((c, i) => c + d[i] * (spotMax / n - 1));
+      if (!stay) stayOn(true); // (the stand holds the eye at a free spot)
+    };
+    // ---- the stand (its state and keys: next to the demo's, `let stay`)
+    const STAY_TURN = { a: -1, arrowleft: -1, d: 1, arrowright: 1 }; // (yaw grows turning right)
+    const STAY_ZOOM = { w: 1, arrowup: 1, s: -1, arrowdown: -1 };
+    const STAY_STILL = new Set(['r', 'f', ' ']); // (up, down, the jump: nothing, the eye stays)
+    const stayHeld = new Set();
+    let semiAt = 0, stayAt = 0;
+    const stayOn = (bySpot = false) => {
+      if (locked) letGo();
+      pin = null;
+      travel = null;
+      if (!fly) enterFly();
+      for (const k of ['f', 'r', 'u']) ((level[k] = 0), (cruise[k] = 0));
+      stay = { eye: [...eyeNow()], bySpot };
+      stayAt = performance.now();
+      redraw();
+      return stay;
+    };
+    const stayOff = () => {
+      if (!stay) return false;
+      stay = null;
+      stayHeld.clear();
+      stayStick.f = stayStick.r = 0;
+      zoomGoal = 1; // (the lens as it was)
+      redraw();
+      return true;
+    };
+    stayKey = (e, down) => {
+      if (findHooks.open() || e.ctrlKey || e.metaKey || e.altKey) return false;
+      const k = e.key.toLowerCase();
+      if (down && k === ';' && !e.repeat && !demo) {
+        // ;; (twice quickly): the stand here, or away from it (the first ; froze, the second thaws: nothing else changes)
+        const t = performance.now();
+        if (t - semiAt < 450) {
+          semiAt = 0;
+          setTimeout(() => (stay ? !stay.bySpot && stayOff() : stayOn(), sceneNote(stay ? 'stand: only looking round from here (;; again: away)' : 'stand: off')), 0);
+        } else semiAt = t;
+        return false;
+      }
+      if (!stay) return false;
+      if (k in STAY_TURN || k in STAY_ZOOM || STAY_STILL.has(k)) {
+        if (down) (stayHeld.add(k), redraw()); // (a frame, so the turn / zoom goes on: the loop draws while a key is held)
+        else stayHeld.delete(k);
+        return true;
+      }
+      if (down && k === 'escape' && !stay.bySpot) return (stayOff(), sceneNote('stand: off'), true);
+      return false;
+    };
+    window.addEventListener('blur', () => stayHeld.clear());
+    stayWheel = (e) => {
+      if (!stay || e.ctrlKey || !e.target.closest?.('#stage, canvas')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      zoomGoal = Math.min(12, Math.max(0.5, zoomGoal * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : 1) * 0.0015)));
+      redraw();
+    };
+    stayTick = () => {
+      if (!stay) return;
+      if (!stay.bySpot && (locked || pin || drive() || walk)) return void stayOff(); // (a target, the orbit, the car: away from the stand)
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - stayAt) / 1000);
+      stayAt = now;
+      let turn = stayStick.r, zoom = stayStick.f; // (the left stick)
+      for (const k of stayHeld) ((turn += STAY_TURN[k] ?? 0), (zoom += STAY_ZOOM[k] ?? 0));
+      for (const k of ['f', 'r', 'u']) ((level[k] = 0), (cruise[k] = 0));
+      if (turn) yaw += turn * 1.4 * dt;
+      if (zoom) zoomGoal = Math.min(12, Math.max(0.5, zoomGoal * Math.exp(zoom * 1.3 * dt)));
+      const d = vsub(stay.eye, eyeNow());
+      if (Math.hypot(...d) > 1e-9) fit.center = fit.center.map((c, i) => c + d[i]);
+      if (turn || zoom || stayHeld.size || stayStick.f || stayStick.r) redraw();
     };
     // ---- The commands of the Enter box (UI-less: Enter, /, a word). Every one does what a button or a key already does.
     {
@@ -15529,6 +15615,16 @@
           if (name) nameEl.value = name;
           downloadScene();
           return said();
+        } },
+        { names: ['stand'], hint: 'the stand: the eye stays here, the view only turns round (A D ← →) and zooms (W S ↑ ↓, the wheel); /stand off, Esc or ;; : away (the lens comes back)', choices: () => [{ label: 'on', value: 'on', cat: 'here' }, { label: 'off', value: 'off', cat: 'away' }], bare: 'on / off', run: (a) => {
+          const w = String(a ?? '').trim().toLowerCase();
+          if (w === 'off' || (!w && stay)) {
+            if (stay?.bySpot) throw new Error('a spot of the demo: the stand stays (/demo off)');
+            return stayOff() ? 'stand: off' : 'no stand is on';
+          }
+          if (w && w !== 'on') throw new Error('/stay or /stand off');
+          stayOn();
+          return 'stand: only looking round from here (A D ← →: turn · W S ↑ ↓, wheel: zoom · Esc, ;; : away)';
         } },
         { names: ['demo-save'], hint: 'download the scene as a demo file: opened, it starts in the demo (only moving round, at its spots): /demo-save my castle gives my-castle-demo.3draft', free: true, bare: 'the name in the box, or a dated one', run: (a) => {
           if (!allObjects().length) throw new Error('nothing to save: the scene is empty');
@@ -15903,7 +15999,7 @@
           setVehicle(a === 'none' ? null : a);
           return `vehicle: ${a}`;
         } },
-        { names: ['stand'], hint: 'stand on the planet (or the ground) below you, at eye height: the speed stops, the roll levels (key: . . twice quickly)', run: () => standHere() },
+        { names: ['walk'], hint: 'walk on the planet (or the ground) below you, at eye height: the speed stops, the roll levels (key: . . twice quickly)', run: () => standHere() },
         { names: ['drive-starship', 'starship', 'fly-starship'], hint: 'fly a starship: the stars, planets and galaxies at their real distances (the deep sky\'s own mode)', run: () => {
           setVehicle('starship');
           return 'starship: W A S D fly · R F up, down · [ ] speed';
@@ -16018,7 +16114,7 @@
         ball: () => { const b = bigBall(); return b && { x: b.x, y: b.y, R: b.R, depth: b.depth, name: b.i?.name, far: b.i?.far }; }, // (the planet / star ball that hides the sky behind it)
         shadow: () => (gcam ? cloudShadow() : null),
         xf: () => xf && { kind: xf.kind, place: Boolean(xf.place) },
-        demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none' }), // (the transform running now: G G's free move is a grab)
+        demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none', stand: stay && { bySpot: stay.bySpot }, zoom: zoomGoal, yaw }), // (the transform running now: G G's free move is a grab)
         place: () => placing && { phase: placing.phase, steps: placing.steps.length, kind: xf?.kind, foot: placing.foot.map((v) => +v.toFixed(3)), n: placing.n.map((v) => +v.toFixed(3)), name: placing.name }, // like opening a scene file: its palette (screens, scene screens) comes too
         screens: () => ({ mode: ui.render.mode, gpu: Boolean(gpu), kind: ui.render.kind, iframes: screenFrames.size, spots: [...sceneSpots].map(([addr, s]) => ({ addr, ready: s.ready, error: s.error })) }),
         // the character panel (modular characters): place(selection | example id, at, yaw, name) -> its group name, the placed
