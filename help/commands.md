@@ -154,3 +154,8 @@ The content disclaimer, full screen in the help (without a language: the browser
 ### `/help word`, `/keys`, `/ver`
 
 Search this help (the found paragraph is marked), the keyboard map, the running version
+
+### `/rename name`
+
+Rename the target (T) or the object under the cross; a name already taken gets a 4-character id after it (`box-k3f9`). U undoes it
+

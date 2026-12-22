@@ -15459,6 +15459,21 @@
           if (gg && gg.ids.some((id) => ms.some((x) => x.id === id))) ggOff();
           return `${groupLeaf(unitPath(o)) ?? o.name}: locked (/unlock frees it)`;
         } },
+        { names: ['rename'], hint: 'rename the target (or the object under the cross): /rename name; a name already taken gets a 4-character id after it', free: true, run: (a) => {
+          const o = lockedObject() ?? hitObj() ?? allObjects().find((x) => x.id === lastHitId); // (the box is open: the last one under the cross)
+          if (!o) throw new Error('aim at an object (or target it, T) first');
+          const want = String(a ?? '').trim().replace(/\s+/g, ' ');
+          if (!want) throw new Error(`a new name: /rename name (now: ${o.name ?? o.id})`);
+          if (want === o.name) return `${want}: the name already`;
+          const taken = new Set(allObjects().filter((x) => x !== o).map((x) => x.name));
+          let name = want;
+          while (taken.has(name)) name = `${want}-${shortId()}`;
+          const old = o.name;
+          o.name = name;
+          history.push(() => (o.name = old));
+          redraw();
+          return name === want ? `${old ?? o.id} → ${name}` : `${old ?? o.id} → ${name} (${want} was taken)`;
+        } },
         { names: ['unlock'], hint: 'unlock the target (or the model under the cross): it can be moved, edited and deleted again', run: () => {
           const o = lockedObject() ?? hitObj() ?? allObjects().find((x) => x.id === lastHitId); // (the box is open: the last one under the cross)
           if (!o) throw new Error('aim at a model (or target it, T) first');
