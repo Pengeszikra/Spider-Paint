@@ -6767,7 +6767,7 @@
         if (replace || !merge || !had) spots = theirs.map((x) => ({ ...x }));
         else for (const x of theirs) if (!spots.some((y) => y.name === x.name)) spots.push({ ...x });
         spotBarShow?.();
-        if (DEMO_URL && !demo && !demoStarted && startDemo) ((demoStarted = true), startDemo());
+        if (((DEMO_URL && !demoStarted) || (data.demo === true && (replace || !merge || !had))) && !demo && startDemo) ((demoStarted = true), startDemo()); // (?demo, or a demo file: /demo-save)
         workshopNotice('native_scene_loaded', { objects: allObjects().length });
         if (WORKSHOP_EMBED && workshopSessionId) {
           workshopSceneReady = true;
@@ -15529,6 +15529,12 @@
           if (name) nameEl.value = name;
           downloadScene();
           return said();
+        } },
+        { names: ['demo-save'], hint: 'download the scene as a demo file: opened, it starts in the demo (only moving round, at its spots): /demo-save my castle gives my-castle-demo.3draft', free: true, bare: 'the name in the box, or a dated one', run: (a) => {
+          if (!allObjects().length) throw new Error('nothing to save: the scene is empty');
+          const name = fileStem(a) || nameOrDate();
+          handOver(fileNameOf(/-demo$/.test(name) ? name : `${name}-demo`), JSON.stringify(packScene({ ...sceneFile(name), demo: true })));
+          return `a demo file: ${spots.length ? `${spots.length} spot${spots.length === 1 ? '' : 's'}` : 'no spots (it starts free; /spot name keeps one)'}`;
         } },
         { names: ['open'], hint: 'add a scene from a file (.json, .3draft)', run: () => sceneFileEl.click() },
         { names: ['new'], hint: 'empty the scene (U brings it back)', run: () => (clearScene(), 'the scene is empty (U brings it back)') },

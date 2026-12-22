@@ -124,6 +124,15 @@ try {
   await page.keyboard.press('u');
   await sleep(400);
   assert.deepEqual((await D()).spots, ['crate', 'overview'], 'U brings the spot back');
+  // /demo-save: a demo file; opened, the program starts in the demo, at its first spot
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), run('/demo-save castle')]);
+  assert.equal(dl.suggestedFilename(), 'castle-demo.3draft');
+  const demoFile = JSON.parse(await readFile(await dl.path(), 'utf8'));
+  assert.equal(demoFile.demo, true);
+  await page.evaluate((d) => globalThis.__3draft.loadScene(d), demoFile);
+  await sleep(1500);
+  d = await D();
+  assert.ok(d.on && d.barShown && d.spotAt === 0 && d.target === 'crate', `a demo file starts the demo (${JSON.stringify(d)})`);
   assert.deepEqual(errors, [], 'no page errors');
   console.log('demo: OK');
 } finally {
