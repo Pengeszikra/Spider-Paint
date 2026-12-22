@@ -8108,15 +8108,17 @@
       if (vv.on) vvSet(false);
       if (!o) {
         // nothing under the cursor and no target: a new 1 x 1 x 1 m cube of the selected material in front of the camera, toward
-        // the cursor (without one: straight ahead), as far as the view's middle is (2 to 8 m); where that ray meets the ground
-        // nearer, the cube stands on it (a quick second Q, Q Q, makes it a quad sphere: see qqSphere)
+        // the cursor (without one: straight ahead), as far as the view's middle is but never nearer than 4 m (so it is seen whole,
+        // and round it); where that ray meets the ground within that, the cube stands on it, else a ground under it lifts it to
+        // stand there (a quick second Q, Q Q, makes it a quad sphere: see qqSphere)
         wasEmpty = !scene.positions.length;
         const m = materials[ui.paint.current];
         const cam = gcam ?? makeCamera(orbit_({ yaw, pitch }), nothing, 100, fit);
         const r = panelPointer && gcam ? ray(gcam, panelPointer.x, panelPointer.y) : { origin: eyeNow(), dir: cam.f };
-        const d = Math.min(8, Math.max(2, Math.hypot(...fit.center.map((v, i) => v - r.origin[i]))));
+        const d = Math.min(10, Math.max(4, Math.hypot(...fit.center.map((v, i) => v - r.origin[i]))));
         const tg = r.dir[1] < -1e-6 ? -r.origin[1] / r.dir[1] : Infinity; // (the ground, y = 0)
-        const mid = tg > 0 && tg < d ? [r.origin[0] + r.dir[0] * tg, 0.5, r.origin[2] + r.dir[2] * tg] : r.origin.map((v, i) => v + r.dir[i] * d);
+        const mid = tg >= 4 && tg < d ? [r.origin[0] + r.dir[0] * tg, 0.5, r.origin[2] + r.dir[2] * tg] : r.origin.map((v, i) => v + r.dir[i] * d);
+        if (r.origin[1] > 0 && mid[1] < 0.5) mid[1] = 0.5; // (looking down steeply: at 4 m, standing on the ground, not in it)
         const mesh = box({ size: [1, 1, 1], at: mid, color: m.color });
         mesh.faces.forEach((f) => (f.mat = m.name));
         const made = create(`prism-${shortId()}`, mesh);
@@ -9807,13 +9809,24 @@
       charShow();
       return { group, members };
     };
-    // place: in an empty scene it stands at the origin; otherwise it floats in place mode (as G G), a click stands it on a surface,
-    // Enter keeps it, Esc takes it away
+    // place: it floats in place mode (as G G) at once, under the pointer: on the surface (the ground) there, or, with nothing near
+    // there, far enough to be seen whole (about 4 m); a click stands it on a surface, Enter keeps it, Esc takes it away
+    const charFoot = () => {
+      if (hit?.point) return [...hit.point];
+      if (!gcam) return [0, 0, 0];
+      const at = panelPointer ?? gcam.at ?? { x: 0, y: 0 };
+      const { origin, dir } = ray(gcam, at.x, at.y);
+      const whole = 4; // (m: a person of 1.8 m whole in the view)
+      const tg = dir[1] < -1e-6 ? -origin[1] / dir[1] : Infinity; // (the ground, y = 0)
+      if (tg >= whole * 0.75 && tg <= 40) return origin.map((c, i) => (i === 1 ? 0 : c + dir[i] * tg));
+      const p = origin.map((c, i) => c + dir[i] * whole);
+      if (origin[1] > 0 && p[1] < 0) p[1] = 0;
+      return p;
+    };
     document.getElementById('charPlace').addEventListener('click', () => {
       if (!mc || !charSpec) return;
-      const empty = !allObjects().some((x) => x.pickable !== false && !x.skyLine);
-      const { group, members } = placeCharacter(charSpec, empty ? [0, 0, 0] : null);
-      if (empty || !gcam) return charNote(`placed ${group} at 0, 0, 0 (${members.length} instances) · U takes it back`);
+      const { group, members } = placeCharacter(charSpec, charFoot());
+      if (!gcam) return charNote(`placed ${group} (${members.length} instances) · U takes it back`);
       const g = groupObj(members);
       const foot = baseCentre(g.mesh);
       startPlace(g, { foot, n: [0, 1, 0], dist: Math.max(0.05, Math.hypot(...vsub(foot, gcam.eye))), created: true });
