@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="spider-paint">
-<rect width="512" height="512" rx="112" fill="#0e0f10"/>
-<g fill="#f2ead3" transform="translate(51.63 115.33) scale(2.2963)">
-<g stroke="#f2ead3" stroke-width="2.4" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="spider-paint"><defs><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#r)"><rect width="256" height="512" fill="#0e0f10"/><rect x="256" width="256" height="512" fill="#212224"/><path d="M0 0H100V140H0V112H72V84H18V56H72V28H0Z" fill="#9b5923" transform="translate(84 -18) skewY(-10) scale(1.38 1.55)"/><path d="M0 0H62L100 40V100L62 140H0Z M28 28V112H52L72 92V48L52 28Z" fill="#b06f2f" fill-rule="evenodd" transform="translate(290 -40) skewY(10) scale(1.38 1.55)"/><g fill="#f2ead3" transform="translate(51.63 175) scale(2.2963)">
+  <g stroke="#f2ead3" stroke-width="2.4" stroke-linejoin="round">
     <path d="M14 109 33 66 48 60 52 77 41 69Z M164 108 146 66 131 59 127 77 138 69Z"/>
     <path d="M30 118 51 100 81 118Z M148 118 127 100 97 118Z"/>
   </g>
@@ -14,5 +12,4 @@
     M91 54a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z
     M102 58a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z
     M110 67a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z"/>
-</g>
-</svg>
+</g></g></svg>
