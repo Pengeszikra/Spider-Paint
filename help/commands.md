@@ -113,7 +113,7 @@ Put a character down (a random one, or the one the Characters panel shows)
 
 ### `/text [words]`
 
-Put words down: on the face under the cross, or in front of the camera; without words the text box opens
+Put words down: on the face under the cross, or in front of the camera (N N: twice quickly); without words the text box opens
 
 ### `/bool union · subtract · subtract-swap · intersect`
 

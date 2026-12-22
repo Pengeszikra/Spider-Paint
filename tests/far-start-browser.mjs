@@ -1,5 +1,5 @@
 // Q over nothing: the new cube is at least 4 m away (seen whole, and round). The character panel's place: it floats under the
-// pointer at once (as G G), far enough to be seen whole. Needs playwright: node tests/far-start-browser.mjs
+// pointer at once (as G G), far enough to be seen whole. N N opens the text box, Y alone does not. Needs playwright: node tests/far-start-browser.mjs
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
@@ -68,6 +68,21 @@ try {
   const c = lo.map((v, i) => (v + hi[i]) / 2);
   const d = Math.hypot(...c.map((v, i) => v - st.eye[i]));
   assert.ok(d >= 3, `seen whole: ${d.toFixed(2)} m off`);
+  // N N: the text box (the smooth shading as it was); one Y: nothing
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  const smooth0 = await page.evaluate(() => globalThis.__3draft.sceneFile('x').view?.smooth ?? null);
+  await page.mouse.move(640, 300);
+  await page.keyboard.press('y');
+  await sleep(500);
+  assert.equal(await page.evaluate(() => document.getElementById('textBox').hidden), true, 'one Y: no text box');
+  await page.keyboard.press('n');
+  await sleep(80);
+  await page.keyboard.press('n');
+  await sleep(400);
+  assert.equal(await page.evaluate(() => document.getElementById('textBox').hidden), false, 'N N: the text box');
+  assert.equal(await page.evaluate(() => globalThis.__3draft.sceneFile('x').view?.smooth ?? null), smooth0, 'the smooth shading as it was');
+  await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
   console.log('far start (Q cube, character place): OK');
 } finally {
