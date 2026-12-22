@@ -17007,15 +17007,25 @@
       try {
         window.history.pushState({ stay: true }, '');
       } catch {}
+      // Inside another page (a Confluence macro, an AI chat's app frame) Back is never let through: a frame's history
+      // steps back into the host's own loading page, and the picture is gone with the work in it (a Mac's touch bar, a
+      // trackpad swipe do it by accident). The host page's own links still leave.
+      const framed = (() => {
+        try {
+          return window.top !== window;
+        } catch {
+          return true;
+        }
+      })();
       window.addEventListener('popstate', () => {
         const t = performance.now();
-        if (t - backAt < 2000) return void window.history.back(); // the second back within two seconds: really leave
+        if (!framed && t - backAt < 2000) return void window.history.back(); // the second back within two seconds: really leave
         backAt = t;
         try {
           window.history.pushState({ stay: true }, '');
         } catch {}
-        noteObj('back again to leave');
-        setTimeout(() => objNote.startsWith('back again') && noteObj(''), 2000);
+        noteObj(framed ? 'back is held here: leave with the page\'s own links' : 'back again to leave');
+        setTimeout(() => /^back (again|is held)/.test(objNote) && noteObj(''), 2000);
       });
     }
     if (SHOW) {
