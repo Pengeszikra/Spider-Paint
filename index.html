@@ -497,6 +497,14 @@
     /* story mode (a .build.json): the HUD gives way to the story's own player bar at the bottom (#storyBar) */
     #storyBar { display: none; position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 7; flex-direction: column; align-items: center; gap: 6px; padding: 10px 14px; border: 1px solid #2a2d26; border-radius: 12px; background: linear-gradient(#171917, #0c0d0b); box-shadow: 0 6px 24px #000a; }
     body.story:not(.zen) #storyBar { display: flex; }
+    /* the demo's spots: a bar like the HUD's key line, at the top; the spot the camera is at underlined */
+    #spotBar { display: none; position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 7; gap: 2px; padding: 4px 6px; border-radius: 10px; background: var(--hudBar); max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; }
+    body.demo #spotBar.has { display: flex; }
+    body.demo #stExit, body.demo #stSvg { display: none; } /* (the demo story: it cannot be left or exported, /demo off first) */
+    #spotBar button { font: 600 13px/1 var(--font-mono); letter-spacing: .04em; color: var(--hudInk); background: none; border: 0; border-radius: 7px; height: 32px; padding: 0 10px; white-space: nowrap; cursor: pointer; }
+    #spotBar button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+    #spotBar button.on { color: var(--teal); box-shadow: inset 0 -2px 0 var(--teal); }
+    #spotBar button i { font-style: normal; opacity: .55; margin-right: 6px; }
     #storyBar .row { display: flex; align-items: center; gap: 6px; }
     #storyBar button { padding: 7px 10px; border-radius: 7px; font-size: 11px; box-shadow: 0 2px 0 #1a1c17, 0 3px 6px #0008; }
     #storyBar button.ic { width: 34px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
@@ -2651,6 +2659,25 @@
     // (the target is marked, the orbit stays). Q (edit) starts it round the edited object, an empty VV round what is in front.
     // Esc ends it (with the target). pin: { center, radius, by: 'key' | 'edit' | 'vv' } or null.
     let pin = null;
+    // The demo mode (/demo, ?demo): only moving round; nothing is edited, loaded or changed. The scene's spots (/spot name: a
+    // camera place with its target or orbit and its view settings) are where it goes (the spot bar, keys 1-9): at a spot the
+    // target and the orbit stay, and the camera cannot go far from it. /demo story plays the open story (again and again).
+    let demo = null; // { wasView, story } or null
+    let spots = []; // [{ name, eye, yaw, pitch, roll, dist?, target?, orbit?, view }]
+    let spotAt = -1; // the spot the demo is at
+    let spotMax = Infinity; // how far the camera may go from it (from its target / orbit centre, or from the spot's eye)
+    let demoTick = null; // (each frame; set further down)
+    let demoKeyGate = null; // (keydown in the demo: true lets the key through; set further down)
+    let spotBarShow = null, startDemo = null; // (set further down)
+    const DEMO_URL = /[?&]demo\b/.test(location.search); // ?demo: the demo starts with the first scene
+    let demoStarted = false;
+    const num3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+    const spotOk = (x) => x && typeof x.name === 'string' && num3(x.eye) && Number.isFinite(x.yaw) && Number.isFinite(x.pitch) && (!x.orbit || (num3(x.orbit.center) && Number.isFinite(x.orbit.radius)));
+    window.addEventListener('keydown', (e) => {
+      if (!demo || !demoKeyGate || demoKeyGate(e)) return;
+      e.stopImmediatePropagation();
+      if (!e.ctrlKey && !e.metaKey) e.preventDefault(); // (the browser's own shortcuts stay)
+    }, true);
     const orbiting = () => Boolean((pin && !space()) || (locked && (!space() || orbitOn())));
     const frontBall = () => {
       const cam = gcam;
@@ -2944,8 +2971,12 @@
       cmdToastEl.textContent = text;
       if (state !== 'busy') cmdToastTimer = setTimeout(() => cmdToastEl.remove(), state === 'err' ? 8000 : 4000);
     };
+    // in the demo only these commands (the rest would edit, load or change something)
+    const DEMO_CMDS = new Set(['demo', 'spot-go', 'spots', 'help', 'ver', 'tutorial', 'play', 'seek']);
+    const demoCmd = (c) => !demo || c.names.some((n) => DEMO_CMDS.has(n));
     const runCmd = async (c, arg) => {
       try {
+        if (!demoCmd(c)) throw new Error('the demo only moves round (/demo off: back)');
         const said = await c.run(arg);
         if (said) cmdToast('ok', said);
       } catch (e) {
@@ -2957,6 +2988,7 @@
       const m = /^\/?(\S+)\s*([\s\S]*)$/.exec(String(line ?? '').trim());
       const c = m && FIND_CMDS.find((x) => x.names.includes(m[1].toLowerCase()) && (x.run || x.rows));
       if (!c) return Promise.reject(new Error(`no such command: ${line}`));
+      if (!demoCmd(c)) return Promise.reject(new Error('the demo only moves round (/demo off: back)'));
       if (c.run) return runCmd(c, m[2]);
       const row = c.rows(fold(m[2].trim()))[0]; // (a command with its own list: the best row, as Enter takes it)
       return row ? Promise.resolve(row.take()) : Promise.reject(new Error(`nothing found: ${line}`));
@@ -2982,9 +3014,9 @@
     const commandRows = (text) => {
       const m = /^\/(\S*)(\s+(.*))?$/.exec(text);
       const word = fold(m[1]);
-      const cmd = FIND_CMDS.find((c) => c.names.includes(word));
+      const cmd = FIND_CMDS.find((c) => c.names.includes(word) && demoCmd(c));
       if (cmd) return cmd.rows ? cmd.rows(fold((m[3] ?? '').trim())) : cmdRows(cmd, m[3] ?? '');
-      return FIND_CMDS.filter((c) => !c.secret && c.names.some((n) => n.startsWith(word))).map((c) => ({
+      return FIND_CMDS.filter((c) => !c.secret && demoCmd(c) && c.names.some((n) => n.startsWith(word))).map((c) => ({
         label: `/${c.names[0]}`,
         cat: `${c.hint} · /${c.names.slice(1).join(' /')}`,
         right: '',
@@ -2997,6 +3029,7 @@
       }));
     };
     const findShow = () => {
+      if (demo && spots.length && findInput.value.trim() && !findInput.value.trimStart().startsWith('/')) findInput.value = `/${findInput.value.trimStart()}`; // (at the spots: commands only, no flying off to a found object)
       const text = findInput.value.trimStart();
       if (text.startsWith('/')) {
         findRows = commandRows(text);
@@ -3803,6 +3836,7 @@
       jointTick(performance.now()); // the joints: a held part's drag, the springs
       asShip(() => {
         stepFly(performance.now());
+        demoTick?.();
         measureMotion(performance.now(), eyeNow(), shipBasis().forward); // once a frame, after the moves
       });
       showDrive();
@@ -6729,6 +6763,11 @@
         if (replace || !merge || !had) (sceneUnit = typeof data?.unit === 'string' ? data.unit : null), (sceneMeta = data?.metadata && typeof data.metadata === 'object' ? data.metadata : null);
         await addScene(data);
         if (data.view && (replace || !merge || !had)) applyView(data.view);
+        const theirs = Array.isArray(data.spots) ? data.spots.filter(spotOk) : [];
+        if (replace || !merge || !had) spots = theirs.map((x) => ({ ...x }));
+        else for (const x of theirs) if (!spots.some((y) => y.name === x.name)) spots.push({ ...x });
+        spotBarShow?.();
+        if (DEMO_URL && !demo && !demoStarted && startDemo) ((demoStarted = true), startDemo());
         workshopNotice('native_scene_loaded', { objects: allObjects().length });
         if (WORKSHOP_EMBED && workshopSessionId) {
           workshopSceneReady = true;
@@ -11614,6 +11653,7 @@
       if (posing) m('J', '#b197fc', 'pose');
       if (placing || brush) m(brush ? `M ${brush.name}` : 'M', '#e9c46a', brush ? `M puts ${brush.name} (Shift+M over nothing: the prism)` : 'place');
       if (drive() && car) m(`car ${Math.round(Math.abs(car.v) * 3.6)} km/h`, '#ffd43b', 'driving (Esc: out of the car)');
+      if (demo) m('demo', '#ffd43b', demo.story ? 'demo: the story plays (/demo off: back)' : 'demo: only moving round (/demo off: back)');
       if (space()) m('starship', '#a5d8ff', 'starship: flying among the stars (/drive-car: the car, /vehicle none: on foot)');
       if (matModeNow.plot) m('plot', '#e9c46a', 'plot: the material (chosen, or under the cross) draws data');
       if (matModeNow.organic) m('organic', '#c98d6b', 'organic: rods and balls melted into one body (the edited object, the one under the cross, or the chosen material)');
@@ -14569,6 +14609,7 @@
         ...(skyMine.length ? { skyLines: skyMine.map((l) => [l.a, l.b]) } : {}),
         ...(vvSaved() ? { vvSketch: vvSaved() } : {}),
         ...(skyPaths.length ? { paths: skyPaths } : {}),
+        ...(spots.length ? { spots: spots.map((x) => ({ ...x })) } : {}),
         ...(sceneMeta ? { metadata: sceneMeta } : {}),
       };
     };
@@ -15197,6 +15238,121 @@
       const n = new URLSearchParams(location.search).get('ply');
       return n && readSaved()[n] ? n : null;
     })();
+    // ---- The demo and its spots (the state and the key gate: next to the target mode, `let demo`)
+    // a spot: this camera place, the target or orbit it has, and the view settings (not the renderer)
+    const spotHere = (name) => {
+      const o = lockedObject();
+      const { render: _r, cam: _c, ...view } = viewOf();
+      const orbitNow = pin && !space() ? { center: pin.center.map((v) => +v.toFixed(6)), radius: +pin.radius.toFixed(6) } : null;
+      return {
+        name,
+        eye: eyeNow().map((v) => +v.toFixed(6)),
+        yaw: +yaw.toFixed(6),
+        pitch: +pitch.toFixed(6),
+        ...(roll ? { roll: +roll.toFixed(6) } : {}),
+        ...(o || orbitNow ? { dist: +(fit.dist ?? orbitDist(fit.radius)).toFixed(6) } : {}),
+        ...(o ? { target: o.name ?? o.id } : {}),
+        ...(orbitNow ? { orbit: orbitNow } : {}),
+        view,
+      };
+    };
+    const spotTarget = (x) => (x?.target ? allObjects().find((o) => (o.name ?? o.id) === x.target) ?? null : null);
+    let sceneBall = null; // (the scene's size, for how far a free spot lets the camera go)
+    const goSpot = (i) => {
+      const x = spots[i];
+      if (!x) return null;
+      spotAt = i;
+      if (x.view) applyView(x.view);
+      travel = null;
+      steer = null;
+      for (const k of ['f', 'r', 'u']) ((level[k] = 0), (cruise[k] = 0));
+      const o = spotTarget(x);
+      locked = o ? o.id : null;
+      pin = x.orbit ? { center: [...x.orbit.center], radius: x.orbit.radius, by: 'key' } : null;
+      roll = x.roll ?? 0;
+      if (pin || o) {
+        const b = pin ?? ballOf(o);
+        yaw = x.yaw;
+        pitch = x.pitch;
+        fit.center = [...b.center];
+        fit.dist = x.dist ?? Math.hypot(...vsub(x.eye, b.center));
+        spotMax = Math.max(fit.dist * 2.5, b.radius * 3);
+      } else {
+        lookFrom(x.eye, (x.yaw * 180) / Math.PI, (x.pitch * 180) / Math.PI);
+        sceneBall ??= scene.positions.length ? bounds(scene) : { radius: 10 };
+        spotMax = Math.max(2, sceneBall.radius * 0.35);
+      }
+      spotBarShow();
+      redraw();
+      return x;
+    };
+    // the demo's spot bar: 1 name · 2 name · …
+    const spotBar = Object.assign(document.createElement('div'), { id: 'spotBar' });
+    spotBar.setAttribute('aria-label', 'Spots');
+    document.body.append(spotBar);
+    spotBar.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b) (goSpot(Number(b.dataset.i)), b.blur());
+    });
+    spotBarShow = () => {
+      spotBar.classList.toggle('has', spots.length > 0 && Boolean(demo) && !demo.story);
+      spotBar.innerHTML = spots.map((x, i) => `<button type="button" data-i="${i}" class="${i === spotAt ? 'on' : ''}" title="${hudText(x.target ? `round ${x.target}` : x.orbit ? 'the orbit' : 'free')}">${i < 9 ? `<i>${i + 1}</i>` : ''}${hudText(x.name)}</button>`).join('');
+    };
+    startDemo = ({ story: playStory = false } = {}) => {
+      if (demo) endDemo(false);
+      demo = { wasView: viewOnly, story: playStory };
+      if (editing) leaveEdit();
+      setViewOnly(true);
+      document.body.classList.add('demo');
+      sceneBall = null;
+      if (playStory) {
+        if (story) (stSeek(0), story.playing || stPlay());
+      } else if (spots.length) goSpot(Math.min(Math.max(spotAt, 0), spots.length - 1));
+      spotBarShow();
+      redraw();
+      return playStory ? 'demo: the story plays (/demo off: back)' : spots.length ? `demo: ${spots.length} spot${spots.length === 1 ? '' : 's'} (1-${Math.min(9, spots.length)} or the bar; /demo off: back)` : 'demo: only moving round (/demo off: back)';
+    };
+    const endDemo = (show = true) => {
+      if (!demo) return false;
+      const was = demo.wasView;
+      demo = null;
+      document.body.classList.remove('demo');
+      setViewOnly(was);
+      if (show) (spotBarShow(), redraw());
+      return true;
+    };
+    const DEMO_KEYS = new Set(['w', 'a', 's', 'd', 'r', 'f', '[', ']', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'enter', '?', 'z', 'control', 'alt', 'meta']);
+    const DEMO_LETGO = new Set(['escape', ' ', 't', 'tab', '0']); // (they take or let go of a target or the orbit: not at the spots)
+    demoKeyGate = (e) => {
+      if (findHooks.open()) return true; // (typing in the Enter box: its commands are checked there)
+      if (e.ctrlKey || e.metaKey) return false;
+      const k = e.key.toLowerCase();
+      if (/^[1-9]$/.test(k)) return void (!e.repeat && !demo.story && spots[Number(k) - 1] && goSpot(Number(k) - 1)), false;
+      if (DEMO_KEYS.has(k)) return !demo.story || k === 'enter' || k === '?' || k === 'z';
+      if (DEMO_LETGO.has(k)) return !spots.length && !demo.story;
+      return false;
+    };
+    // each frame: at a spot its target and orbit stay and the camera stays near; a demo story plays round again
+    demoTick = () => {
+      if (!demo) return;
+      if (demo.story) {
+        if (story && !story.playing && story.t >= story.doc.timeline.durationMs) (stSeek(0), stPlay());
+        return;
+      }
+      const x = spots[spotAt];
+      if (!x) return;
+      const o = spotTarget(x);
+      if (o && locked !== o.id) locked = o.id;
+      if (!o && locked) letGo();
+      if (x.orbit && !pin) pin = { center: [...x.orbit.center], radius: x.orbit.radius, by: 'key' };
+      if (!x.orbit && pin) pin = null;
+      if (locked || pin) {
+        if ((fit.dist ?? 0) > spotMax) fit.dist = spotMax;
+        return;
+      }
+      const d = vsub(eyeNow(), x.eye), n = Math.hypot(...d);
+      if (n > spotMax) fit.center = fit.center.map((c, i) => c + d[i] * (spotMax / n - 1));
+    };
     // ---- The commands of the Enter box (UI-less: Enter, /, a word). Every one does what a button or a key already does.
     {
       const click = (id) => document.getElementById(id).click();
@@ -15473,6 +15629,51 @@
           history.push(() => (o.name = old));
           redraw();
           return name === want ? `${old ?? o.id} → ${name}` : `${old ?? o.id} → ${name} (${want} was taken)`;
+        } },
+        { names: ['spot'], hint: 'keep this camera place as a spot of the scene: /spot name (its target or orbit and the view settings too; the same name: replaced)', free: true, bare: 'a new spot, numbered', choices: () => spots.map((x) => ({ label: x.name, value: x.name, cat: 'spot', right: 'replace' })), run: (a) => {
+          if (demo) throw new Error('the demo only moves round (/demo off: back)');
+          const name = String(a ?? '').trim().replace(/\s+/g, ' ') || (() => {
+            let n = spots.length + 1;
+            while (spots.some((x) => x.name === `spot ${n}`)) n++;
+            return `spot ${n}`;
+          })();
+          const prev = spots.map((x) => ({ ...x }));
+          const at = spots.findIndex((x) => x.name === name);
+          const sp = spotHere(name);
+          if (at >= 0) spots[at] = sp;
+          else spots.push(sp);
+          history.push(() => ((spots = prev), spotBarShow()));
+          spotBarShow();
+          const what = sp.orbit ? 'with the orbit' : sp.target ? `with the target ${sp.target}` : 'free';
+          return `${at >= 0 ? 'replaced' : 'kept'}: ${name} (${what}); ${spots.length} spot${spots.length === 1 ? '' : 's'} · /demo shows them`;
+        } },
+        { names: ['spot-delete', 'spot-del'], hint: 'delete a spot: /spot-delete name', choices: () => spots.map((x) => ({ label: x.name, value: x.name, cat: 'spot', right: 'delete' })), run: (a) => {
+          if (demo) throw new Error('the demo only moves round (/demo off: back)');
+          const name = String(a ?? '').trim();
+          const at = spots.findIndex((x) => x.name === name);
+          if (at < 0) throw new Error(spots.length ? `which spot? ${spots.map((x) => x.name).join(', ')}` : 'no spots yet (/spot name keeps one)');
+          const prev = spots.map((x) => ({ ...x }));
+          spots.splice(at, 1);
+          history.push(() => ((spots = prev), spotBarShow()));
+          spotBarShow();
+          return `deleted: ${name}; ${spots.length} spot${spots.length === 1 ? '' : 's'} left`;
+        } },
+        { names: ['spot-go', 'spots'], hint: 'go to a spot (in the demo too; 1-9 there)', choices: () => spots.map((x, i) => ({ label: x.name, value: x.name, cat: `spot ${i + 1}`, right: 'go' })), run: (a) => {
+          const name = String(a ?? '').trim();
+          const at = name ? spots.findIndex((x) => x.name === name) : -1;
+          if (at < 0) throw new Error(spots.length ? `the spots: ${spots.map((x, i) => `${i + 1} ${x.name}`).join(' · ')}` : 'no spots yet (/spot name keeps one)');
+          goSpot(at);
+          return `at ${name}`;
+        } },
+        { names: ['demo'], hint: 'the demo: only moving round, at the scene\'s spots (/spot); /demo story plays the open story; /demo off: back', choices: () => [{ label: 'on', value: 'on', cat: spots.length ? `${spots.length} spots` : 'no spots: free' }, { label: 'story', value: 'story', cat: story ? 'the open story, again and again' : 'open a story first' }, { label: 'off', value: 'off', cat: 'editing again' }], bare: 'on / off', run: (a) => {
+          const w = String(a ?? '').trim().toLowerCase();
+          if (w === 'off' || (!w && demo)) return endDemo() ? 'demo: off' : 'no demo is on';
+          if (w === 'story') {
+            if (!story) throw new Error('open a story first (/load its name), then /demo story');
+            return startDemo({ story: true });
+          }
+          if (w && w !== 'on') throw new Error('/demo, /demo story or /demo off');
+          return startDemo();
         } },
         { names: ['unlock'], hint: 'unlock the target (or the model under the cross): it can be moved, edited and deleted again', run: () => {
           const o = lockedObject() ?? hitObj() ?? allObjects().find((x) => x.id === lastHitId); // (the box is open: the last one under the cross)
@@ -15810,7 +16011,8 @@
         select: (names) => ((picked = unitsOf(allObjects().filter((o) => names.includes(o.name))).map((o) => o.id)), redraw(), picked.length), // like B round those objects (a member: its whole group)
         ball: () => { const b = bigBall(); return b && { x: b.x, y: b.y, R: b.R, depth: b.depth, name: b.i?.name, far: b.i?.far }; }, // (the planet / star ball that hides the sky behind it)
         shadow: () => (gcam ? cloudShadow() : null),
-        xf: () => xf && { kind: xf.kind, place: Boolean(xf.place) }, // (the transform running now: G G's free move is a grab)
+        xf: () => xf && { kind: xf.kind, place: Boolean(xf.place) },
+        demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none' }), // (the transform running now: G G's free move is a grab)
         place: () => placing && { phase: placing.phase, steps: placing.steps.length, kind: xf?.kind, foot: placing.foot.map((v) => +v.toFixed(3)), n: placing.n.map((v) => +v.toFixed(3)), name: placing.name }, // like opening a scene file: its palette (screens, scene screens) comes too
         screens: () => ({ mode: ui.render.mode, gpu: Boolean(gpu), kind: ui.render.kind, iframes: screenFrames.size, spots: [...sceneSpots].map(([addr, s]) => ({ addr, ready: s.ready, error: s.error })) }),
         // the character panel (modular characters): place(selection | example id, at, yaw, name) -> its group name, the placed

@@ -155,6 +155,14 @@ The content disclaimer, full screen in the help (without a language: the browser
 
 Search this help (the found paragraph is marked), the keyboard map, the running version
 
+### `/spot name`, `/spot-delete name`, `/spot-go name`
+
+A spot keeps this camera place for the demo: where the eye is and where it looks, the target (T) or the orbit (0) it has, and the view settings (light, edges, background, studio, glow, fog). The same name again replaces it; with no name it gets a number. The spots go with the scene file. `/spot-go` (or `/spots`) goes to one; U undoes a new or deleted spot
+
+### `/demo`, `/demo story`, `/demo off`
+
+The demo: only moving round. Nothing can be edited, loaded or changed (Q, M, Delete, U and the commands that change things do nothing). With spots, the bar at the top and the keys 1-9 go between them; at a spot its target and orbit stay (Esc, Space, T, Tab and 0 do not let go) and the camera cannot go far from it. `/demo story` plays the open story again and again. `/demo off` ends it; `?demo` in the address starts it with the first scene
+
 ### `/rename name`
 
 Rename the target (T) or the object under the cross; a name already taken gets a 4-character id after it (`box-k3f9`). U undoes it
