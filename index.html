@@ -560,6 +560,8 @@
     footer.console .read { position: fixed !important; top: auto !important; bottom: max(2px, env(safe-area-inset-bottom, 0px)) !important; left: 50% !important; transform: translateX(-50%) !important; display: flex !important; flex-wrap: nowrap !important; gap: 2px 12px !important; max-width: calc(100vw - 12px); overflow: hidden; white-space: nowrap; margin: 0; pointer-events: none; color: var(--hudInk, #f2ead3); opacity: 0.85; }
     footer.console .read > span { border: 0 !important; padding: 0 !important; font-size: 9px !important; color: inherit; flex: 0 0 auto; }
     footer.console .read b { color: inherit; font-size: 10px; }
+    footer.console .read > span:has(#yaw, #pitch, #speed, #pick) { display: none !important; } /* (the HUD shows the speed; the rest is for debugging) */
+    footer.console .read > span.note:has(#live:empty) { display: none !important; }
     footer.console .read > span:has(#live) { order: -2; } footer.console .read #live { width: auto; max-width: 46ch; } /* the notes (saved, …) first, whole */
     footer.console .read .surface { order: -1 !important; flex: 0 1 auto !important; width: auto !important; min-height: 0 !important; overflow: hidden; }
     body.zen footer.console { display: none !important; }
@@ -1072,9 +1074,10 @@
       <span>speed <b id="speed">0·0·0</b></span>
       <span>pick <b id="pick" title="who answers picking: js or the HEXAW kernel">js</b></span>
       <span>objects <b id="count">0</b></span>
+      <span>faces <b id="faces">0</b></span>
       <span id="matMode" hidden title="plot: the material (under the cross, or the chosen one) draws data · organic: the edited object, the one under the cross or the chosen material has an organic body · curve: its faces are a smooth surface, the mesh its cage">mode <b>–</b></span>
       <span>view <b id="mode">svg</b></span>
-      <span>live <b id="live" title="MCP link">off</b></span>
+      <span class="note"><b id="live" title="the last note (it goes after a few seconds); the MCP link's state"></b></span>
       <span class="surface" id="surface">surface <b>–</b></span>
     </p>
 
@@ -1276,6 +1279,7 @@
     const pickEl = document.getElementById('pick');
     const pitchEl = document.getElementById('pitch');
     const countEl = document.getElementById('count');
+    const facesEl = document.getElementById('faces');
     const surfaceEl = document.getElementById('surface');
     // /ver tells *spider-paint's deployed package version*, never 3Draft's engine version.
     // /api/version answers from the deployed package.json: Cloud Run (bin/cloud-run.mjs), the local server (bin/) or Vercel (api/version.mjs).
@@ -3450,6 +3454,19 @@
     // over the picture, warped onto the face with a CSS matrix3d (a perspective map of the face's four corners). It is not part of the 3D
     // picture: no depth against other objects, no light, and not in a VR view. Faces seen from behind or behind the eye are hidden.
     const screensEl = document.getElementById('screens');
+    // A loaded scene's addresses (a screen material's page, picture or scene on another site) are not opened unless the url switch
+    // is on (/mat url-on, the material panel's url row): a scene from anywhere could otherwise make the page load, show and run
+    // what it names. The program's own files (the same site) always show.
+    let screensOk = false; // (set with the material panel: /mat url-on)
+    let screensSaid = false;
+    const addrOk = (addr) => {
+      let ok = false;
+      try {
+        ok = screensOk || new URL(addr, location.href).origin === location.origin;
+      } catch {}
+      if (!ok && !screensSaid) ((screensSaid = true), setTimeout(() => sceneNote('screens of other sites stay off: /mat url-on shows them'), 0));
+      return ok;
+    };
     const screenFrames = new Map(); // key -> { el, url, poly, info }
     let screenCtl = null; // a screen the page controls: { key }
     const screenOff = new Set(); // screens turned off (their keys)
@@ -3570,7 +3587,7 @@
       } catch {
         return null;
       }
-      if (!/^https?:/.test(addr)) return null;
+      if (!/^https?:/.test(addr) || !addrOk(addr)) return null;
       let spot = sceneSpots.get(addr);
       if (spot) return spot;
       const canvas = document.createElement('canvas');
@@ -3602,7 +3619,7 @@
       } catch {
         return null;
       }
-      if (!/^https?:/.test(addr)) return null;
+      if (!/^https?:/.test(addr) || !addrOk(addr)) return null;
       let spot = imageSpots.get(addr);
       if (spot) return spot;
       spot = { bitmap: null, ready: false, error: null };
@@ -3754,6 +3771,7 @@
           const gpuOn = !SHOW && ui.render.mode === 'gpu' && gpu;
           const url = mat?.url ?? (mat?.image && (!gpuOn || imageFailed(mat.image)) ? mat.image : undefined) ?? (mat?.scene && !gpuOn ? showUrl(mat.scene) : undefined);
           if (!url || face.v.length !== 4 || used >= 6) return;
+          if (!addrOk(url) || (mat.scene && url !== mat.url && url !== mat.image && !addrOk(mat.scene))) return; // (another site's page, picture, scene: only with the url switch on)
           const o = owner(fi);
           const P = face.v.map((k) => scene.positions[k]);
           const c = [0, 1, 2].map((a) => (P[0][a] + P[1][a] + P[2][a] + P[3][a]) / 4);
@@ -4234,6 +4252,7 @@
       yawEl.textContent = deg(yaw);
       pitchEl.textContent = deg(pitch);
       countEl.textContent = String(allObjects().length + placed.length);
+      facesEl.textContent = scene.faces.length.toLocaleString('en').replace(/,/g, '\u2009');
       {
         // the HUD: what is under the cross (name, distance, size) and the target state
         const under = hitObj();
@@ -7012,6 +7031,7 @@
       const st = JSON.parse(localStorage.getItem('3draft.matRows') || '{}');
       for (const k of ['url', 'shader']) paletteEl.classList.toggle(k, st[k] === true); // (off unless /mat url-on, /mat shader-on)
     } catch {}
+    screensOk = paletteEl.classList.contains('url');
     let pickerSet = null; // set by the colour picker below
     const swatchesEl = document.getElementById('swatches');
     const currentEl = document.getElementById('current');
@@ -14628,8 +14648,11 @@
         ...(sceneMeta ? { metadata: sceneMeta } : {}),
       };
     };
+    let noteGone = 0;
     const sceneNote = (text) => {
       liveEl.textContent = text;
+      clearTimeout(noteGone);
+      noteGone = setTimeout(() => liveEl.textContent === text && (liveEl.textContent = ''), 6000); // (a note, not a sign: it goes)
     };
     const nameOrDate = () => nameEl.value.trim() || `scene-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
     // a name as typed after /save or /download: an extension written anyway (.3draft, .json) goes, quotes round it too
@@ -15938,12 +15961,13 @@
           if (row) {
             const k = row[1].toLowerCase(), on = row[2].toLowerCase() === 'on';
             paletteEl.classList.toggle(k, on);
+            if (k === 'url') ((screensOk = on), (screensSaid = false), redraw()); // (the screens of other sites: shown or not)
             try {
               const st = JSON.parse(localStorage.getItem('3draft.matRows') || '{}');
               st[k] = on;
               localStorage.setItem('3draft.matRows', JSON.stringify(st));
             } catch {}
-            return `the material panel: ${k} ${on ? 'on' : 'off'}`;
+            return k === 'url' ? `url ${on ? 'on: the screens show other sites\' pages, pictures and scenes' : 'off: only this site\'s screens show'}` : `the material panel: ${k} ${on ? 'on' : 'off'}`;
           }
           if (!materials[Number(a)]) {
             const i = materials.findIndex((m) => m.name === String(a).trim());
