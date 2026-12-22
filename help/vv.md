@@ -80,7 +80,7 @@ The sketch (its strokes and what they lie on) is saved with the scene and comes 
 
 ## Tests
 
-`node tests/vv.mjs` runs the spec's tests A–M (M: every closed cell of straight-line and free-hand shapes from 1.3 to 40 tolerances across is filled as itself; J is `tests/vv-browser.mjs`, a desktop and a phone run in a headless browser): four lines almost a square (A), overshoots (B), crossings inside (C), an island (D), the virtual sphere (E), an irregular region on a globe (F), the north pole and the 180° meridian (G), a radially extruded globe fill (H), 3 or 300 samples (I), the phone workflow (J), the quad check on every fill (K), an open contour (L), plus a terrain, a cube's edge, the three extrusions and the MCP tool.
+`node tests/vv.mjs` runs the spec's tests A–M (M: every closed cell of straight-line and free-hand shapes from 1.3 to 40 tolerances across is filled as itself): four lines almost a square (A), overshoots (B), crossings inside (C), an island (D), the virtual sphere (E), an irregular region on a globe (F), the north pole and the 180° meridian (G), a radially extruded globe fill (H), 3 or 300 samples (I), the quad check on every fill (K), an open contour (L), plus a terrain, a cube's edge, the three extrusions and the MCP tool.
 
 ## For an AI (MCP)
 

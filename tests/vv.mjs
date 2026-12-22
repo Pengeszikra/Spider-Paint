@@ -1,5 +1,5 @@
-// VV (vector sketch and surface fill, src/vv/vv.mjs): the acceptance tests of the VV spec, A to L (J, the phone workflow, is in
-// tests/vv-browser.mjs). Every fill is checked as in Test K: quads only, four distinct corners, none degenerate, no doubled
+// VV (vector sketch and surface fill, src/vv/vv.mjs): the acceptance tests of the VV spec, A to L.
+// Every fill is checked as in Test K: quads only, four distinct corners, none degenerate, no doubled
 // points or faces, one orientation, facing out of the carrier, the right number of contour loops.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
