@@ -11532,10 +11532,11 @@
         if (!e.repeat) place();
       } else if ((e.key === 'y' || e.key === 'Y') && !editing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        // Y: text; Y Y (two quick ones): the blade (out, or away). The first Y waits a moment for a second one.
+        // Y Y (two quick ones): the blade (out, or away). One Y alone does nothing: the text is /text (Enter, /text words), it was
+        // too easy to start by accident on Y
         if (!e.repeat) {
           if (yWait) ((clearTimeout(yWait), (yWait = 0)), blade ? bladeOff() : bladeOn());
-          else yWait = setTimeout(() => ((yWait = 0), startTextHere()), 300);
+          else yWait = setTimeout(() => (yWait = 0), 300);
         }
       } else if (boolPair && /^[1-5]$/.test(e.key)) {
         e.preventDefault();
@@ -14492,7 +14493,7 @@
       l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
       enter: { cap: 'Enter', sub: 'find', cat: 'teal', w: 2.2, title: 'Enter', text: 'Find: a box in the middle of the screen, type a name, Enter targets it. / starts a command: /l (load) searches the scene list.', edit: 'Saw: cuts along the marked plane. Shift+Enter: the find / command box in the edit mode too.' },
       shift: { cap: 'Shift', sub: 'paint', cat: 'slate', w: 2.4, title: 'Shift', text: 'Shift+Tab: previous target. Painting is Ctrl+click (Cmd on a Mac).', edit: 'Shift+click adds to the selection or takes from it. The arrows fly here too (as Shift+W A S D R F: plain, the letters are edit keys).', run: false },
-      y: { cap: 'Y', sub: 'text', cat: 'red', text: 'Text: type words, Enter puts them down: on the face under the cross (the first letter at the cross), or in front of the camera over empty space.', edit: 'T makes text in edit mode (on the selected face).' },
+      y: { cap: 'Y', sub: 'Y Y blade', cat: 'slate', text: 'Y Y (twice quickly): the blade. Text is /text in the Enter box (on the face under the cross, or in front of the camera).', edit: 'T makes text in edit mode (on the selected face).' },
       z: { cap: 'Z', sub: 'zen', cat: 'slate', text: 'Zen: hide everything but the model. Z or Esc brings the panels back.' },
       x: { cap: 'X', sub: 'del', cat: 'red', text: 'Shift+X deletes the object under the cross, in every mode; a group goes whole (U brings it back). Alone, during G / S / R, X locks the axis to x.', edit: 'Shift+X deletes the selected points, lines or faces (a point takes its faces, a line the faces on it); with nothing selected, the object under the cross. During G / S: locks the axis to x.' },
       c: { cap: 'C', sub: 'glow', cat: 'teal', text: 'Glow: emitting materials light their surroundings as local lights (no shadows). With the light off, only they light the scene.' },
@@ -15997,7 +15998,7 @@
           placeBrush({ name: a, mesh: make({ color: mat()?.color ?? '#c8c8c8', mat: mat()?.name }) });
           return `${a}: a click sticks it to a surface, Enter keeps it, Esc takes it back (M puts down more)`;
         } },
-        { names: ['text'], hint: 'put words down: on the face under the cross, or in front of the camera (Y)', free: true, bare: 'type them in the text box', run: (a) => {
+        { names: ['text'], hint: 'put words down: on the face under the cross, or in front of the camera', free: true, bare: 'type them in the text box', run: (a) => {
           const words = (a ?? '').trim();
           startTextHere(words);
           return words ? `text: “${words}”` : '';
