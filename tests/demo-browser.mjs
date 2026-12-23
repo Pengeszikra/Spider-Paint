@@ -1,6 +1,6 @@
 // /spot name keeps camera places (with their target or orbit); /demo only moves round them: nothing edits or loads, at a
 // spot the target stays and the camera stays near, their numbers and the spot bar go between them, /demo tour plays them all; /demo off: back. The spots go
-// with the scene file; /spot-delete, U. Between spots the camera glides (/spot-time; 0: a cut). Needs playwright: node tests/demo-browser.mjs
+// with the scene file; /spot-delete, U. /tour-save: a demo file that plays by itself. Between spots the camera glides (/spot-time; 0: a cut). Needs playwright: node tests/demo-browser.mjs
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
@@ -291,6 +291,16 @@ try {
   await sleep(1500);
   d = await D();
   assert.ok(d.on && d.barShown && d.spotAt === 0 && d.target === 'crate', `a demo file starts the demo (${JSON.stringify(d)})`);
+  assert.ok(!d.tour && demoFile.tour === undefined, 'a plain demo file waits');
+  // /tour-save: a demo file that plays by itself
+  await page.evaluate(() => globalThis.spiderCommand('/demo off'));
+  const [dt] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), run('/tour-save castle')]);
+  const tourFile = JSON.parse(await readFile(await dt.path(), 'utf8'));
+  assert.ok(tourFile.demo === true && tourFile.tour === true, 'the file says so');
+  await page.evaluate((d) => globalThis.__3draft.loadScene(d), tourFile);
+  d = await D();
+  assert.ok(d.on && d.tour && d.spotAt === 0, `opened, it plays from the first spot (${JSON.stringify(d)})`);
+  await at(1);
   // more than nine: all numbered, two digits quickly, the bar scrolls to the spot; /demo tour starts at the first
   await page.evaluate(() => globalThis.spiderCommand('/demo off'));
   const many = { ...demoFile, spots: Array.from({ length: 14 }, (_, i) => ({ ...demoFile.spots[1], name: `a longer name ${i + 1}`, eye: [i, 3, 9], ms: 300 })) };

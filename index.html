@@ -2697,7 +2697,7 @@
     let demoTick = null; // (each frame; set further down)
     let lookBlend = null, lookTick = null; // the sky's colour and the fog on their way to a spot's (lookTick: set further down)
     let demoKeyGate = null; // (keydown in the demo: true lets the key through; set further down)
-    let spotBarShow = null, startDemo = null; // (set further down)
+    let spotBarShow = null, startDemo = null, startTour = null; // (set further down)
     const DEMO_URL = /[?&]demo\b/.test(location.search); // ?demo: the demo starts with the first scene
     let demoStarted = false;
     const num3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
@@ -6826,7 +6826,11 @@
         if (replace || !merge || !had) spots = theirs.map((x) => ({ ...x }));
         else for (const x of theirs) if (!spots.some((y) => y.name === x.name)) spots.push({ ...x });
         spotBarShow?.();
-        if (((DEMO_URL && !demoStarted) || (data.demo === true && (replace || !merge || !had))) && !demo && startDemo) ((demoStarted = true), startDemo()); // (?demo, or a demo file: /demo-save)
+        if (((DEMO_URL && !demoStarted) || (data.demo === true && (replace || !merge || !had))) && !demo && startDemo) {
+          demoStarted = true; // (?demo, or a demo file: /demo-save)
+          startDemo();
+          if (data.tour === true) startTour?.(); // (a tour file: /tour-save)
+        }
         workshopNotice('native_scene_loaded', { objects: allObjects().length });
         if (WORKSHOP_EMBED && workshopSessionId) {
           workshopSceneReady = true;
@@ -15557,6 +15561,7 @@
       spotBarShow();
       return true;
     };
+    startTour = () => tourStart({ first: true });
     const tourStop = () => {
       clearTimeout(tourTimer);
       if (!tour) return;
@@ -15906,6 +15911,12 @@
           const name = fileStem(a) || nameOrDate();
           handOver(fileNameOf(/-demo$/.test(name) ? name : `${name}-demo`), JSON.stringify(packScene({ ...sceneFile(name), demo: true })));
           return `a demo file: ${spots.length ? `${spots.length} spot${spots.length === 1 ? '' : 's'}` : 'no spots (it starts free; /spot name keeps one)'}`;
+        } },
+        { names: ['tour-save'], hint: 'download the scene as a demo file that plays: opened, it starts in the demo and goes round all its spots by itself (/demo tour): /tour-save my castle gives my-castle-demo.3draft', free: true, bare: 'the name in the box, or a dated one', run: (a) => {
+          if (spots.length < 2) throw new Error('keep at least two spots first (/spot name), then /tour-save');
+          const name = fileStem(a) || nameOrDate();
+          handOver(fileNameOf(/-demo$/.test(name) ? name : `${name}-demo`), JSON.stringify(packScene({ ...sceneFile(name), demo: true, tour: true })));
+          return `a demo file that plays its ${spots.length} spots by itself`;
         } },
         { names: ['open'], hint: 'add a scene from a file (.json, .3draft)', run: () => sceneFileEl.click() },
         { names: ['new'], hint: 'empty the scene (U brings it back)', run: () => (clearScene(), 'the scene is empty (U brings it back)') },

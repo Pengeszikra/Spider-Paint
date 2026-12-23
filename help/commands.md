@@ -181,6 +181,10 @@ The demo: only moving round. Nothing can be edited, loaded or changed (Q, M, Del
 
 Download the scene as a demo file (`name-demo.3draft`, with its spots): opened, the program starts in the demo, at the first spot
 
+### `/tour-save name`
+
+The same, but it plays by itself: opened, the program starts in the demo and goes round all the spots (`/demo tour`); it needs at least two spots. In the file it is `"demo": true, "tour": true`
+
 ### `/rename name`
 
 Rename the target (T) or the object under the cross; a name already taken gets a 4-character id after it (`box-k3f9`). U undoes it
