@@ -505,7 +505,7 @@
     #spotBar .list::-webkit-scrollbar { display: none; }
     #spotBar .list.l { --l: 28px; }
     #spotBar .list.r { --r: 28px; }
-    body.demo #spotBar.has { display: flex; }
+    body.demo:not(.zen) #spotBar.has { display: flex; } /* (zen: only the scene; the numbers and Space work there too) */
     body.demo #stExit, body.demo #stSvg { display: none; } /* (the demo story: it cannot be left or exported, /demo off first) */
     #spotBar button { flex: none; font: 600 13px/1 var(--font-mono); letter-spacing: .04em; color: var(--hudInk); background: none; border: 0; border-radius: 7px; height: 32px; padding: 0 10px; white-space: nowrap; cursor: pointer; }
     #spotBar button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
@@ -14670,6 +14670,7 @@
       const on = force ?? !document.body.classList.contains('zen');
       document.body.classList.toggle('zen', on);
       if (on) (toggleKeys(false), closeSide()); // (zen: only the model; a panel opened after that shows in zen too)
+      else if (demo) spotBarShow(); // (the bar is back: scrolled to its spot)
       redraw();
     };
     document.getElementById('zenOff').addEventListener('click', () => toggleZen(false));
@@ -15561,7 +15562,7 @@
       spotBarShow();
       return true;
     };
-    startTour = () => tourStart({ first: true });
+    startTour = () => tourStart({ first: true }) && toggleZen(true); // (it opens as a picture: Z, Esc or the spider brings the bar)
     const tourStop = () => {
       clearTimeout(tourTimer);
       if (!tour) return;
@@ -15611,6 +15612,7 @@
         if (spots[Number(text) - 1]) (tourStop(), goSpot(Number(text) - 1));
         return false;
       }
+      if (k === 'escape' && document.body.classList.contains('zen')) return void (e.repeat || toggleZen(false)), false;
       if (k === ' ' && !demo.story && spots.length > 1) return void (e.repeat || (tour ? tourStop() : tourStart())), false;
       if (travel?.spot && k !== 'enter' && k !== '?' && k !== 'z') return false; // (between two spots)
       if (DEMO_KEYS.has(k)) return !demo.story || k === 'enter' || k === '?' || k === 'z';
@@ -15912,7 +15914,7 @@
           handOver(fileNameOf(/-demo$/.test(name) ? name : `${name}-demo`), JSON.stringify(packScene({ ...sceneFile(name), demo: true })));
           return `a demo file: ${spots.length ? `${spots.length} spot${spots.length === 1 ? '' : 's'}` : 'no spots (it starts free; /spot name keeps one)'}`;
         } },
-        { names: ['tour-save'], hint: 'download the scene as a demo file that plays: opened, it starts in the demo and goes round all its spots by itself (/demo tour): /tour-save my castle gives my-castle-demo.3draft', free: true, bare: 'the name in the box, or a dated one', run: (a) => {
+        { names: ['tour-save'], hint: 'download the scene as a demo file that plays: opened, it starts in the demo, in zen, and goes round all its spots by itself (/demo tour): /tour-save my castle gives my-castle-demo.3draft', free: true, bare: 'the name in the box, or a dated one', run: (a) => {
           if (spots.length < 2) throw new Error('keep at least two spots first (/spot name), then /tour-save');
           const name = fileStem(a) || nameOrDate();
           handOver(fileNameOf(/-demo$/.test(name) ? name : `${name}-demo`), JSON.stringify(packScene({ ...sceneFile(name), demo: true, tour: true })));

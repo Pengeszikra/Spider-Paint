@@ -183,7 +183,7 @@ Download the scene as a demo file (`name-demo.3draft`, with its spots): opened, 
 
 ### `/tour-save name`
 
-The same, but it plays by itself: opened, the program starts in the demo and goes round all the spots (`/demo tour`); it needs at least two spots. In the file it is `"demo": true, "tour": true`
+The same, but it plays by itself: opened, the program starts in the demo and in zen (only the scene: no spot bar either; Z, Esc or the sleeping spider brings it) and goes round all the spots (`/demo tour`); Space pauses it. It needs at least two spots. In the file it is `"demo": true, "tour": true`
 
 ### `/rename name`
 

@@ -300,7 +300,18 @@ try {
   await page.evaluate((d) => globalThis.__3draft.loadScene(d), tourFile);
   d = await D();
   assert.ok(d.on && d.tour && d.spotAt === 0, `opened, it plays from the first spot (${JSON.stringify(d)})`);
+  const zen = () => page.evaluate(() => document.body.classList.contains('zen'));
+  assert.ok((await zen()) && !d.barShown, 'in zen, without the spot bar');
   await at(1);
+  await page.keyboard.press('Escape');
+  await sleep(200);
+  d = await D();
+  assert.ok(!(await zen()) && d.barShown && d.tour, 'Esc leaves zen: the bar is there, it plays on');
+  await page.keyboard.press('z');
+  await sleep(200);
+  assert.ok((await zen()) && !(await D()).barShown, 'Z: zen in the demo');
+  await page.keyboard.press('z');
+  await sleep(200);
   // more than nine: all numbered, two digits quickly, the bar scrolls to the spot; /demo tour starts at the first
   await page.evaluate(() => globalThis.spiderCommand('/demo off'));
   const many = { ...demoFile, spots: Array.from({ length: 14 }, (_, i) => ({ ...demoFile.spots[1], name: `a longer name ${i + 1}`, eye: [i, 3, 9], ms: 300 })) };
