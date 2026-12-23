@@ -6,7 +6,7 @@ import { add, cross, dot, norm, scale, sub } from './vec.js';
 import { faceNormal, merge } from './mesh.js';
 const G = (...lines) => lines;
 const O_ = [[0, 0], [0, 4], [2, 4], [2, 0], [0, 0]];
-/** The font: x 0..2 (M 0..3, W 0..4), y 0..4 (the centre line of the strokes); accents rise above 4. */
+/** The font: x 0..2 (or as WIDTHS says), y 0..4 (the centre line of the strokes); accents rise above 4. */
 export const GLYPHS = {
     A: G([[0, 0], [0, 4], [2, 4], [2, 0]], [[0, 2], [2, 2]]),
     B: G(O_, [[0, 2], [2, 2]]),
@@ -24,7 +24,7 @@ export const GLYPHS = {
     N: G([[0, 0], [0, 4], [2, 0], [2, 4]]),
     O: G(O_),
     P: G([[0, 0], [0, 4], [2, 4], [2, 2], [0, 2]]),
-    Q: G(O_, [[1, 0], [1.5, -1]]),
+    Q: G(O_, [[1, 0], [1.7, -1.4]]),
     R: G([[0, 0], [0, 4], [2, 4], [2, 2], [0, 2]], [[1, 2], [2, 0]]),
     S: G([[2, 4], [0, 4], [0, 2], [2, 2], [2, 0], [0, 0]]),
     T: G([[0, 4], [2, 4]], [[1, 4], [1, 0]]),
@@ -44,16 +44,16 @@ export const GLYPHS = {
     '7': G([[0, 4], [2, 4], [0, 0]]),
     '8': G(O_, [[0, 2], [2, 2]]),
     '9': G([[2, 2], [0, 2], [0, 4], [2, 4], [2, 0], [0, 0]]),
-    '.': G([[1, 0]]),
-    ',': G([[1, 0], [0.5, -1]]),
-    ':': G([[1, 0]], [[1, 2.5]]),
-    '!': G([[1, 4], [1, 1.5]], [[1, 0]]),
+    '.': G([[0, 0]]),
+    ',': G([[0.7, 0], [0.3, -1]]),
+    ':': G([[0, 0]], [[0, 2.5]]),
+    '!': G([[0, 4], [0, 1.5]], [[0, 0]]),
     '?': G([[0, 4], [2, 4], [2, 2], [1, 2], [1, 1]], [[1, 0]]),
     '-': G([[0, 2], [2, 2]]),
     _: G([[0, 0], [2, 0]]),
     '+': G([[0, 2], [2, 2]], [[1, 3], [1, 1]]),
     '/': G([[0, 0], [2, 4]]),
-    "'": G([[1, 4], [1, 3]]),
+    "'": G([[0, 4], [0, 3]]),
     ' ': [],
 };
 // Hungarian (and other) accents: a letter plus a mark above it
@@ -67,11 +67,11 @@ const ACCENTS = {
 /** Grid units: the centre line is 4 high, the stroke 1: the letter is 5 high, so the stroke is 20 % of it. */
 export const STROKE = 0.2;
 const CELL_H = 5;
-const ADVANCE = 4; // 3 wide letter + 1 gap (a wider letter: as much more)
+const ADVANCE = 4; // 3 wide letter + 1 gap (a wider or narrower one: as much more or less)
 const SPACE = 3;
 const HALF = 0.5; // half a stroke
-/** The letters wider than the grid's 2 (their centre lines run to this x). */
-const WIDTHS = { M: 3, W: 4 };
+/** The signs that are not 2 wide (their centre lines run to this x): the font is proportional. */
+const WIDTHS = { M: 3, W: 4, '1': 1, '.': 0, ',': 1, ':': 0, '!': 0, "'": 0 };
 const widthOf = (ch) => WIDTHS[ch] ?? 2;
 /** The frame of a face: it starts in the lower left corner (up = world up on the face; on a floor or ceiling: away from the viewer), and its height is the face's height. */
 export const faceFrame = (mesh, face) => {
