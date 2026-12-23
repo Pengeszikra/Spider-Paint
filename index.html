@@ -10502,6 +10502,13 @@
         return d > 1e-9 ? { ...l.m, positions: l.m.positions.map((q) => q.map((c, k) => c + frame.right[k] * d)) } : l.m;
       }));
     };
+    // where the middle of the words is, from the frame's origin (along right and up; the letters' own height, so an accent does
+    // not push the line down), and the frame moved by a part of it
+    const textMiddle = (text, frame) => {
+      const xs = textLines(text, frame, {}).positions.map((q) => vdot(vsub(q, frame.origin), frame.right));
+      return [xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0, frame.height * (0.5 - 0.8 * (String(text).split('\n').length - 1))];
+    };
+    const textShift = (frame, [x, y]) => ({ ...frame, origin: frame.origin.map((c, k) => c + frame.right[k] * x + frame.up[k] * y) });
     const closeText = () => {
       textJob = null;
       textBox.hidden = true;
@@ -10528,17 +10535,24 @@
       const m = materials[ui.paint.current];
       if (job.fix) {
         const o = live(job.fix) ?? job.fix;
-        const before = { mesh: o.mesh, text: o.text };
-        change(o, textLines(text, o.textFrame, { mat: m.name, color: m.color }));
-        o.text = text;
-        history.push(() => has(o) && (change(o, before.mesh), (o.text = before.text)));
+        const before = { mesh: o.mesh, text: o.text, textFrame: o.textFrame };
+        let frame = o.textFrame;
+        if (frame.centered) {
+          // (N N, /text: other words, the same middle)
+          const [a, b] = [textMiddle(o.text, frame), textMiddle(text, frame)];
+          frame = textShift(frame, [a[0] - b[0], a[1] - b[1]]);
+        }
+        change(o, textLines(text, frame, { mat: m.name, color: m.color }));
+        Object.assign(o, { text, textFrame: frame });
+        history.push(() => has(o) && (change(o, before.mesh), Object.assign(o, { text: before.text, textFrame: before.textFrame })));
       } else {
-        const made = create(`text-${shortId()}`, textLines(text, job.frame, { mat: m.name, color: m.color }));
-        Object.assign(live(made) ?? made, { text, textFrame: job.frame });
+        const frame = job.frame.centered ? textShift(job.frame, textMiddle(text, job.frame).map((c) => -c)) : job.frame;
+        const made = create(`text-${shortId()}`, textLines(text, frame, { mat: m.name, color: m.color }));
+        Object.assign(live(made) ?? made, { text, textFrame: frame });
       }
       redraw();
     };
-    // Y (and /text) outside edit mode: text where you look. Over a face the first letter starts at the cross, on that face
+    // Y (and /text) outside edit mode: text where you look. Over a face the middle of the words is at the cross, on that face
     // and in its direction (the side you see); over empty space the text stands in front of the camera, facing it, a
     // standard distance along the cursor's ray. The letters are TEXT_PX screen pixels high where they are made (whatever
     // the zoom or the scene's size). The same text model as T in edit mode (a double click fixes the words).
@@ -10560,13 +10574,13 @@
         // a floor or a ceiling: the letters stand up away from you (the view's direction laid on the face), so they read
         const along = dir.map((c, i) => c - normal[i] * dot(dir, normal));
         const up = Math.abs(normal[1]) > 0.9 && Math.hypot(...along) > 1e-3 ? unit(along) : ff.up;
-        return { origin: [...hit.point], right: unit(cr(up, normal)), up, normal, height: Math.max(1e-4, px * dist) };
+        return { origin: [...hit.point], right: unit(cr(up, normal)), up, normal, height: Math.max(1e-4, px * dist), centered: true };
       }
       const d = orbitDist(fit.radius) * 0.5;
       const normal = dir.map((c) => -c); // facing the eye
       let up = cam.u.map((c, i) => c - normal[i] * dot(cam.u, normal));
       up = unit(Math.hypot(...up) < 1e-6 ? [0, 1, 0] : up);
-      return { origin: origin.map((c, i) => c + dir[i] * d), right: unit(cr(up, normal)), up, normal, height: Math.max(1e-4, px * d) };
+      return { origin: origin.map((c, i) => c + dir[i] * d), right: unit(cr(up, normal)), up, normal, height: Math.max(1e-4, px * d), centered: true };
     };
     const startTextHere = (words = '') => {
       if (editing) return startText();
