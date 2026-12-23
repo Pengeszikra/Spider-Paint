@@ -498,13 +498,30 @@
     #storyBar { display: none; position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 7; flex-direction: column; align-items: center; gap: 6px; padding: 10px 14px; border: 1px solid #2a2d26; border-radius: 12px; background: linear-gradient(#171917, #0c0d0b); box-shadow: 0 6px 24px #000a; }
     body.story:not(.zen) #storyBar { display: flex; }
     /* the demo's spots: a bar like the HUD's key line, at the top; the spot the camera is at underlined */
-    #spotBar { display: none; position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 7; gap: 2px; padding: 4px 6px; border-radius: 10px; background: var(--hudBar); max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; }
+    #spotBar { display: none; position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 7; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 10px; background: var(--hudBar); max-width: calc(100vw - 280px); box-sizing: border-box; } /* (clear of the HUD's corners) */
+    @media (max-width: 640px) { #spotBar { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 88px); max-width: calc(100vw - 16px); } } /* (under them) */
+    /* (many spots: the list scrolls under the play button, faded where there is more) */
+    #spotBar .list { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; --l: 0px; --r: 0px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+    #spotBar .list::-webkit-scrollbar { display: none; }
+    #spotBar .list.l { --l: 28px; }
+    #spotBar .list.r { --r: 28px; }
     body.demo #spotBar.has { display: flex; }
     body.demo #stExit, body.demo #stSvg { display: none; } /* (the demo story: it cannot be left or exported, /demo off first) */
-    #spotBar button { font: 600 13px/1 var(--font-mono); letter-spacing: .04em; color: var(--hudInk); background: none; border: 0; border-radius: 7px; height: 32px; padding: 0 10px; white-space: nowrap; cursor: pointer; }
+    #spotBar button { flex: none; font: 600 13px/1 var(--font-mono); letter-spacing: .04em; color: var(--hudInk); background: none; border: 0; border-radius: 7px; height: 32px; padding: 0 10px; white-space: nowrap; cursor: pointer; }
     #spotBar button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
-    #spotBar button.on { color: var(--teal); box-shadow: inset 0 -2px 0 var(--teal); }
+    #spotBar button.on, #spotBar button:active { transform: none; }
+    #spotBar button.on { position: relative; color: var(--teal); }
+    #spotBar button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--teal); }
+    #spotBar button.due { color: var(--teal); }
     #spotBar button i { font-style: normal; opacity: .55; margin-right: 6px; }
+    #spotBar .play { width: 32px; padding: 0; display: grid; place-items: center; }
+    #spotBar .play svg { width: 16px; height: 16px; fill: currentColor; }
+    /* the way between two spots: a small arrow; a dot runs along it with the camera */
+    #spotBar .leg { position: relative; width: 30px; padding: 0; }
+    #spotBar .leg svg { display: block; width: 18px; height: 8px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .4; }
+    #spotBar .leg.go { color: var(--teal); }
+    #spotBar .leg::after { content: ''; display: none; position: absolute; top: 50%; left: calc(3px + var(--k, 0) * 24px); width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--teal); }
+    #spotBar .leg.go::after { display: block; }
     #storyBar .row { display: flex; align-items: center; gap: 6px; }
     #storyBar button { padding: 7px 10px; border-radius: 7px; font-size: 11px; box-shadow: 0 2px 0 #1a1c17, 0 3px 6px #0008; }
     #storyBar button.ic { width: 34px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
@@ -1839,7 +1856,7 @@
     };
     const stepTravel = (now) => {
       if (!travel) return;
-      const t = Math.min(1, (now - travel.start) / TRAVEL_MS);
+      const t = Math.min(1, (now - travel.start) / (travel.ms ?? TRAVEL_MS));
       const k = ease(t);
       const { from, to } = travel;
       const mix = (a, b) => a + (b - a) * k;
@@ -1852,6 +1869,12 @@
         // keep the eye on the spot: the orbit centre is placed so that this yaw/pitch/dist puts the eye there
         const off = makeCamera(orbit_({ yaw, pitch }), nothing, 100, { ...fit, center: [0, 0, 0] }).eye;
         fit.center = travel.pin.map((e, i) => e - off[i]);
+      }
+      if (travel.spot) {
+        roll = mix(from.roll, to.roll);
+        travel.spot.step(k);
+        level.f = level.r = level.u = 0; // (a stick held during the glide moves nothing)
+        if (t >= 1) return void travel.spot.arrive();
       }
       if (t >= 1) {
         travel = null;
@@ -2665,19 +2688,20 @@
     // Esc ends it (with the target). pin: { center, radius, by: 'key' | 'edit' | 'vv' } or null.
     let pin = null;
     // The demo mode (/demo, ?demo): only moving round; nothing is edited, loaded or changed. The scene's spots (/spot name: a
-    // camera place with its target or orbit and its view settings) are where it goes (the spot bar, keys 1-9): at a spot the
+    // camera place with its target or orbit and its view settings) are where it goes (the spot bar, their numbers): at a spot the
     // target and the orbit stay, and the camera cannot go far from it. /demo story plays the open story (again and again).
     let demo = null; // { wasView, story } or null
-    let spots = []; // [{ name, eye, yaw, pitch, roll, dist?, target?, orbit?, view }]
+    let spots = []; // [{ name, eye, yaw, pitch, roll, dist?, target?, orbit?, view, ms? }] (ms: how long the camera glides to it)
     let spotAt = -1; // the spot the demo is at
     let spotMax = Infinity; // how far the camera may go from it (from its target / orbit centre, or from the spot's eye)
     let demoTick = null; // (each frame; set further down)
+    let lookBlend = null, lookTick = null; // the sky's colour and the fog on their way to a spot's (lookTick: set further down)
     let demoKeyGate = null; // (keydown in the demo: true lets the key through; set further down)
     let spotBarShow = null, startDemo = null; // (set further down)
     const DEMO_URL = /[?&]demo\b/.test(location.search); // ?demo: the demo starts with the first scene
     let demoStarted = false;
     const num3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
-    const spotOk = (x) => x && typeof x.name === 'string' && num3(x.eye) && Number.isFinite(x.yaw) && Number.isFinite(x.pitch) && (!x.orbit || (num3(x.orbit.center) && Number.isFinite(x.orbit.radius)));
+    const spotOk = (x) => x && typeof x.name === 'string' && num3(x.eye) && Number.isFinite(x.yaw) && Number.isFinite(x.pitch) && (!x.orbit || (num3(x.orbit.center) && Number.isFinite(x.orbit.radius))) && (x.ms === undefined || (Number.isFinite(x.ms) && x.ms >= 0));
     // The stand (/stand, ;; , a free spot of the demo): the eye stays where it is, the view only turns round and zooms: A D ← →
     // and the left stick sideways turn, W S ↑ ↓, the stick up / down and the wheel zoom; leaving it the lens comes back.
     let stay = null; // { eye, bySpot } or null
@@ -3863,6 +3887,7 @@
     const drawFrame = () => {
       queued = false;
       stepTravel(performance.now());
+      lookTick?.(performance.now());
       gameStep(performance.now()); // a game: the walk on the bridge
       jointTick(performance.now()); // the joints: a held part's drag, the springs
       asShip(() => {
@@ -5517,7 +5542,7 @@
       }
     };
     const turn = (dYaw, dPitch) => {
-      if (ui.view.frozen) return;
+      if (ui.view.frozen || (demo && travel?.spot)) return; // (between two spots of the demo the hand waits)
       travel = null; // the hand takes over from the glide
       if (steer && space()) steer = null; // and from the steering (T again steers)
       if (drive() && car) {
@@ -6729,6 +6754,7 @@
       cam: { center: [...fit.center], radius: fit.radius, ...(fit.dist !== undefined ? { dist: fit.dist } : {}), yaw, pitch },
     });
     const applyView = (v) => {
+      lookBlend = null;
       sceneMaterial = {};
       for (const k of ['ambient', 'diffuse', 'specular', 'shininess']) if (Number.isFinite(v.material?.[k]) && v.material[k] >= 0) sceneMaterial[k] = v.material[k];
       // the renderer: a GPU view falls back to WebGL2 (or SVG) where the asked one is missing; the installed app stays on the GPU
@@ -9411,7 +9437,7 @@
     // the sideways wheel: the whole view turns round the vertical line through the point under the cursor (like A / D round a
     // target, but no target is needed); that point stays under the cursor. Over empty space it turns round the middle of the view.
     const orbitPointer = (a) => {
-      if (ui.view.frozen || !a) return;
+      if (ui.view.frozen || !a || (demo && travel?.spot)) return;
       travel = null;
       const pivot = hit?.point ?? fit.center;
       const cs = Math.cos(a);
@@ -15343,11 +15369,12 @@
     };
     const spotTarget = (x) => (x?.target ? allObjects().find((o) => (o.name ?? o.id) === x.target) ?? null : null);
     let sceneBall = null; // (the scene's size, for how far a free spot lets the camera go)
-    const goSpot = (i) => {
+    // at a spot: its pose, target or orbit (or the stand), at once
+    const landSpot = (i) => {
       const x = spots[i];
+      spotDue = null;
       if (!x) return null;
       spotAt = i;
-      if (x.view) applyView(x.view);
       travel = null;
       steer = null;
       for (const k of ['f', 'r', 'u']) ((level[k] = 0), (cruise[k] = 0));
@@ -15367,40 +15394,194 @@
         spotMax = 0;
       }
       if (pin || o) stayOff();
-      else stayOn(true); // (a spot with neither target nor orbit: a stand there)
+      else stayOn(Boolean(demo)); // (a spot with neither target nor orbit: a stand there; outside the demo Esc ends it)
+      spotBarShow();
+      tourNext();
+      redraw();
+      return x;
+    };
+    // Going to a spot: the camera glides there (x.ms, or SPOT_MS), eased, turning the short way round; its target, orbit or stand
+    // begins on arrival. The switches of its view change at once, the sky's colour and the fog go along with the camera.
+    // A cut: 0 ms, `cut` (the demo's start), a star map, the car, a walk, an XR session, or a system that asks for less motion.
+    const SPOT_MS = 1500;
+    let spotDue = null; // the spot the camera is on its way to (cleared on arrival)
+    let spotLegs = []; // [{ g, back }]: the marks of the bar the dot runs along on this way (mark g is before spot g, the last one after them all)
+    const goSpot = (i, { cut = false, round = false } = {}) => {
+      const x = spots[i];
+      if (!x) return null;
+      clearTimeout(tourTimer);
+      const at = spotAt;
+      const ms = x.ms ?? SPOT_MS;
+      const glide = !cut && ms > 0 && gcam?.eye && !space() && !drive() && !walk && !xrState.session && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const was = { bg: bgRgb(backdropHex()), fog: fogDist };
+      if (x.view) applyView(x.view);
+      if (!glide) return landSpot(i);
+      const start = performance.now();
+      const bg = bgRgb(backdropHex());
+      if (was.bg && bg && (was.fog !== fogDist || was.bg.some((c, k) => c !== bg[k]))) lookBlend = { start, ms, from: was, to: { bg, fog: fogDist }, hex: bgColor };
+      const o = spotTarget(x);
+      const b = x.orbit ?? (o ? ballOf(o) : null);
+      // the pose at the end, as landSpot makes it: round the target / orbit, or the eye with the pivot just ahead of it
+      const dist = b ? x.dist ?? Math.hypot(...vsub(x.eye, b.center)) : FLY_DIST;
+      const f = makeCamera(orbitView({ yaw: x.yaw, pitch: x.pitch, roll: x.roll ?? 0 }), nothing, 100, { center: [0, 0, 0], radius: 1, dist: 1 }).f;
+      const center = b ? [...b.center] : x.eye.map((c, k) => c + f[k] * dist);
+      // from the eye as it is drawn (a wide stage backs it off)
+      const from = { center: [...fit.center], radius: fit.radius, dist: (fit.dist ?? orbitDist(fit.radius)) * backoff, yaw, pitch, roll };
+      const gap = Math.hypot(...vsub(eyeNow(), x.eye)), bend = Math.max(...[[yaw, x.yaw], [pitch, x.pitch], [roll, x.roll ?? 0]].map(([p, q]) => Math.abs(turnBy(p, q) - p)));
+      if (!lookBlend && gap < 1e-3 * Math.max(1, dist) && bend < 1e-3) return landSpot(i); // (already there: nothing to wait for)
+      stayOff();
+      locked = null;
+      pin = null;
+      steer = null;
+      backoff = 1;
+      fly = false;
+      focused = true;
+      stop();
+      spotAt = i;
+      spotDue = i;
+      // (round: from the last spot on to the first, out at the end of the bar and in at its beginning)
+      if (round) spotLegs = [{ g: spots.length }, { g: 0 }];
+      else if (at < 0) spotLegs = [{ g: i }];
+      else spotLegs = Array.from({ length: Math.abs(i - at) }, (_, k) => (i > at ? { g: at + 1 + k } : { g: at - k, back: true }));
+      travel = {
+        start,
+        ms,
+        from,
+        to: { center, radius: fit.radius, dist, keepDist: true, yaw: turnBy(yaw, x.yaw), pitch: turnBy(pitch, x.pitch), roll: turnBy(roll, x.roll ?? 0) },
+        pin: null,
+        spot: { step: legStep, arrive: () => landSpot(spots.indexOf(x) < 0 ? spotAt : spots.indexOf(x)) },
+      };
       spotBarShow();
       redraw();
       return x;
     };
-    // the demo's spot bar: 1 name · 2 name · …
+    // the sky's colour and the fog on their way (the fog by its density, so "off" is simply none of it)
+    lookTick = (now) => {
+      if (!lookBlend) return;
+      const { start, ms, from, to, hex } = lookBlend;
+      const t = Math.min(1, (now - start) / ms);
+      if (t >= 1) {
+        lookBlend = null;
+        bgColor = hex;
+        fogDist = to.fog;
+      } else {
+        const k = ease(t);
+        bgColor = `#${from.bg.map((c, i) => Math.round((c + (to.bg[i] - c) * k) * 255).toString(16).padStart(2, '0')).join('')}`;
+        const density = (from.fog ? 1 / from.fog : 0) * (1 - k) + (to.fog ? 1 / to.fog : 0) * k;
+        fogDist = density > 0 ? 1 / density : 0;
+      }
+      showBackdrop(); // (it asks for the next frame too)
+    };
+    // the demo's spot bar: play, then → 1 name → 2 name → … ; an arrow is the way between two spots (a click plays it), the first
+    // and the last one the way round from the last spot to the first
     const spotBar = Object.assign(document.createElement('div'), { id: 'spotBar' });
     spotBar.setAttribute('aria-label', 'Spots');
+    spotBar.innerHTML = '<button type="button" class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button><div class="list"></div>';
     document.body.append(spotBar);
+    const spotPlay = spotBar.querySelector('.play'), spotList = spotBar.querySelector('.list');
+    const legStep = (k) => {
+      const p = k * spotLegs.length;
+      const on = Math.min(spotLegs.length - 1, Math.floor(p));
+      for (const el of spotList.querySelectorAll('.leg.go')) el.classList.remove('go');
+      const leg = spotLegs[on];
+      const el = leg && spotList.querySelector(`[data-leg="${leg.g}"]`);
+      if (!el) return;
+      el.classList.add('go');
+      el.style.setProperty('--k', (leg.back ? 1 - (p - on) : p - on).toFixed(3));
+    };
+    const spotFade = () => {
+      spotList.classList.toggle('l', spotList.scrollLeft > 2);
+      spotList.classList.toggle('r', spotList.scrollLeft + spotList.clientWidth < spotList.scrollWidth - 2);
+    };
+    spotList.addEventListener('scroll', spotFade, { passive: true });
+    window.addEventListener('resize', () => ((spotShown = -1), demo && spotBarShow())); // (the spot stays in sight)
+    spotBar.addEventListener('wheel', (e) => {
+      if (e.ctrlKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      spotList.scrollLeft += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
+    }, { passive: false });
     spotBar.addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      if (b) (goSpot(Number(b.dataset.i)), b.blur());
+      if (!b) return;
+      b.blur();
+      if (b === spotPlay) return void (tour ? tourStop() : tourStart());
+      tourStop();
+      if (b.dataset.i) return void goSpot(Number(b.dataset.i));
+      const n = spots.length, g = Number(b.dataset.leg), from = (g - 1 + n) % n;
+      if (spotAt !== from || travel?.spot) goSpot(from, { cut: true });
+      goSpot(g % n, { round: g === 0 || g === n });
     });
+    let spotShown = -1; // (the spot the list was last scrolled to)
     spotBarShow = () => {
-      spotBar.classList.toggle('has', spots.length > 0 && Boolean(demo) && !demo.story);
-      spotBar.innerHTML = spots.map((x, i) => `<button type="button" data-i="${i}" class="${i === spotAt ? 'on' : ''}" title="${hudText(x.target ? `round ${x.target}` : x.orbit ? 'the orbit' : 'free')}">${i < 9 ? `<i>${i + 1}</i>` : ''}${hudText(x.name)}</button>`).join('');
+      const n = spots.length;
+      if (tour && n < 2) tourStop();
+      spotBar.classList.toggle('has', n > 0 && Boolean(demo) && !demo.story);
+      spotPlay.style.display = n > 1 ? '' : 'none';
+      spotPlay.title = tour ? 'Pause (Space)' : 'Play all the spots, again and again (Space)';
+      spotPlay.setAttribute('aria-label', tour ? 'Pause' : 'Play all the spots');
+      spotPlay.querySelector('path').setAttribute('d', tour ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5l11 7-11 7z');
+      const leg = (g) => {
+        if (n < 2) return '';
+        const name = `${spots[(g - 1 + n) % n].name} → ${spots[g % n].name}`;
+        return `<button type="button" class="leg" data-leg="${g}" title="${hudText(name)}" aria-label="${hudText(name)}"><svg viewBox="0 0 18 8" aria-hidden="true"><path d="M1 4h16M14 1l3 3-3 3"/></svg></button>`;
+      };
+      const on = spotDue === null ? 'on' : 'due'; // (on its way there: not underlined yet)
+      spotList.innerHTML = spots.map((x, i) => `${leg(i)}<button type="button" data-i="${i}" class="${i === spotAt ? on : ''}" title="${hudText(x.target ? `round ${x.target}` : x.orbit ? 'the orbit' : 'free')}"><i>${i + 1}</i>${hudText(x.name)}</button>`).join('') + leg(n);
+      const el = spotList.querySelector(`[data-i="${spotAt}"]`);
+      if (el && spotList.clientWidth && spotShown !== spotAt) {
+        spotShown = spotAt;
+        const smooth = travel?.spot && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        spotList.scrollTo({ left: el.offsetLeft - spotList.offsetLeft + el.offsetWidth / 2 - spotList.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
+      }
+      spotFade();
+    };
+    // playing all the spots (/demo tour, the play button, Space): from one to the next with a wait at each, from the last on to the first
+    const TOUR_WAIT_MS = 2000;
+    let tour = false, tourTimer = 0;
+    const tourNext = () => {
+      clearTimeout(tourTimer);
+      if (tour) tourTimer = setTimeout(tourGo, TOUR_WAIT_MS);
+    };
+    const tourGo = () => {
+      if (!tour || !demo || spots.length < 2) return;
+      const next = (spotAt + 1) % spots.length;
+      goSpot(next, { round: next === 0 });
+    };
+    // it starts from the spot the camera is at (first: from the first one, with its wait)
+    const tourStart = ({ first = false } = {}) => {
+      if (spots.length < 2) return false;
+      tour = true;
+      if (first) goSpot(0, { cut: true });
+      else if (!travel?.spot) tourGo();
+      spotBarShow();
+      return true;
+    };
+    const tourStop = () => {
+      clearTimeout(tourTimer);
+      if (!tour) return;
+      tour = false;
+      spotBarShow();
     };
     startDemo = ({ story: playStory = false } = {}) => {
       if (demo) endDemo(false);
       demo = { wasView: viewOnly, story: playStory };
+      spotShown = -1;
       if (editing) leaveEdit();
       setViewOnly(true);
       document.body.classList.add('demo');
       sceneBall = null;
       if (playStory) {
         if (story) (stSeek(0), story.playing || stPlay());
-      } else if (spots.length) goSpot(Math.min(Math.max(spotAt, 0), spots.length - 1));
+      } else if (spots.length) goSpot(Math.min(Math.max(spotAt, 0), spots.length - 1), { cut: true });
       spotBarShow();
       redraw();
-      return playStory ? 'demo: the story plays (/demo off: back)' : spots.length ? `demo: ${spots.length} spot${spots.length === 1 ? '' : 's'} (1-${Math.min(9, spots.length)} or the bar; /demo off: back)` : 'demo: only moving round (/demo off: back)';
+      return playStory ? 'demo: the story plays (/demo off: back)' : spots.length ? `demo: ${spots.length} spot${spots.length === 1 ? '' : 's'} (1-${spots.length} or the bar${spots.length > 1 ? ', Space plays them all' : ''}; /demo off: back)` : 'demo: only moving round (/demo off: back)';
     };
     const endDemo = (show = true) => {
       if (!demo) return false;
       const was = demo.wasView;
+      tourStop();
       demo = null;
       document.body.classList.remove('demo');
       if (stay?.bySpot) stayOff();
@@ -15410,11 +15591,23 @@
     };
     const DEMO_KEYS = new Set(['w', 'a', 's', 'd', 'r', 'f', '[', ']', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'enter', '?', 'z', 'control', 'alt', 'meta']);
     const DEMO_LETGO = new Set(['escape', ' ', 't', 'tab', '0']); // (they take or let go of a target or the orbit: not at the spots)
+    let digits = { text: '', t: -Infinity };
     demoKeyGate = (e) => {
       if (findHooks.open()) return true; // (typing in the Enter box: its commands are checked there)
       if (e.ctrlKey || e.metaKey) return false;
       const k = e.key.toLowerCase();
-      if (/^[1-9]$/.test(k)) return void (!e.repeat && !demo.story && spots[Number(k) - 1] && goSpot(Number(k) - 1)), false;
+      if (/^[0-9]$/.test(k) && !demo.story && spots.length) {
+        // a number: 1-9 go at once; a second digit soon after it goes on to 10, 11, …
+        if (e.repeat) return false;
+        const now = performance.now();
+        const two = now - digits.t < 700 ? digits.text + k : k;
+        const text = spots[Number(two) - 1] ? two : k;
+        digits = { text, t: now };
+        if (spots[Number(text) - 1]) (tourStop(), goSpot(Number(text) - 1));
+        return false;
+      }
+      if (k === ' ' && !demo.story && spots.length > 1) return void (e.repeat || (tour ? tourStop() : tourStart())), false;
+      if (travel?.spot && k !== 'enter' && k !== '?' && k !== 'z') return false; // (between two spots)
       if (DEMO_KEYS.has(k)) return !demo.story || k === 'enter' || k === '?' || k === 'z';
       if (DEMO_LETGO.has(k)) return !spots.length && !demo.story;
       return false;
@@ -15426,6 +15619,8 @@
         if (story && !story.playing && story.t >= story.doc.timeline.durationMs) (stSeek(0), stPlay());
         return;
       }
+      if (travel?.spot) return; // (on the way: the spot's rules begin on arrival)
+      if (spotDue !== null) landSpot(spotDue); // (something else ended the glide)
       const x = spots[spotAt];
       if (!x) return;
       const o = spotTarget(x);
@@ -15822,6 +16017,7 @@
           const prev = spots.map((x) => ({ ...x }));
           const at = spots.findIndex((x) => x.name === name);
           const sp = spotHere(name);
+          if (spots[at]?.ms !== undefined) sp.ms = spots[at].ms; // (its glide's time stays)
           if (at >= 0) spots[at] = sp;
           else spots.push(sp);
           history.push(() => ((spots = prev), spotBarShow()));
@@ -15840,21 +16036,45 @@
           spotBarShow();
           return `deleted: ${name}; ${spots.length} spot${spots.length === 1 ? '' : 's'} left`;
         } },
-        { names: ['spot-go', 'spots'], hint: 'go to a spot (in the demo too; 1-9 there)', choices: () => spots.map((x, i) => ({ label: x.name, value: x.name, cat: `spot ${i + 1}`, right: 'go' })), run: (a) => {
+        { names: ['spot-go', 'spots'], hint: 'go to a spot (in the demo too; its number there)', choices: () => spots.map((x, i) => ({ label: x.name, value: x.name, cat: `spot ${i + 1}`, right: 'go' })), run: (a) => {
           const name = String(a ?? '').trim();
           const at = name ? spots.findIndex((x) => x.name === name) : -1;
           if (at < 0) throw new Error(spots.length ? `the spots: ${spots.map((x, i) => `${i + 1} ${x.name}`).join(' · ')}` : 'no spots yet (/spot name keeps one)');
           goSpot(at);
           return `at ${name}`;
         } },
-        { names: ['demo'], hint: 'the demo: only moving round, at the scene\'s spots (/spot); /demo story plays the open story; /demo off: back', choices: () => [{ label: 'on', value: 'on', cat: spots.length ? `${spots.length} spots` : 'no spots: free' }, { label: 'story', value: 'story', cat: story ? 'the open story, again and again' : 'open a story first' }, { label: 'off', value: 'off', cat: 'editing again' }], bare: 'on / off', run: (a) => {
+        { names: ['spot-time'], hint: 'how long the camera glides to a spot, in seconds: /spot-time name 3, or /spot-time 2 for all; 0: a cut', free: true, bare: 'the times now', choices: () => spots.map((x) => ({ label: x.name, value: x.name, cat: 'spot', right: `${(x.ms ?? SPOT_MS) / 1000} s` })), run: (a) => {
+          if (demo) throw new Error('the demo only moves round (/demo off: back)');
+          if (!spots.length) throw new Error('no spots yet (/spot name keeps one)');
+          const text = String(a ?? '').trim().replace(/\s+/g, ' ');
+          const times = (list) => list.map((x) => `${x.name} ${(x.ms ?? SPOT_MS) / 1000} s`).join(' · ');
+          if (!text) return times(spots);
+          const whole = spots.find((x) => x.name === text); // (a name may end in a number: spot 1)
+          if (whole) return times([whole]);
+          const m = /^(?:(.*) )?(\d+(?:[.,]\d+)?) ?s?$/.exec(text);
+          if (!m) throw new Error('/spot-time name 3 (seconds), or /spot-time 2 for all');
+          const sec = Number(m[2].replace(',', '.'));
+          if (sec > 60) throw new Error('at most 60 seconds');
+          if (m[1] && !spots.some((x) => x.name === m[1])) throw new Error(`which spot? ${spots.map((x) => x.name).join(', ')}`);
+          const prev = spots;
+          spots = spots.map((x) => (!m[1] || x.name === m[1] ? { ...x, ms: Math.round(sec * 1000) } : x));
+          history.push(() => ((spots = prev), spotBarShow()));
+          return times(m[1] ? spots.filter((x) => x.name === m[1]) : spots);
+        } },
+        { names: ['demo'], hint: 'the demo: only moving round, at the scene\'s spots (/spot); /demo tour plays them all, again and again; /demo story plays the open story; /demo off: back', choices: () => [{ label: 'on', value: 'on', cat: spots.length ? `${spots.length} spots` : 'no spots: free' }, { label: 'tour', value: 'tour', cat: spots.length > 1 ? 'all the spots, again and again' : 'keep two spots first (/spot)' }, { label: 'story', value: 'story', cat: story ? 'the open story, again and again' : 'open a story first' }, { label: 'off', value: 'off', cat: 'editing again' }], bare: 'on / off', run: (a) => {
           const w = String(a ?? '').trim().toLowerCase();
           if (w === 'off' || (!w && demo)) return endDemo() ? 'demo: off' : 'no demo is on';
+          if (w === 'tour') {
+            if (spots.length < 2) throw new Error('keep at least two spots first (/spot name), then /demo tour');
+            if (!demo || demo.story) startDemo();
+            tourStart({ first: true });
+            return `demo: all ${spots.length} spots, again and again (Space: pause; /demo off: back)`;
+          }
           if (w === 'story') {
             if (!story) throw new Error('open a story first (/load its name), then /demo story');
             return startDemo({ story: true });
           }
-          if (w && w !== 'on') throw new Error('/demo, /demo story or /demo off');
+          if (w && w !== 'on') throw new Error('/demo, /demo tour, /demo story or /demo off');
           return startDemo();
         } },
         { names: ['unlock'], hint: 'unlock the target (or the model under the cross): it can be moved, edited and deleted again', run: () => {
@@ -16195,7 +16415,7 @@
         ball: () => { const b = bigBall(); return b && { x: b.x, y: b.y, R: b.R, depth: b.depth, name: b.i?.name, far: b.i?.far }; }, // (the planet / star ball that hides the sky behind it)
         shadow: () => (gcam ? cloudShadow() : null),
         xf: () => xf && { kind: xf.kind, place: Boolean(xf.place) },
-        demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none', stand: stay && { bySpot: stay.bySpot }, zoom: zoomGoal, yaw }), // (the transform running now: G G's free move is a grab)
+        demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button[data-i]')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none', stand: stay && { bySpot: stay.bySpot }, zoom: zoomGoal, yaw, pitch, gliding: Boolean(travel?.spot), tour, fog: fogDist, bg: bgColor }), // (the transform running now: G G's free move is a grab)
         place: () => placing && { phase: placing.phase, steps: placing.steps.length, kind: xf?.kind, foot: placing.foot.map((v) => +v.toFixed(3)), n: placing.n.map((v) => +v.toFixed(3)), name: placing.name }, // like opening a scene file: its palette (screens, scene screens) comes too
         screens: () => ({ mode: ui.render.mode, gpu: Boolean(gpu), kind: ui.render.kind, iframes: screenFrames.size, spots: [...sceneSpots].map(([addr, s]) => ({ addr, ready: s.ready, error: s.error })) }),
         // the character panel (modular characters): place(selection | example id, at, yaw, name) -> its group name, the placed

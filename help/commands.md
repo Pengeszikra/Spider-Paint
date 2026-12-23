@@ -159,13 +159,23 @@ Search this help (the found paragraph is marked), the keyboard map, the running 
 
 A spot keeps this camera place for the demo: where the eye is and where it looks, the target (T) or the orbit (0) it has, and the view settings (light, edges, background, studio, glow, fog). The same name again replaces it; with no name it gets a number. The spots go with the scene file. `/spot-go` (or `/spots`) goes to one; U undoes a new or deleted spot
 
+The camera glides to a spot in 1.5 seconds and turns the short way round; the target, the orbit or the stand begins on arrival. The background colour and the fog change along with it, the switches (light, edges, studio, glow) at once. The way is straight: it may go through a wall; a spot in between leads it round. In the demo the drag and the moving keys wait until it has arrived; another spot's key turns it there. In a star map, in VR, in the car, on a walk, and where the system asks for less motion it is a cut, as at the start of the demo
+
+### `/spot-time name 3`, `/spot-time 2`
+
+How many seconds the camera glides to that spot, or to all of them; 0 is a cut. With nothing after it, the times now. They go with the scene file; U undoes it
+
 ### `/stand`, `/stand off`, ; ; (twice quickly)
 
 The stand: the eye stays where it is and the view only looks round. A D ← → and the left stick sideways turn it, W S ↑ ↓, the stick up / down and the wheel zoom; R F and Space do nothing. The HUD shows **stand**. Esc, ; ; again or `/stand off` end it, and the lens comes back as it was. A spot of the demo with neither a target nor the orbit is a stand (there Esc does not end it). Walking on a planet is `/walk` (or . . )
 
-### `/demo`, `/demo story`, `/demo off`
+### `/demo`, `/demo tour`, `/demo story`, `/demo off`
 
-The demo: only moving round. Nothing can be edited, loaded or changed (Q, M, Delete, U and the commands that change things do nothing). With spots, the bar at the top and the keys 1-9 go between them; at a spot its target and orbit stay (Esc, Space, T, Tab and 0 do not let go) and the camera cannot go far from it; a spot with neither is a stand: only looking round from there. `/demo story` plays the open story again and again. `/demo off` ends it; `?demo` in the address starts it with the first scene
+The demo: only moving round. Nothing can be edited, loaded or changed (Q, M, Delete, U and the commands that change things do nothing). With spots, the bar at the top and their numbers go between them (10 and up: the two digits quickly one after the other; a long bar scrolls); at a spot its target and orbit stay (Esc, Space, T, Tab and 0 do not let go) and the camera cannot go far from it; a spot with neither is a stand: only looking round from there
+
+`/demo tour` plays all the spots: from the first one on, two seconds at each, from the last back to the first, again and again. The play button of the bar and Space start it from the spot the camera is at, and pause it; choosing a spot ends it. The small arrows in the bar are the ways between the spots: a dot runs along them with the camera, and a click on one plays just that way; the first and the last arrow are the way round from the last spot to the first
+
+`/demo story` plays the open story again and again. `/demo off` ends it; `?demo` in the address starts it with the first scene
 
 ### `/demo-save name`
 
