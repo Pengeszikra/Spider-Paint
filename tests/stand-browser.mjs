@@ -27,19 +27,19 @@ try {
 }
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html?planet&debug`);
 await page.waitForFunction(() => globalThis.__ready, null, { timeout: 30000 });
 await sleep(2500);
 await page.keyboard.press('Enter'); // (the Globe, 21 m: radius 10.5)
-await sleep(4000);
+await page.waitForFunction(() => globalThis.__3draft.objects().length === 1, null, { timeout: 30000 }); // (arrived: only the chosen planet is left; slow without a real GPU)
+await sleep(1500);
 const state = () => page.evaluate(() => { const f = globalThis.__3draft.flight(); const g = globalThis.__3draft.svg.cam()?.gcam; return { eye: g?.eye ?? f.eye, f: g?.f, roll: f.roll, level: f.level, fly: f.fly, orbit: f.orbit }; });
 const check = async (label) => {
-  await page.keyboard.press('.');
-  await sleep(120);
-  await page.keyboard.press('.');
+  // (both at once in the page: on a slow software GPU two presses from outside land further apart than a quick double)
+  await page.evaluate(() => { for (let i = 0; i < 2; i++) for (const t of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(t, { key: '.', code: 'Period', bubbles: true, cancelable: true })); });
   await sleep(700);
   const s = await state();
   const r = Math.hypot(...s.eye);

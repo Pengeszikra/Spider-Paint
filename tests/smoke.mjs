@@ -9,9 +9,11 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 const server = createServer(async (req, res) => {
   try {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    if (path.endsWith('favicon.ico')) return void res.writeHead(204).end(); // (the browser asks for one on its own)
     const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
     if (!file.startsWith(root)) throw new Error('outside');
-    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'text/plain' }).end(await readFile(file));
+    const body = await readFile(file); // (read first: a missing file is a 404, not a second header)
+    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'text/plain' }).end(body);
   } catch { res.writeHead(404).end('not found'); }
 }).listen(0);
 const port = server.address().port;

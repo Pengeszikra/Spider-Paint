@@ -37,7 +37,8 @@ assert.ok(await page.evaluate(() => document.body.classList.contains('hud')), 't
 assert.ok(await page.evaluate(() => document.body.classList.contains('planet')), 'the planet choice is shown');
 assert.ok(await page.evaluate(() => !document.querySelector('#gameHud .topright .daily')?.hidden), 'the HUD has the /daily key');
 await page.keyboard.press('Enter'); // (the Globe)
-await sleep(4000);
+await page.waitForFunction(() => !document.body.classList.contains('planet'), null, { timeout: 30000 }); // (arrived at the chosen planet; slow without a real GPU)
+await sleep(1500);
 const wait = page.waitForEvent('download', { timeout: 120000 });
 await page.keyboard.press('Enter');
 await sleep(200);

@@ -35,7 +35,8 @@ await page.goto(`http://127.0.0.1:${server.address().port}/index.html?planet&deb
 await page.waitForFunction(() => globalThis.__ready, null, { timeout: 30000 });
 await sleep(2500);
 await page.keyboard.press('Enter'); // (the Globe)
-await sleep(4500);
+await page.waitForFunction(() => globalThis.__3draft.objects().length === 1, null, { timeout: 30000 }); // (arrived: only the chosen planet is left; slow without a real GPU)
+await sleep(1500);
 const names = () => page.evaluate(() => globalThis.__3draft.objects().map((o) => o.name));
 const tapEl = async (sel) => { const b = await page.locator(sel).boundingBox(); assert.ok(b, `${sel} shows`); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await sleep(500); };
 const label = () => page.evaluate(() => document.querySelector('#gameHud .dkey').textContent);

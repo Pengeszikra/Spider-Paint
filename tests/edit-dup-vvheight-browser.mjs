@@ -34,7 +34,8 @@ await page.goto(`http://127.0.0.1:${server.address().port}/index.html?planet&deb
 await page.waitForFunction(() => globalThis.__ready, null, { timeout: 30000 });
 await sleep(2500);
 await page.keyboard.press('Enter'); // (the Globe)
-await sleep(4500);
+await page.waitForFunction(() => globalThis.__3draft.objects().length === 1, null, { timeout: 30000 }); // (arrived: only the chosen planet is left; slow without a real GPU)
+await sleep(1500);
 const objs = () => page.evaluate(() => globalThis.__3draft.objects().map((o) => ({ name: o.name, nf: o.nf })));
 const meshOf = (name) => page.evaluate((n) => { const i = globalThis.__3draft.objects().findIndex((o) => o.name === n); const m = globalThis.__3draft.meshes()[i]; return { np: m.positions.length, nf: m.faces.length }; }, name);
 // a prism on the globe, then Q on it

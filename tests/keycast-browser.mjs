@@ -45,7 +45,7 @@ await page.mouse.wheel(0, 200); await wait(150);
 await page.keyboard.press('Shift+X'); await wait(150);
 a = await acts();
 assert.equal(a.length, 4, 'at most four');
-assert.deepEqual(a.map((x) => x.t), ['click', 'drag', 'scroll ↓', 'Shift'.concat('X')], 'click, drag, scroll, Shift+X in order');
+assert.deepEqual(a.map((x) => x.t), ['click', 'drag', 'scroll ↓', /Mac|iPhone|iPad/.test(await page.evaluate(() => navigator.platform)) ? '⇧X' : 'ShiftX'], 'click, drag, scroll, Shift+X in order');
 assert.deepEqual(a.map((x) => x.age), ['3', '2', '1', '0'], 'the newest is age 0');
 const mid = await page.evaluate(() => { const r = document.querySelector('#tutorialKeycast .act[data-age="0"]').getBoundingClientRect(); return r.left + r.width / 2; });
 await wait(400);
