@@ -6,7 +6,7 @@
 //                                           edge, an edge next to a hidden face) a rim closes it. Each wall is exactly as thick
 //                                           as its material says, at the corners too (the planes are offset, not the normals).
 //   an edge with a material (mesh.edges) -> on its own (no other thick edge at either end): a cylinder of radius thick, its ends
-//                                           flat; joined to others (a frame): a square beam 2 x thick wide, the joints closed
+//                                           flat; joined to others (a frame): a square beam 2 x thick wide, mitred at the joints
 //   a point with a material (mesh.points)-> a sphere of radius thick (50 000 km on a point: a small planet)
 //   a face whose material is a frame     -> no face: its edges are square beams as thick as the wall (frame: true with
 //   (frame: true, with thick > 0)           thick: a ladder, a window frame, a lattice is a few faces of such a material)
@@ -160,26 +160,155 @@ const sphere = (c, r, mat, color, out) => {
   for (let i = 0; i < around; i++) face([bottom, ring(up - 1, i), ring(up - 1, i + 1)]);
 };
 
-// a square beam from a to b, h half its width; n: the side its flat faces turn to (the frame's plane normal), ext: how far
-// each end goes on past the point (a joint: closed with the neighbours)
-const beam = (a, b, h, n, extA, extB, mat, color, out) => {
-  const axis = sub(b, a);
-  if (len(axis) < 1e-12) return;
-  const d = norm(axis);
+// a square beam from a to b, h half its width, its sides u, w (beamSides). endA / endB: the other rods at that end ({ d: their
+// direction away from it, h, u, w }). The beam is the square prism cut, at each joined end, by the plane halfway between it and
+// each other rod (a mitre: the two meet in one plane), and kept, past the point, within the other rods' sides (so nothing
+// pokes out past the corner); a free end is cut flat at the point. Built exactly, as the convex solid of those planes.
+const beamSides = (d, n) => {
   let w = sub(n, mul(d, dot(n, d)));
   if (len(w) < 1e-6) w = cross(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);
   w = norm(w);
-  const u = cross(w, d);
-  const A = sub(a, mul(d, extA)), B = add(b, mul(d, extB));
-  const base = out.positions.length;
-  for (const p of [A, B]) for (const [su, sw] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) out.positions.push(add(p, add(mul(u, su * h), mul(w, sw * h))));
-  const face = (v) => (out.faces.push({ v, ...(mat !== undefined ? { mat } : {}), ...(color ? { color } : {}) }), out.src.push(-1));
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    face([base + i, base + j, base + 4 + j, base + 4 + i]);
+  return { u: cross(w, d), w };
+};
+const beam = (a, b, h, side, endA, endB, mat, color, out) => {
+  const axis = sub(b, a);
+  const L = len(axis);
+  if (L < 1e-12) return;
+  const d = norm(axis);
+  const { u, w } = side;
+  const planes = []; // { n, c }: n . x <= c
+  const keep = (n, c) => planes.push({ n, c });
+  for (const s of [u, w, mul(u, -1), mul(w, -1)]) keep(s, dot(s, a) + h);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sw]) => add(mul(u, su * h), mul(w, sw * h)));
+  const end = (V, dir, others) => {
+    if (!others.length) return keep(mul(dir, -1), -dot(dir, V)); // (flat at the point)
+    // (a very sharp corner would make a long spike: no further than 4 half widths past the point)
+    keep(mul(dir, -1), -dot(dir, V) + 4 * h);
+    for (const o of others) {
+      // the halfway plane (a rod going the same way: overlapping, no cut by it)
+      const m = sub(dir, o.d);
+      if (dot(dir, m) > 1e-6) keep(mul(m, -1), -dot(m, V));
+      // within the other rod's sides, where this beam's own square at the point is within them
+      for (const s of [o.u, o.w, mul(o.u, -1), mul(o.w, -1)])
+        if (dot(dir, s) < -1e-6 && corners.every((c) => dot(c, s) <= o.h * (1 + 1e-6))) keep(s, dot(s, V) + o.h);
+    }
+  };
+  end(a, d, endA);
+  end(b, mul(d, -1), endB);
+  // (the same plane from several rods, e.g. in a lattice, once: of planes facing the same way only the nearest counts)
+  const few = [];
+  for (const p of planes) {
+    const l = len(p.n);
+    if (l < 1e-12) continue;
+    const q = { n: mul(p.n, 1 / l), c: p.c / l };
+    const same = few.find((f) => dot(f.n, q.n) > 1 - 1e-9);
+    if (!same) few.push(q);
+    else if (q.c < same.c) same.c = q.c;
   }
-  face([base + 3, base + 2, base + 1, base]);
-  face([base + 4, base + 5, base + 6, base + 7]);
+  return convexSolid(few, a, b, side, h, mat, color, out);
+};
+
+// the convex solid inside the planes (n . x <= c, n of unit length): a long box round the beam (from, to: its axis, h: half
+// width) clipped by each plane in turn
+const convexSolid = (planes, from, to, side, h, mat, color, out) => {
+  const d = norm(sub(to, from));
+  const A = sub(from, mul(d, 6 * h)), B = add(to, mul(d, 6 * h));
+  const sq = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sw]) => add(mul(side.u, su * h * 1.01), mul(side.w, sw * h * 1.01)));
+  const pa = sq.map((c) => add(A, c)), pb = sq.map((c) => add(B, c));
+  let faces = [[...pa].reverse(), pb, ...[0, 1, 2, 3].map((i) => [pa[i], pa[(i + 1) % 4], pb[(i + 1) % 4], pb[i]])];
+  const eps = 1e-9 * Math.max(1, h);
+  for (const { n, c } of planes) {
+    const cap = [];
+    const next = [];
+    for (const f of faces) {
+      const o = [];
+      for (let i = 0; i < f.length; i++) {
+        const p = f[i], q = f[(i + 1) % f.length];
+        const sp = dot(n, p) - c, sq2 = dot(n, q) - c;
+        if (sp <= eps) o.push(p);
+        if (Math.abs(sp) <= eps) cap.push(p);
+        if ((sp < -eps && sq2 > eps) || (sp > eps && sq2 < -eps)) {
+          const x = add(p, mul(sub(q, p), sp / (sp - sq2)));
+          o.push(x);
+          cap.push(x);
+        }
+      }
+      if (o.length >= 3) next.push(o);
+    }
+    faces = next;
+    // the cut: the points on the plane, round their centre (counter-clockwise seen along n, its outside)
+    const pts = [];
+    for (const p of cap) if (!pts.some((q) => len(sub(q, p)) < eps * 10)) pts.push(p);
+    if (pts.length >= 3) {
+      const m = mul(pts.reduce((s2, p) => add(s2, p), [0, 0, 0]), 1 / pts.length);
+      const e1 = norm(sub(pts[0], m));
+      const ang = (p) => Math.atan2(dot(cross(e1, sub(p, m)), n), dot(e1, sub(p, m)));
+      pts.sort((x, y) => ang(x) - ang(y));
+      // (a cut along an existing face is no new face)
+      if (!faces.some((f) => f.length === pts.length && Math.abs(dot(norm(newell(f)), n) - 1) < 1e-9)) faces.push(pts);
+    }
+  }
+  // the faces, sharing their corners
+  const at = new Map(), pts = [];
+  const idx = (p) => {
+    const key = p.map((x) => Math.round(x / (eps * 100))).join(',');
+    let i = at.get(key);
+    if (i === undefined) ((i = out.positions.length), out.positions.push(p), pts.push(p), at.set(key, i));
+    return i;
+  };
+  for (const f of faces) {
+    const v = [];
+    for (const p of f) {
+      const i = idx(p);
+      if (v[v.length - 1] !== i && v[0] !== i) v.push(i);
+    }
+    if (v.length < 3) continue;
+    out.faces.push({ v, ...(mat !== undefined ? { mat } : {}), ...(color ? { color } : {}) });
+    out.src.push(-1);
+  }
+  return pts;
+};
+
+// the convex hull of a few points, as triangles (incremental: each point beyond the hull replaces the faces it sees)
+const hullFaces = (pts, mat, color, out) => {
+  if (pts.length < 4) return;
+  const size = Math.max(...pts.map((p) => len(sub(p, pts[0]))));
+  const eps = 1e-7 * Math.max(size, 1e-9);
+  // a first tetrahedron
+  const i0 = 0;
+  let i1 = -1, i2 = -1, i3 = -1;
+  for (let i = 1; i < pts.length && i1 < 0; i++) if (len(sub(pts[i], pts[i0])) > eps) i1 = i;
+  if (i1 < 0) return;
+  for (let i = 1; i < pts.length && i2 < 0; i++) if (len(cross(sub(pts[i1], pts[i0]), sub(pts[i], pts[i0]))) > eps * size) i2 = i;
+  if (i2 < 0) return;
+  const n0 = norm(cross(sub(pts[i1], pts[i0]), sub(pts[i2], pts[i0])));
+  for (let i = 1; i < pts.length && i3 < 0; i++) if (Math.abs(dot(n0, sub(pts[i], pts[i0]))) > eps) i3 = i;
+  if (i3 < 0) return;
+  const inside = mul(add(add(pts[i0], pts[i1]), add(pts[i2], pts[i3])), 0.25);
+  const make = (a, b, c) => {
+    let n = norm(cross(sub(pts[b], pts[a]), sub(pts[c], pts[a])));
+    if (dot(n, sub(inside, pts[a])) > 0) return make(a, c, b);
+    return { v: [a, b, c], n, off: dot(n, pts[a]) };
+  };
+  let F = [make(i0, i1, i2), make(i0, i1, i3), make(i0, i2, i3), make(i1, i2, i3)];
+  for (let p = 0; p < pts.length; p++) {
+    if (p === i0 || p === i1 || p === i2 || p === i3) continue;
+    const seen = F.filter((f) => dot(f.n, pts[p]) - f.off > eps);
+    if (!seen.length) continue;
+    const edges = new Set();
+    for (const f of seen) for (let k = 0; k < 3; k++) edges.add(`${f.v[k]},${f.v[(k + 1) % 3]}`);
+    F = F.filter((f) => !seen.includes(f));
+    for (const e of edges) {
+      const [a, b] = e.split(',').map(Number);
+      if (!edges.has(`${b},${a}`)) F.push(make(a, b, p));
+    }
+  }
+  const base = out.positions.length;
+  out.positions.push(...pts.map((q) => [...q]));
+  for (const f of F) {
+    out.faces.push({ v: f.v.map((x) => base + x), ...(mat !== undefined ? { mat } : {}), ...(color ? { color } : {}) });
+    out.src.push(-1);
+  }
 };
 
 const cylinder = (a, b, r, mat, color, out) => {
@@ -378,7 +507,7 @@ const thickCore = (mesh, palette, { organic = 'with' } = {}) => {
     });
   });
   // 3. the rods: the thick edges, and the edges of the frame faces. An edge with no other rod at either end is a cylinder with
-  //    flat ends; joined ones are a frame of square beams (closed at the joints), their flat sides turned to the frame's plane
+  //    flat ends; joined ones are a frame of square beams (mitred at the joints), their flat sides turned to the frame's plane
   const rods = new Map(); // edge key -> { a, b, h, mat, color, n, cyl }
   for (const e of mesh.edges ?? []) {
     const [a, b] = e?.v ?? [];
@@ -402,25 +531,41 @@ const thickCore = (mesh, palette, { organic = 'with' } = {}) => {
   // a joined rod with no face normal: the plane of its neighbours at the joints (or any side)
   const nAt = new Map();
   for (const r of rods.values()) for (const v of [r.a, r.b]) (nAt.get(v) ?? nAt.set(v, []).get(v)).push(r);
+  // each rod's flat side: its frame face's plane, else a face of the mesh along it (a hidden one too), else square to the world
+  const live = [];
   for (const r of rods.values()) {
     const free = degree.get(r.a) === 1 && degree.get(r.b) === 1;
     if (r.cyl && free) {
       cylinder(P[r.a], P[r.b], r.h, r.mat, r.color, out);
       continue;
     }
-    // its flat side: its frame face's plane, else a face of the mesh along it (a hidden one too), else the plane of a joined rod
     let n = r.n;
     if (len(n) < 1e-9) n = N[(uses.get(ekey(r.a, r.b)) ?? [])[0]] ?? n;
-    if (len(n) < 1e-9) {
-      const d = norm(sub(P[r.b], P[r.a]));
-      for (const v of [r.a, r.b]) for (const q of nAt.get(v)) {
-        const c = q === r ? [0, 0, 0] : cross(d, norm(sub(P[q.b], P[q.a])));
-        if (len(n) < 1e-9 && len(c) > 1e-6) n = c;
-      }
-    }
-    const ext = (v) => ((degree.get(v) ?? 0) >= 2 ? r.h : 0);
-    beam(P[r.a], P[r.b], r.h, n, ext(r.a), ext(r.b), r.mat, r.color, out);
+    // (no face: square to the world, like boards: a lying rod's flat side up, a standing one's to x; so the rods of a frame
+    // line up at their joints)
+    if (len(n) < 1e-9) n = Math.abs(norm(sub(P[r.b], P[r.a]))[1]) < 0.7 ? [0, 1, 0] : [1, 0, 0];
+    r.side = beamSides(norm(sub(P[r.b], P[r.a])), n);
+    live.push(r);
   }
+  const isLive = new Set(live);
+  // the other beams at each end: their direction away from it and their sides
+  const away = (r, v) => (nAt.get(v) ?? []).filter((q) => q !== r && isLive.has(q)).map((q) => ({ d: norm(sub(P[q.a === v ? q.b : q.a], P[v])), h: q.h, u: q.side.u, w: q.side.w }));
+  // a joint of three or more (their sides need not meet exactly, e.g. a slanted leg under a frame): the hull of the beams'
+  // corners there fills the seams between them
+  const joints = new Map();
+  for (const r of live) {
+    const ea = away(r, r.a), eb = away(r, r.b);
+    const pts = beam(P[r.a], P[r.b], r.h, r.side, ea, eb, r.mat, r.color, out) ?? [];
+    for (const [v, e] of [[r.a, ea], [r.b, eb]]) {
+      // (square beams meeting square, as in a cube or a lattice, close exactly: no block needed)
+      const d = norm(sub(P[v === r.a ? r.b : r.a], P[v]));
+      const square = (o) => [d, r.side.u, r.side.w].some((x) => Math.abs(Math.abs(dot(x, o.d)) - 1) < 1e-9) && [o.u, o.w].every((y) => [d, r.side.u, r.side.w].some((x) => Math.abs(Math.abs(dot(x, y)) - 1) < 1e-9));
+      if (e.length < 2 || e.every(square)) continue;
+      const j = joints.get(v) ?? joints.set(v, { pts: [], r }).get(v);
+      j.pts.push(...pts.filter((p) => len(sub(p, P[v])) <= 6 * r.h));
+    }
+  }
+  for (const { pts, r } of joints.values()) hullFaces(pts.filter((p, i) => !pts.slice(0, i).some((q) => len(sub(q, p)) < 1e-9)), r.mat, r.color, out);
   // 4. the points with a material and thickness: spheres
   for (const p of mesh.points ?? []) {
     const r = p && p.mat !== NONE && !org(p.mat) ? thickOf(palette, p.mat) : 0;

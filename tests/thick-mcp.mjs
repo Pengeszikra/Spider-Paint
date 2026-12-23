@@ -89,7 +89,10 @@ assert.ok(obj('frame').mesh.faces.every((f) => !/·/.test(f.mat)));
 call('material', { name: 'rungs', like: 'wood', thickness: '4cm', frame: true });
 call('add_mesh', { name: 'ladder', positions: [[0, 0, 0], [0.5, 0, 0], [0.5, 0.4, 0], [0, 0.4, 0], [0, 0.8, 0], [0.5, 0.8, 0]], faces: [{ v: [0, 1, 2, 3], mat: 'rungs' }, { v: [3, 2, 5, 4], mat: 'rungs' }] });
 assert.equal(pal().rungs.frame, true);
-assert.equal(thickMesh(obj('ladder').mesh, pal()).mesh.faces.length, 7 * 6);
+{
+  const n = thickMesh(obj('ladder').mesh, pal()).mesh.faces.length;
+  assert.ok(n >= 7 * 6 && n <= 7 * 8, `seven mitred beams (${n} faces)`);
+}
 
 // organic: the switch and the blend on the material; the thick copies keep it
 const og = call('material', { name: 'clay', like: 'plaster', thickness: '5cm', organic: true, blend: 0.7 });

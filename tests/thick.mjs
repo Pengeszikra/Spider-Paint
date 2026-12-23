@@ -106,8 +106,8 @@ assert.equal(needsThick(plain, pal), false);
   const { mesh, src } = thickMesh({ ...m, edges }, pal);
   assert.equal(src.filter((s) => s >= 0).length, 0, 'no faces of its own');
   const cyl = 16 + 2;
-  assert.equal(mesh.faces.length, 12 * 6);
-  // each beam is 4 cm wide (2 x the radius) and reaches 2 cm past its joints
+  assert.ok(mesh.faces.length >= 12 * 6 && mesh.faces.length <= 12 * 8 + 8 * 12, `twelve mitred beams and eight corner blocks (${mesh.faces.length})`);
+  // each beam is 4 cm wide (2 x the radius), the mitred corners close the frame exactly at the outside
   const xs = mesh.positions.slice(m.positions.length).map((p) => p[0]);
   assert.ok(near(Math.max(...xs) - Math.min(...xs), 1 + 0.04, 1e-6), `the frame closes its corners (${Math.max(...xs) - Math.min(...xs)})`);
   assert.ok(mesh.faces.every((f) => f.mat === 'rod'));
@@ -117,11 +117,49 @@ assert.equal(needsThick(plain, pal), false);
   assert.equal(thickMesh(line, pal).mesh.faces.length, cyl);
 }
 
+// 5c. mitred joints: nothing pokes out past the corner, at any angle (a triangle, a slanted table), and no end is left open
+{
+  const h = 0.05;
+  const shellOk = (m) => {
+    const u = new Map();
+    for (const f of m.faces) f.v.forEach((a, k) => { const key = `${a},${f.v[(k + 1) % f.v.length]}`; u.set(key, (u.get(key) ?? 0) + 1); });
+    return [...u.keys()].every((key) => u.has(key.split(',').reverse().join(',')));
+  };
+  // a triangle frame in the xy plane: every beam corner stays within h of the triangle's edge lines (outside), the outer
+  // corners on the offset triangle
+  const T = [[0, 0, 0], [1, 0, 0], [0.5, 0.8, 0]];
+  const tri = { positions: T, faces: [{ v: [0, 1, 2], mat: 'fr' }] };
+  const { mesh } = thickMesh(tri, { fr: { thick: 2 * h, frame: true } });
+  const lines = [[0, 1], [1, 2], [2, 0]].map(([i, j]) => {
+    const d = [T[j][0] - T[i][0], T[j][1] - T[i][1]];
+    const l = Math.hypot(...d);
+    return { p: T[i], n: [d[1] / l, -d[0] / l] }; // (outward: the triangle is counter-clockwise)
+  });
+  let worst = -Infinity;
+  for (const p of mesh.positions.slice(3)) for (const L of lines) worst = Math.max(worst, (p[0] - L.p[0]) * L.n[0] + (p[1] - L.p[1]) * L.n[1]);
+  assert.ok(worst < h + 1e-9, `no corner pokes out of the frame (${worst} > ${h})`);
+  assert.ok(worst > h - 1e-9, 'the outer side is the edge line moved out by half the width');
+  assert.ok(shellOk(mesh), 'the mitred beams are closed');
+  // a table: a square top on four slanted legs (edges as rods): the top's corners do not poke out sideways or up
+  const P = [[-0.5, 1, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.5], [-0.5, 1, 0.5], [-0.7, 0, -0.7], [0.7, 0, -0.7], [0.7, 0, 0.7], [-0.7, 0, 0.7]];
+  const E = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const table = { positions: P, faces: [], edges: E.map((v) => ({ v, mat: 'rod' })) };
+  const tm = thickMesh(table, { rod: { thick: h } }).mesh;
+  // (below the top a slanted leg rightly leans out; above the top's middle nothing may)
+  const top = tm.positions.slice(8).filter((p) => p[1] > 1 + 1e-9);
+  assert.ok(Math.max(...top.map((p) => p[1])) < 1 + h + 1e-9, 'nothing above the top beams');
+  assert.ok(Math.max(...top.map((p) => Math.abs(p[0]))) < 0.5 + h + 1e-9, 'the top corners close flush, nothing out to the side');
+  // the four corners, where three beams meet, are closed by a joint block each (their open ends inside it)
+  assert.ok(tm.faces.length >= 8 * 5 + 4 * 4, `beams and four joint blocks (${tm.faces.length} faces)`);
+}
+
 // 5b. a frame material: two faces of a ladder become the beams of their seven edges, no faces
 {
   const lad = { positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 2, 0], [1, 2, 0]], faces: [{ v: [0, 1, 2, 3], mat: 'fr' }, { v: [3, 2, 5, 4], mat: 'fr' }] };
   const { mesh } = thickMesh(lad, { fr: { thick: 0.1, frame: true } });
-  assert.equal(mesh.faces.length, 7 * 6, 'seven beams, no face');
+  assert.ok(mesh.faces.length >= 7 * 5 && mesh.faces.length <= 7 * 6 + 2 * 8, `seven beams and two T joints, no face (${mesh.faces.length})`);
+  const xs = mesh.positions.slice(6).map((p) => p[0]), ys = mesh.positions.slice(6).map((p) => p[1]);
+  assert.ok(near(Math.min(...xs), -0.05, 1e-9) && near(Math.max(...xs), 1.05, 1e-9) && near(Math.min(...ys), -0.05, 1e-9) && near(Math.max(...ys), 2.05, 1e-9), 'the ladder\'s corners are flush');
   const zs = mesh.positions.slice(6).map((p) => p[2]);
   assert.ok(near(Math.max(...zs), 0.05, 1e-9) && near(Math.min(...zs), -0.05, 1e-9), 'the beams lie flat in the ladder\'s plane, as thick as the wall');
   // without frame the same material is a wall

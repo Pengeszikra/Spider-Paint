@@ -132,13 +132,13 @@ try {
   await sleep(600);
   t = await T();
   assert.ok(t.materials.some((x) => x.thick === 0.02) && t.materials.some((x) => x.thick === 0.04), JSON.stringify(t.materials));
-  assert.equal(t.sceneFaces, 12 * 6 + 8 * 160, 'the rods a frame of beams, the points balls');
+  assert.equal(t.sceneFaces, 12 * 8 + 8 * 160, 'the rods a frame of mitred beams (4 sides, 2 × 2 mitre faces), the points balls');
   await page.screenshot({ path: '/tmp/thick-b.png' });
   // saved and loaded again: the same
   const file = await D(() => globalThis.__3draft.sceneFile('x'));
   await D((j) => globalThis.__3draft.loadScene(j, true), file);
   await sleep(800);
-  assert.equal((await T()).sceneFaces, 12 * 6 + 8 * 160, 'from the file again');
+  assert.equal((await T()).sceneFaces, 12 * 8 + 8 * 160, 'from the file again');
   assert.deepEqual(errors, [], 'no page errors');
   console.log('thick browser: OK');
 } finally {
