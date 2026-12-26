@@ -2728,8 +2728,9 @@
     // (the target is marked, the orbit stays). Q (edit) starts it round the edited object, an empty VV round what is in front.
     // Esc ends it (with the target). pin: { center, radius, by: 'key' | 'edit' | 'vv' | 'planet' } or null.
     let pin = null;
-    // 0 shows where the origin went: a ring closes on the point and three axis lines cross in it, over everything, then it is gone
-    const PIN_FLASH_MS = 1800;
+    // 0 shows where the origin went, over everything: an upright cross hair zooms in on the point, a small cross marks it (as the
+    // points of a mesh are marked) and a dashed line is the axis the view turns round; it stands for 2 s, then fades away
+    const PIN_ZOOM_MS = 700, PIN_HOLD_MS = 2000, PIN_FADE_MS = 700;
     let pinFlash = null; // { at, t0 } while it is shown
     const PIN_NEAR = 1e-3; // the origin (0) is a point, not a surface: the camera flies in as far as this many radii from it
     // The demo mode (/demo, ?demo): only moving round; nothing is edited, loaded or changed. The scene's spots (/spot name: a
@@ -4086,22 +4087,28 @@
         });
       };
       if (pinFlash && gcam) {
-        const t = (now - pinFlash.t0) / PIN_FLASH_MS;
-        const depth = vdot(vsub(pinFlash.at, gcam.eye), gcam.f);
-        if (t >= 1 || !pin) pinFlash = null;
+        const t = now - pinFlash.t0;
+        const { at } = pinFlash;
+        const depth = vdot(vsub(at, gcam.eye), gcam.f);
+        if (t >= PIN_HOLD_MS + PIN_FADE_MS || !pin) pinFlash = null;
         else {
           redraw();
+          const opacity = 1 - Math.max(0, t - PIN_HOLD_MS) / PIN_FADE_MS;
+          // the axis: up and down through the origin, a little longer than what it goes round
+          const L = pin.radius * 1.25, N = 14; // (N dashes each way, from the origin out)
+          const up = (y) => [at[0], at[1] + y, at[2]];
+          const dashes = [];
+          for (let i = 0; i < N; i++) for (const d of [1, -1]) dashes.push([up((d * L * (i + 0.3)) / N), up((d * L * (i + 0.85)) / N)]);
+          marks.push({ name: 'origin-axis', color: ORBIT_GREEN, width: 1.5, opacity: opacity * 0.8, lines: dashes });
           if (depth > 1e-9) {
             const px = depth / gcam.k / zoomNow; // world size of one pixel there
-            const R = (12 + 78 * (1 - ease(Math.min(1, t * 2)))) * px; // closed at half time (as the camera has turned onto it)
-            const opacity = Math.min(1, (1 - t) * 3.5);
-            const dot = (a) => pinFlash.at.map((c, i) => c + (gcam.r[i] * Math.cos(a) + gcam.u[i] * Math.sin(a)) * R);
-            const N = 32;
-            marks.push({ name: 'origin', color: ORBIT_GREEN, width: 2.5, opacity, lines: Array.from({ length: N }, (_, i) => [dot((i / N) * 2 * Math.PI), dot(((i + 1) / N) * 2 * Math.PI)]) });
-            ['#ff6b6b', '#69db7c', '#4dabf7'].forEach((color, k) => {
-              const end = (d) => pinFlash.at.map((c, i) => c + (i === k ? d * 46 * px : 0));
-              marks.push({ name: `origin-${'xyz'[k]}`, color, width: 2, opacity, lines: [[end(-1), end(1)]] });
-            });
+            const k = 1 - Math.min(1, t / PIN_ZOOM_MS);
+            const far = k ** 3; // 1 -> 0: quick at first, then it settles on the point
+            const on = (x, y) => at.map((c, i) => c + (gcam.r[i] * x + gcam.u[i] * y) * px);
+            const r0 = 13 + 190 * far, r1 = r0 + 13 + 40 * far;
+            marks.push({ name: 'origin', color: ORBIT_GREEN, width: 2.5, opacity: opacity * (1 - far * 0.6), lines: [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, y]) => [on(x * r0, y * r0), on(x * r1, y * r1)]) });
+            const a = 6 * px;
+            marks.push({ name: 'origin-point', width: 3, opacity, lines: [0, 1, 2].map((n) => [at.map((c, i) => c - (i === n ? a : 0)), at.map((c, i) => c + (i === n ? a : 0))]) });
           }
         }
       }
