@@ -2,7 +2,6 @@
 import assert from 'node:assert';
 import { groupPath, groupJoin, groupLeaf, inGroup, unitKey, groupNames, groupPathOf, freshGroup, groupInto, groupWithout, groupRenamed, groupCopied, groupTree, unitsFor, validGroupName } from '../src/groups.js';
 import { createScene } from '../mcp/scene.js';
-import '../mcp/characters-node.js';
 import { bundleBrowserModel } from '../mcp/workshop-browser-model.js';
 
 // ---- the tree on the objects alone
@@ -133,17 +132,17 @@ const exercise = (run, fails) => {
 // a character is a group: it moves by its name, and ungrouped it is plain objects
 {
   const { sc, run } = model();
-  const c = run('add_character', { name: 'r1', character: 'crew.captain' });
+  const c = run('add_character', { name: 'r1', class: 'like-captain' });
   assert.equal(c.group, 'r1');
   const y0 = run('list').groups[0].min[1];
   run('transform', { name: 'r1', move: [0, 2, 0] });
   assert.ok(Math.abs(run('list').groups[0].min[1] - y0 - 2) < 1e-9);
   run('group', { name: 'crowd', objects: ['r1'] });
   assert.equal(sc.data().objects[0].group, 'crowd/r1');
-  run('add_character', { name: 'r1', character: 'crew.captain', replace: true }); // made again: it stays in its group
-  assert.ok(sc.data().objects.every((o) => o.group === 'crowd/r1' && o.modular?.name === 'r1'));
+  run('add_character', { name: 'r1', class: 'like-captain', replace: true }); // made again: it stays in its group
+  assert.ok(sc.data().objects.every((o) => o.group === 'crowd/r1' && o.figure?.name === 'r1'));
   run('ungroup', { name: 'r1' });
-  assert.ok(sc.data().objects.every((o) => o.group === 'crowd' && !o.modular));
+  assert.ok(sc.data().objects.every((o) => o.group === 'crowd' && !o.figure));
 }
 // the browser model (the workshop widget's own copy of the tools) has the same groups
 {

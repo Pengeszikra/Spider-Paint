@@ -139,7 +139,7 @@ A game brings scenes together: **Fifth Percent** (the scene list, *games*, or `?
 
 ## Characters (the char button)
 
-**char** opens the **character panel**: modular low-poly humans and robots built from interchangeable modules (`src/modular-characters/`). The old parametric character builder is gone (2026-12-04); see `help/building.md` for the panel. Characters saved by the old builder open as plain objects (their meshes stay as they were saved).
+**char** opens the **character panel**: low-poly people described in words, made by the figure generator (`src/figures/`). The old parametric character builder is gone (2026-12-04); see `help/building.md` for the panel. Characters saved by the old builder open as plain objects (their meshes stay as they were saved).
 
 ## Two views: build and store
 

@@ -6,7 +6,6 @@
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { createScene } from './scene.js';
-import './characters-node.js'; // the modular character library for add_character
 import { startLive } from './live.js';
 import { LEGAL_NOTE, legalResources, readLegal } from './legal.js';
 import { SKILL_NOTE, getSkillPrompt, modelingSkillTool, readSkill, skillPrompts, skillResources } from './skills.js';

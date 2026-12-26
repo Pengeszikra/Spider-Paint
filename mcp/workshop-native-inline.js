@@ -45,6 +45,7 @@ export function bundleModules(entries) {
       exports.push(name);
       return '\n' + (asyncWord ? 'async ' : '') + kind + ' ' + name;
     });
+    body = body.replace(/^\s*export\s*\{([^}]+)\}\s*;?[ \t]*$/gm, (_, names) => (exports.push(...parseNames(names).map((n) => n.original)), '')); // (names already here)
     if (/^\s*(?:import|export)\b/m.test(body) || /\bimport\.meta\b|\bimport\s*\(/.test(body)) throw Error('Unbundled ESM in ' + relative(REPO, file));
     output.push('const ' + ns + '=(()=>{\n' + bindings.join('\n') + '\n' + body + '\nreturn {' + [...new Set(exports)].join(',') + '};\n})();');
     return ns;

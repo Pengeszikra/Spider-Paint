@@ -5,6 +5,7 @@ description: Create proportionate stylized human and creature meshes with editab
 # Character Modeling
 
 ## Workflow
+0. An ordinary person (a passer-by, a guest, a crew) need not be modeled: add_character { name, class: "woman coat-camel jeans boots-black pose-walk" } makes one from words (character_words: the vocabulary; style_character: changes a placed one). Model by hand what the words cannot say: creatures, robots, a particular character.
 1. Establish height, body proportions, pose and style before generating geometry. For creatures specify limb and eye count explicitly.
 2. Block torso, pelvis, head and limbs using a consistent anatomical scale. Use shaped prismatic forms for a blocky style; do not default to spherical heads.
 3. Shape jaw, facial planes, ears, hands and feet with intentional edges and minimal segments. Place features in three dimensions, not only in the front view.

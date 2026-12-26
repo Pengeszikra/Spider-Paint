@@ -1,6 +1,7 @@
-// The generator's page: controls on the left, the program's own viewer on the right. The whole figure is in the address (#…),
+// The generator's page: controls on the left, the program's own viewer on the right. The figure's words are in the address (#…),
 // so a link is a figure; what the viewer shows is exactly what the download holds.
-import { OPTIONS, TYPES, SHAPE, FEATURES, COLORS, DEFAULTS, figureSpec, figureScene, randomFigure, crowdScene, typeSheet } from './figure.mjs';
+import { figureOf, wordsOf } from './words.mjs';
+import { OPTIONS, TYPES, SHAPE, FEATURES, COLORS, figureSpec, figureScene, randomFigure, crowdScene, typeSheet } from './figure.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -9,11 +10,6 @@ let spec, seed = 1, show = 'figure', api = null, busy = false, again = false, ur
 const inputs = []; // each: () => put the spec's value into its control
 
 const say = (text, bad = false) => { $('status').textContent = text; $('status').classList.toggle('error', bad); };
-const pack = (s) => { // only what differs from the defaults
-  const out = {};
-  for (const [k, v] of Object.entries(s)) if (JSON.stringify(v) !== JSON.stringify(DEFAULTS[k])) out[k] = k === 'colors' ? Object.fromEntries(Object.entries(v).filter(([n, c]) => c !== COLORS[n])) : v;
-  return out;
-};
 const view = async () => {
   again = true;
   if (!api || busy) return;
@@ -35,7 +31,9 @@ const make = () => {
   $('download').download = show === 'figure' ? `figure-${spec.type}-${seed}.3draft` : show === 'crowd' ? `crowd-${seed}-${$('count').value}.3draft` : 'body-types.3draft';
   for (const b of document.querySelectorAll('[data-show]')) b.setAttribute('aria-pressed', String(b.dataset.show === show));
   $('one').disabled = show !== 'figure';
-  if (show === 'figure') history.replaceState(null, '', `#${encodeURIComponent(JSON.stringify({ n: seed, ...pack(spec) }))}`);
+  const line = wordsOf(spec);
+  if (document.activeElement !== $('words')) $('words').value = line;
+  if (show === 'figure') history.replaceState(null, '', `#${encodeURIComponent(line)}`);
   void view();
 };
 const refresh = () => { for (const put of inputs) put(); $('seed').value = seed; make(); };
@@ -71,18 +69,20 @@ const boxed = (box, key) => slider(words(key), () => spec[box][key], (v) => chan
 $('body').append(choice('type', undefined, 'body type'), choice('blend', ['', ...OPTIONS.type], 'mixed with'), slider('share of the other', () => spec.share, (v) => change({ share: v }), 0, 1), ...SHAPE.map((k) => boxed('shape', k)));
 $('face').append(slider('face: man … woman', () => spec.femme ?? TYPES[spec.type].face, (v) => change({ femme: v }), 0, 1), choice('hair'), choice('facial', undefined, 'facial hair'), choice('glasses'), ...FEATURES.map((k) => boxed('features', k)), flag('makeup'), flag('earrings'));
 $('clothes').append(...['top', 'outer', 'bottom', 'shoes', 'hat', 'pattern', 'patternOn', 'legs'].map((k) => choice(k, undefined, { patternOn: 'pattern on', legs: 'bare legs are' }[k])), ...['scarf', 'gloves', 'tuck', 'closed', 'necklace', 'watch'].map(flag));
-$('stance').append(choice('pose'), choice('prop', undefined, 'carries'), slider('head turned', () => spec.turn, (v) => change({ turn: v }), -0.9, 0.9), slider('head tilted', () => spec.tilt, (v) => change({ tilt: v }), -0.4, 0.4), slider('head down', () => spec.nod, (v) => change({ nod: v }), -0.4, 0.5), flag('cane'));
+$('stance').append(choice('pose'), choice('prop', undefined, 'carries'), slider('head turned', () => spec.turn, (v) => change({ turn: v }), -0.9, 0.9), slider('head tilted', () => spec.tilt, (v) => change({ tilt: v }), -0.4, 0.4), slider('head down', () => spec.nod, (v) => change({ nod: v }), -0.4, 0.5), flag('cane'), flag('seated'));
 $('colors').append(...Object.keys(COLORS).map(color));
 
 const roll = (n) => { seed = n; spec = randomFigure(seed, { ...($('age').value && { age: $('age').value }), ...($('look').value && { look: $('look').value }) }); if (show === 'types') show = 'figure'; refresh(); };
 $('random').addEventListener('click', () => roll(Math.floor(Math.random() * 1e6)));
 $('seed').addEventListener('change', () => roll(Math.max(0, Math.trunc(+$('seed').value) || 0)));
+$('words').addEventListener('input', () => { try { spec = figureOf($('words').value); show = 'figure'; refresh(); } catch (e) { say(e.message, true); } });
+$('words').addEventListener('blur', () => ($('words').value = wordsOf(spec)));
 for (const id of ['age', 'look']) $(id).addEventListener('change', () => roll(seed));
 $('count').addEventListener('input', () => { $('countNow').textContent = $('count').value; show = 'crowd'; make(); });
 for (const b of document.querySelectorAll('[data-show]')) b.addEventListener('click', () => { show = b.dataset.show; make(); });
 
 try {
-  if (location.hash.length > 1) { const { n, ...s } = JSON.parse(decodeURIComponent(location.hash.slice(1))); seed = Math.max(0, Math.trunc(n) || 0); spec = figureSpec(s); }
+  if (location.hash.length > 1) { spec = figureOf(decodeURIComponent(location.hash.slice(1))); seed = spec.seed; }
 } catch (e) { say(`The address does not hold a figure (${e.message}); here is another one.`, true); }
 if (!spec) { seed = 7; spec = randomFigure(seed); }
 refresh();

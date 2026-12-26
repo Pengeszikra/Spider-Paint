@@ -23,7 +23,7 @@ addEventListener('message', (e) => {
   } else if (m.method === 'ui/notifications/initialized') {
     w.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: {
       trace_id: 'inline-browser', session_id: 'c'.repeat(40), revision: 0, baseScene: null,
-      steps: [{ tool: 'view', args: { studio: false } }, { tool: 'add_box', args: { name: 'Cube', size: [1, 1, 1], at: [0, 0.5, 0], color: '#44aaff' } }, { tool: 'add_character', args: { name: 'Cap', character: 'crew.captain', at: [1.5, 0, 0] } }] } } }, '*');
+      steps: [{ tool: 'view', args: { studio: false } }, { tool: 'add_box', args: { name: 'Cube', size: [1, 1, 1], at: [0, 0.5, 0], color: '#44aaff' } }, { tool: 'add_character', args: { name: 'Cap', class: 'like-captain', at: [1.5, 0, 0] } }] } } }, '*');
   } else if (m.method === 'tools/call') {
     calls.push(m.params);
     const r = m.params.name === 'workshop_publish' ? { revision: (m.params.arguments.revision || 0) + 1 } : m.params.name === 'workshop_poll' ? { pending: null } : { ok: true };
@@ -60,7 +60,7 @@ try {
   assert.ok(seen.some((p) => p.startsWith('native_boot')), 'the inline native editor booted inside the sandboxed widget');
   assert.ok(seen.includes('native_editor_ready'), 'native editor ready: ' + errors.slice(0, 5).join(' / '));
   assert.ok(seen.includes('widget_rendered'), 'native scene confirmed');
-  assert.ok(publishes.flat().includes('Cap.body'), 'add_character runs in the widget (its packed character library) and the character reaches the native editor');
+  assert.ok(publishes.flat().includes('Cap.top'), 'add_character runs in the widget (the figure generator is in it) and the character reaches the native editor');
   assert.ok(!seen.some((p) => p.startsWith('native_boot_error')), 'no boot error');
   // the view step: the launch steps turned the studio light off, and the native editor reports its switches back
   const views = () => page.evaluate(() => window.__calls.filter((c) => c.name === 'workshop_publish').map((c) => c.arguments.scene?.view));

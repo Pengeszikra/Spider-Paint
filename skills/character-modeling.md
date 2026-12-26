@@ -15,6 +15,8 @@ Build a character as a coherent, editable three-dimensional design, not a collec
 7. Add details, hair, clothes and accessories only after the main silhouette and spatial relations pass inspection.
 
 ## Generator use
+The current generator is `src/figures/`: `add_character { name, class }` takes a person in words (`woman coat-camel jeans boots-black pose-walk`), `style_character` changes a placed one, `character_words` gives the vocabulary; a `seated` person returns the height of the seat to build.
+
 For supporting characters, inspect the current native character builder and the MCP adapter or their documented specs. Prefer the current project character language, not an older fallback. Compare a generated sample against the native editor before multiplying it. A mismatch is an integration defect to report, not evidence that the old generator is acceptable. Vary relevant body proportions, clothing, hair, pose and orientation within the supported spec; do not invent unsupported fields. Preserve deterministic seeds for reproducibility.
 
 ## Acceptance checks

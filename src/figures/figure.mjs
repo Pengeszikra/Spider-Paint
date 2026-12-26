@@ -6,14 +6,15 @@ import { createParts, clamp } from './mesh.mjs';
 import { TYPES, SHAPE, bodyOf } from './types.mjs';
 import { buildBody, TOPS, OUTERS, BOTTOMS, SHOES, POSES, PROPS } from './body.mjs';
 import { FEATURES, HAIR, HATS, FACIAL, GLASSES } from './head.mjs';
+import { figureRig, sitDown } from './rig.mjs';
 export { TYPES, SHAPE, bodyOf, FEATURES };
 
 export const OPTIONS = { type: Object.keys(TYPES), pose: POSES, hair: HAIR, facial: FACIAL, glasses: GLASSES, hat: HATS, top: Object.keys(TOPS), outer: Object.keys(OUTERS), bottom: Object.keys(BOTTOMS), shoes: SHOES, prop: PROPS, pattern: ['plain', 'stripes', 'check', 'spots', 'print'], patternOn: ['top', 'outer', 'bottom'], legs: ['skin', 'tights'] };
 export const COLORS = {
   skin: '#d58a55', hair: '#241d1e', top: '#dfceb2', outer: '#5b6236', bottom: '#4b5566', shoes: '#8a5a35', hat: '#27365e', accent: '#c9462f', scarf: '#9aa3a8', bag: '#5a3a2a', eyes: '#3a1f14',
 };
-const FLAGS = ['scarf', 'cane', 'makeup', 'earrings', 'gloves', 'necklace', 'watch', 'tuck', 'closed'];
-const NUMBERS = { share: [0, 1], femme: [0, 1], turn: [-0.9, 0.9], tilt: [-0.4, 0.4], nod: [-0.4, 0.5], look: [-1, 1], socks: [0, 0.8], seed: [0, 1e9] };
+export const FLAGS = ['scarf', 'cane', 'makeup', 'earrings', 'gloves', 'necklace', 'watch', 'tuck', 'closed', 'seated'];
+export const NUMBERS = { share: [0, 1], femme: [0, 1], turn: [-0.9, 0.9], tilt: [-0.4, 0.4], nod: [-0.4, 0.5], look: [-1, 1], socks: [0, 0.8], seed: [0, 1e9] };
 export const DEFAULTS = { type: 'broad-slim', blend: null, share: 0, shape: {}, features: {}, pose: 'stand', hair: 'short', facial: 'none', glasses: 'none', hat: 'none', top: 'tee', outer: 'none', bottom: 'trousers', shoes: 'sneakers', prop: 'none', pattern: 'plain', patternOn: 'top', legs: 'skin', socks: 0.16, colors: COLORS, seed: 1 };
 
 /** Checks a spec and fills what is missing; errors say what is allowed. */
@@ -35,9 +36,15 @@ export const figureSpec = (input = {}) => {
     if (!(k in COLORS) && !EXTRA.includes(k)) throw new Error(`colors: no "${k}"; one of ${[...Object.keys(COLORS), ...EXTRA].join(', ')}`);
     if (!/^#[0-9a-f]{6}$/i.test(v)) throw new Error(`colors.${k} must be #rrggbb`);
   }
+  if (TYPES[s.type].age === 'child' || TYPES[s.type].age === 'teen' || ['child', 'teen'].includes(TYPES[s.blend]?.age)) { // the young are dressed as the young, whatever is asked
+    s.top = { crop: 'tee' }[s.top] ?? s.top;
+    s.bottom = { miniskirt: 'skirt', 'short-shorts': 'shorts' }[s.bottom] ?? s.bottom;
+    s.shape.bust = Math.min(0, s.shape.bust ?? 0);
+    s.makeup = false;
+  }
   return s;
 };
-const EXTRA = ['sleeves', 'trim', 'topTrim', 'sole', 'lining', 'sock'];
+export const EXTRA = ['sleeves', 'trim', 'topTrim', 'sole', 'lining', 'sock'];
 
 // ---- colours
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -62,12 +69,21 @@ export const figureParts = (input) => {
   const spec = figureSpec(input);
   const body = bodyOf(spec);
   const P = createParts();
-  buildBody(P, body, spec);
-  const parts = P.parts();
+  // on a seat the arms do what the pose says; the legs do not walk, and nothing big hangs from a hand
+  const made = buildBody(P, body, spec.seated ? { ...spec, pose: spec.pose === 'walk' ? 'stand' : spec.pose, prop: ['handbag', 'tote', 'ball'].includes(spec.prop) ? 'none' : spec.prop } : spec);
+  let parts = P.parts();
+  const rig = () => figureRig({ parts, spec, ...made });
+  let seat = null;
+  if (spec.seated) {
+    ({ parts, seat } = sitDown(parts, rig(), { hanging: made.hanging, thigh: body.w.thigh, wrist: body.w.wrist, size: made.skeleton.size }));
+  }
   let low = Infinity, high = -Infinity;
-  for (const p of parts) for (const q of p.positions) { low = Math.min(low, q[1]); high = Math.max(high, q[1]); }
+  // (seated, the feet are the floor: a coat's hem may hang lower behind)
+  for (const p of parts) if (!spec.seated || /^(sole|shoe|foot)\./.test(p.name)) for (const q of p.positions) low = Math.min(low, q[1]);
+  for (const p of parts) for (const q of p.positions) high = Math.max(high, q[1]);
   for (const p of parts) for (const q of p.positions) q[1] -= low;
-  return { spec, body, parts, height: high - low, faces: parts.reduce((n, p) => n + p.faces.length, 0), triangles: parts.reduce((n, p) => n + p.faces.reduce((a, f) => a + f.v.length - 2, 0), 0) };
+  for (const q of new Set(Object.values(made.skeleton))) if (Array.isArray(q)) q[1] -= low;
+  return { spec, body, parts, ...made, rig: spec.seated ? null : rig, ...(seat !== null && { seat: seat - low }), height: high - low, faces: parts.reduce((n, p) => n + p.faces.length, 0), triangles: parts.reduce((n, p) => n + p.faces.reduce((a, f) => a + f.v.length - 2, 0), 0) };
 };
 
 const round = (v) => Math.round(v * 1e5) / 1e5;
@@ -101,6 +117,26 @@ export const figureScene = (input, { name = 'figure', at = [0, 0, 0], yaw = 0 } 
   return sceneOf(name, [{ fig, group: name, at, yaw }], { center: [at[0], at[1] + fig.height * 0.52, at[2]], radius: fig.height * 0.6, dist: fig.height * 2.1, yaw: 0.3, pitch: 0.06 });
 };
 
+/**
+ * A figure as prototypes, for a scene that places it: { parts: [{ name, key, mesh }], palette, height, seat }. The figure stands at
+ * the origin and looks to +z; the same figure has the same keys, so its copies share their shapes. The lenses come last.
+ */
+export const figurePrototypes = (input) => {
+  const fig = figureParts(input), palette = new Map();
+  const id = hash(JSON.stringify(sorted(fig.spec)));
+  const parts = place(fig, palette, { group: 'f' }).map((o) => ({ name: o.name.slice(2), key: `figure/${id}/${o.name.slice(2)}`, mesh: o.mesh }));
+  parts.sort((a, b) => /^lens\./.test(a.name) - /^lens\./.test(b.name));
+  return { fig, parts, palette: [...palette.values()], height: fig.height, seat: fig.seat ?? null, triangles: fig.triangles };
+};
+const sorted = (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined && v[k] !== false).map((k) => [k, sorted(v[k])])) : v);
+const hash = (text) => { // 53 bits of a text, in base 36
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+};
+
 // ---- random people
 export const seededRandom = (seed) => { let a = (Math.trunc(seed) ^ 0x9e3779b9) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const SKINS = ['#f3c3a0', '#eeb08a', '#e39a72', '#d58a55', '#c07a48', '#a7643a', '#8a5030', '#6e3d26', '#54301f', '#432619'];
@@ -121,6 +157,7 @@ const LOOKS = { // who wears what: [weight, for whom, choices]
   summer: { w: 3, ages: ['adult', 'teen', 'child', 'old'], outer: ['none', 'none', 'none', 'cardigan'], top: ['tee', 'polo', 'tank', 'shirt', 'dress', 'crop'], bottom: ['shorts', 'short-shorts', 'skirt', 'wide', 'miniskirt', 'shorts'], shoes: ['sandals', 'sneakers', 'flats'], hat: ['none', 'none', 'bucket', 'cap'], prop: ['none', 'tote', 'crossbody', 'backpack'] },
   classic: { w: 2, ages: ['old'], outer: ['cardigan', 'coat', 'longcoat', 'blazer', 'none'], top: ['shirt', 'sweater', 'polo'], bottom: ['trousers', 'longskirt', 'skirt', 'trousers'], shoes: ['formal', 'flats', 'formal'], hat: ['none', 'fedora', 'none', 'bucket'], prop: ['handbag', 'none', 'tote'] },
 };
+export const LOOK_NAMES = Object.keys(LOOKS);
 const HER = new Set(['dress', 'crop', 'skirt', 'miniskirt', 'longskirt', 'flats', 'handbag']);
 
 /** A random spec. wish: any fields of a spec that must stay (type, pose, colors …), plus `age` and `look`. */

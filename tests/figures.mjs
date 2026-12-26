@@ -59,6 +59,26 @@ for (const type of ['lanky', 'heavy-set', 'amazon', 'young-boy']) {
   assert.ok(box('hand.L', 1)[0] > body.y.crotch - 0.12 && box('hand.L', 1)[1] < body.y.chest, `${type}: at the height of the hips`);
 }
 
+// trousers are one piece, the two legs mirror each other in a straight stance, and no ring is wrung round the leg
+for (const type of OPTIONS.type) for (const o of ['trousers', 'shorts', 'short-shorts']) {
+  const { parts } = figureParts({ type, bottom: o, pose: 't-pose' });
+  assert.ok(!parts.some((p) => /^trouser/.test(p.name)));
+  const { positions: q } = parts.find((p) => p.name === 'bottom');
+  for (const [x, y, z] of q) assert.ok(q.some((r) => Math.abs(r[0] + x) < 0.004 && Math.abs(r[1] - y) < 0.004 && Math.abs(r[2] - z) < 0.004), `${type}, ${o}: ${[x, y, z]} has its mirror image`);
+  const { faces } = parts.find((p) => p.name === 'bottom');
+  const mid = (f) => f.v.reduce((n, i) => n + q[i][0], 0) / f.v.length;
+  const wide = (side) => Math.max(...faces.filter((f) => f.v.length === 4 && Math.sign(mid(f)) === side).map((f) => { const x = f.v.map((i) => Math.atan2(q[i][2], 1)); return Math.max(...x) - Math.min(...x); }));
+  assert.ok(Math.abs(wide(1) - wide(-1)) < 0.01, `${type}, ${o}: left ${wide(1)} and right ${wide(-1)} are woven alike`);
+}
+
+// a heavy figure's belly is rounded: it stands out most between the chest and the hips, and the shoulder slopes to the arm
+for (const type of ['chubby', 'heavy-set', 'stout']) {
+  const { parts, body } = figureParts({ type, pose: 't-pose' }), top = parts.find((p) => p.name === 'top').positions;
+  const far = top.reduce((a, c) => (c[2] > a[2] ? c : a)), high = top.filter((c) => c[1] > body.y.shoulder);
+  assert.ok(far[1] > body.y.hip && far[1] < body.y.chest, `${type}: the belly is at ${far[1]}`);
+  assert.ok(Math.max(...high.map((c) => c[0])) < body.w.shoulder, `${type}: no shoulder pads`);
+}
+
 // children are dressed as children, whatever the seed
 for (let i = 0; i < 300; i++) { const s = randomFigure(i, { age: 'child' }); assert.ok(TYPES[s.type].age === 'child' && !s.makeup && s.shape.bust === 0 && !['tank', 'crop'].includes(s.top) && !['miniskirt', 'short-shorts'].includes(s.bottom) && s.facial === 'none', `seed ${i}`); }
 

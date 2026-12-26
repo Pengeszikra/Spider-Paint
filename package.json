@@ -20,8 +20,6 @@
       "scripts/spider-build.mjs",
       "scripts/spider-build.test.mjs",
       "scripts/spider-build.browser-test.py",
-      "scripts/build-modular-characters.mjs",
-      "scripts/modular-characters.test.mjs",
       "vim/",
       "VIM-PLUGIN.md",
       "AGENTS.md",
@@ -35,9 +33,7 @@
     "share": [
       "src/spider-build/spider-build-v2.mjs",
       "src/spider-build/spider-build-v2.md",
-      "src/spider-build/spider-build-v2.schema.json",
-      "src/modular-characters/compose.mjs",
-      "src/modular-characters/library.json"
+      "src/spider-build/spider-build-v2.schema.json"
     ]
   },
   "license": "MIT",

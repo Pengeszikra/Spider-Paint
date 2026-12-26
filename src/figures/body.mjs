@@ -75,13 +75,19 @@ export const buildBody = (P, B, spec) => {
   };
   // --- the body's outline at a height: half width, front, back
   const yb = lerp(y.waist, y.hip, 0.45), yt = lerp(y.shoulder, y.neck, 0.55);
-  const table = [
-    [y.crotch - 0.01 * k, w.hip * 0.8, w.hip * 0.5, w.hip * 0.52], [lerp(y.crotch, y.hip, 0.45), w.hip * 0.98, w.hip * (0.6 + 0.12 * B.belly), w.hip * (0.62 + B.butt)],
-    [y.hip, w.hip, w.hip * 0.6 + B.belly * w.chest * 0.55, w.hip * (0.58 + B.butt * 0.9)], [yb, Math.max(w.belly, lerp(w.waist, w.hip, 0.4)), w.belly * 0.6 + B.belly * w.chest * 0.92, w.belly * 0.56],
-    [y.waist, w.waist, w.waist * 0.6 + B.belly * w.chest * 0.8, w.waist * 0.55], [lerp(y.waist, y.chest, 0.6), lerp(w.waist, w.chest, 0.7), w.chest * (0.54 + 0.32 * B.belly + 0.35 * B.bust), w.chest * 0.58],
-    [y.chest, w.chest, w.chest * (0.56 + 0.12 * B.belly + B.bust), w.chest * 0.62], [lerp(y.chest, y.shoulder, 0.65), Math.max(w.chest * 0.96, w.shoulder - w.upperArm * 0.35), w.chest * (0.5 + 0.35 * B.bust), w.chest * 0.6],
-    [y.shoulder + w.upperArm * 0.25, w.shoulder - w.upperArm * 0.1, w.chest * 0.4, w.chest * 0.5], [yt + w.upperArm * 0.1, lerp(w.shoulder, w.neck, 0.45), w.chest * 0.3, w.chest * 0.42], [y.neck + 0.012 * k, w.neck * 1.12, w.neck * 1.02, w.neck * 1.1],
+  const rear = B.butt * (1 - 0.7 * clamp(B.belly));
+  const big = clamp(B.belly * 1.7); // how much of this is a heavy figure: a barrel from the front, the neck running down into the shoulders
+  const rows = [
+    [y.crotch - 0.01 * k, w.hip * 0.8, w.hip * 0.5, w.hip * 0.52], [lerp(y.crotch, y.hip, 0.45), w.hip * (0.98 - 0.08 * big), w.hip * (0.6 + 0.12 * B.belly), w.hip * (0.6 + rear * 0.8)],
+    [y.hip, w.hip * (1 - 0.1 * big), w.hip * 0.6 + B.belly * w.chest * 0.5, w.hip * (0.58 + rear * 0.8)], [yb, Math.max(w.belly, lerp(w.waist, w.hip, 0.4)), w.belly * 0.6 + B.belly * w.chest * 0.92, w.belly * (0.56 + 0.12 * B.belly)],
+    [y.waist, w.waist * (1 + 0.05 * big), w.waist * 0.6 + B.belly * w.chest * 0.98, w.waist * (0.55 + 0.16 * B.belly)], [lerp(y.waist, y.chest, 0.6), lerp(w.waist, w.chest, 0.7 - 0.55 * big), w.chest * (0.54 + 0.84 * B.belly + 0.35 * B.bust), w.chest * 0.58],
+    [y.chest, w.chest * (1 + 0.05 * big), w.chest * (0.56 + 0.34 * B.belly + B.bust), w.chest * 0.62], [lerp(y.chest, y.shoulder, 0.65), Math.max(w.chest * 0.9, w.shoulder - w.upperArm * 0.62), w.chest * (0.5 + 0.35 * B.bust), w.chest * 0.6],
+    [y.shoulder + w.upperArm * lerp(0.12, 0.3, big), w.shoulder - w.upperArm * lerp(0.5, 0.62, big), w.chest * 0.42, w.chest * 0.52], [Math.max(lerp(yt, lerp(y.shoulder, y.neck, 0.86), big), y.shoulder + w.upperArm * lerp(0.3, 0.45, big)), lerp(w.shoulder - w.upperArm * 0.5, w.neck, 0.5), w.chest * 0.32, w.chest * 0.44], [y.neck + 0.012 * k, w.neck * 1.12, w.neck * 1.02, w.neck * 1.1],
   ].sort((a, b) => a[0] - b[0]);
+  // a big belly is round: more rings between the hips and the chest, on a smooth curve through the measured ones
+  const curve = (i, c, t) => { const g = (j) => { const [p, q, s] = [rows[j - 1], rows[j], rows[j + 1]]; if (!p || !s) return 0; const a = (q[c] - p[c]) / (q[0] - p[0]), b = (s[c] - q[c]) / (s[0] - q[0]); return a * b <= 0 ? 0 : (2 * a * b) / (a + b); }; const h = rows[i + 1][0] - rows[i][0], u = t * t * (3 - 2 * t); return lerp(rows[i][c], rows[i + 1][c], u) + h * (g(i) * t * (1 - t) ** 2 - g(i + 1) * t * t * (1 - t)); };
+  const table = rows.flatMap((q, i) => (B.belly > 0.3 && i > 0 && rows[i + 1] && rows[i + 1][0] <= y.chest + 1e-9 ? [q, [lerp(q[0], rows[i + 1][0], 0.5), ...[1, 2, 3].map((c) => curve(i, c, 0.5))]] : [q]));
+  const round = lerp(0.84, 0.98, big); // the section: 1 is an ellipse, less is squarer
   const pick3 = (i) => table.map((r) => [r[0], r[i]]);
   const [tw, tf, tb] = [pick3(1), pick3(2), pick3(3)];
   const legAt = (m, v) => { // the middle and the radius of a leg at a height
@@ -101,7 +107,7 @@ export const buildBody = (P, B, spec) => {
   };
   const skin = (v, deg, e = 0, fl = 0) => { // a point on the outline
     const h = hull(v, e, fl), s = Math.sin(rad(deg)), c = Math.cos(rad(deg));
-    const q = (t) => Math.sign(t) * Math.abs(t) ** 0.84;
+    const q = (t) => Math.sign(t) * Math.abs(t) ** round;
     return at(spine(v), q(s) * h.w, 0, q(c) * (c > 0 ? h.f : h.b));
   };
   const innerEase = top.ease * k, outerEase = outer ? outer.ease * k + innerEase * 0.5 : innerEase;
@@ -181,7 +187,7 @@ export const buildBody = (P, B, spec) => {
     const m_ = (r, i) => (rib && r <= 1 ? 'trim' : shades(mat, ys.length, r, i % AZ.length));
     if (!open) {
       const R = ringsOf(ys, e, flare, () => AZ.map((a) => [a, 0]));
-      P.loft([ringsOf([hemY + 0.035 * k], () => Math.max(0, ease - T_ - 0.004 * k), flare, () => AZ.map((a) => [a, 0]))[0], ...R], (r, i) => (r === 0 ? mat : m_(r, i)), { bulge1: 0.01 * k });
+      P.loft([ringsOf([hemY + 0.035 * k], () => (B.belly > 0.3 ? -0.012 * k : Math.max(0, ease - T_ - 0.004 * k)), flare, () => AZ.map((a) => [a, 0]))[0], ...R], (r, i) => (r === 0 ? mat : m_(r, i)), { bulge1: 0.01 * k });
     } else {
       const g = (v) => open * (v < y.crotch ? 0.8 : v > y.chest ? lerp(1.25, 2.1, clamp((v - y.chest) / (y.neck - y.chest))) : 1);
       const arc = (v) => { const a0 = g(v), a = [a0, ...[0.28, 0.58].map((t) => lerp(a0, 90, t)), 90, 122, 152, 180]; const all = [...a, ...a.slice(0, -1).reverse().map((q) => 360 - q)]; return [...all.map((q) => [q, 0]), ...all.map((q) => [q, -T_]).reverse()]; };
@@ -218,19 +224,19 @@ export const buildBody = (P, B, spec) => {
   // --- limbs
   const armPts = ({ S, E, W, does }, m, to = 1) => {
     const d1 = unit(sub(E, S)), d2 = unit(sub(W, E)), q = Math.min(w.forearm * 0.75, a2 * 0.24), f = spine(y.shoulder);
-    const inside = at(f, m * (w.shoulder - w.upperArm * 1.5), 0, 0), low = mad(S, d1, w.upperArm * 0.22);
-    const all = [[inside, w.upperArm * 0.5], [low, w.upperArm * 0.9], [mad(S, d1, a1 * 0.36), w.upperArm * 1.02], [mad(E, d1, -q), w.forearm * 1.08], [E, w.forearm * 1.04], [mad(E, d2, q), w.forearm * 1.06], [mad(E, d2, a2 * 0.5), w.forearm * 0.96], [W, w.wrist]];
+    const inside = at(f, m * (w.shoulder - w.upperArm * 1.35), w.upperArm * (0.02 - 0.14 * big), 0), cap = at(f, m * (w.shoulder - w.upperArm * 0.52), -w.upperArm * (0.04 + 0.16 * big), 0), low = mad(S, d1, w.upperArm * 0.42);
+    const all = [[inside, w.upperArm * 0.5], [cap, w.upperArm * 0.84], [low, w.upperArm * 0.98], [mad(S, d1, a1 * 0.36), w.upperArm * 1.02], [mad(E, d1, -q), w.forearm * 1.08], [E, w.forearm * 1.04], [mad(E, d2, q), w.forearm * 1.06], [mad(E, d2, a2 * 0.5), w.forearm * 0.96], [W, w.wrist]];
     if (to >= 1) return all;
-    return [all[0], all[1], [mad(S, d1, a1 * to * 0.75), w.upperArm * 1.0], [mad(S, d1, a1 * to * 1.25), w.upperArm * 0.98]];
+    return [all[0], all[1], all[2], [mad(S, d1, a1 * to * 0.75), w.upperArm * 1.0], [mad(S, d1, a1 * to * 1.25), w.upperArm * 0.98]];
   };
   const SIDE = { side: [0, 0, 1], n: 8 };
   const sleeve = (part, mat, m, len_, ease, { puff = false, cuff = null } = {}) => {
     const A = arms[m], q = armPts(A, m, len_);
     P.part(`${part}.${m > 0 ? 'L' : 'R'}`);
-    const p = q.map((a) => a[0]), r = q.map((a, i) => a[1] + ease * (i === 0 ? 0.6 : 1) + (len_ >= 1 && i === 7 ? 0.004 * k : 0));
+    const p = q.map((a) => a[0]), r = q.map((a, i) => a[1] + ease * (i === 0 ? 0.5 : i === 1 ? 0.7 : 1) + (len_ >= 1 && i === 8 ? 0.004 * k : 0));
     if (puff && len_ >= 1) { // more rings: seams and bulges
-      const pp = [p[0], p[1]], rr = [r[0], r[1]];
-      for (let i = 2; i < p.length; i++) { if (i !== 4 && i !== 5) { pp.push(mix(p[i - 1], p[i], 0.5)); rr.push((r[i - 1] + r[i]) / 2 - 0.018 * k); } pp.push(p[i]); rr.push(r[i]); }
+      const pp = p.slice(0, 3), rr = r.slice(0, 3);
+      for (let i = 3; i < p.length; i++) { if (i !== 5 && i !== 6) { pp.push(mix(p[i - 1], p[i], 0.5)); rr.push((r[i - 1] + r[i]) / 2 - 0.018 * k); } pp.push(p[i]); rr.push(r[i]); }
       P.tube(pp, rr, mat, SIDE);
     } else P.tube(p, r, (s, i) => shades(mat, 8, s, i), { ...SIDE, bulge1: len_ < 1 ? -0.03 * k : 0 });
     if (cuff && len_ >= 1) { const d = unit(sub(A.W, A.E)); P.part(`${part}_cuff.${m > 0 ? 'L' : 'R'}`).tube([mad(A.W, d, -0.03 * k), mad(A.W, d, 0.022 * k)], [w.wrist + ease * 0.8 + 0.002, w.wrist + 0.006 * k], cuff, SIDE); }
@@ -245,7 +251,42 @@ export const buildBody = (P, B, spec) => {
   const LEG = { side: [1, 0, 0], n: 8 };
   const tubeOf = (q, mat, o) => P.tube(q.map((a) => a[0]), q.map((a) => a[1]), mat, o);
   // --- below the waist
-  const seat = (mat, ease, to = lerp(y.hip, y.waist, B.belly > 0.3 ? 0.2 : 0.55)) => P.part(mat === 'bottom' ? 'bottom' : 'underwear').loft([[y.crotch - 0.03 * k, 0.55], [y.crotch + 0.005 * k, 0.92], [lerp(y.crotch, y.hip, 0.5), 1], [y.hip, 1], [to, 1]].map(([v, s]) => AZ.map((a) => { const h = hull(Math.max(v, y.crotch + 0.004), ease), q = (t) => Math.sign(t) * Math.abs(t) ** 0.84, c = Math.cos(rad(a)); return at(spine(v), q(Math.sin(rad(a))) * h.w * s, 0, q(c) * (c > 0 ? h.f : h.b) * s); })), (r, i) => (mat === 'bottom' ? shades(mat, 4, r, i) : mat));
+  const seat = (mat, ease, to = lerp(y.hip, y.waist, B.belly > 0.3 ? 0.2 : 0.55)) => P.part(mat === 'bottom' ? 'bottom' : 'underwear').loft([[y.crotch - 0.03 * k, 0.55], [y.crotch + 0.005 * k, 0.92], [lerp(y.crotch, y.hip, 0.5), 1], [y.hip, 1], [to, 1]].map(([v, s]) => AZ.map((a) => { const h = hull(Math.max(v, y.crotch + 0.004), ease), q = (t) => Math.sign(t) * Math.abs(t) ** round, c = Math.cos(rad(a)); return at(spine(v), q(Math.sin(rad(a))) * h.w * s, 0, q(c) * (c > 0 ? h.f : h.b) * s); })), (r, i) => (mat === 'bottom' ? shades(mat, 4, r, i) : mat));
+  // trousers in one piece: the seat's last ring parts into the two legs, so there is no seam to see
+  const pants = (ease, low, to) => {
+    const wide = ease * 0.7, top_ = lerp(y.hip, y.waist, B.belly > 0.3 ? 0.2 : 0.55), fork = y.crotch - 0.02 * k;
+    const pts = [[top_, 0], [y.hip, 0], [lerp(y.crotch, y.hip, 0.5), 0.15], [lerp(y.crotch, y.hip, 0.12), 0.3]].flatMap(([v, t]) => AZ.map((a) => skin(v, a, lerp(wide, ease, t))));
+    const n = AZ.length, faces = [], q = (r, i) => r * n + ((i + n) % n);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) faces.push({ v: [q(r, i), q(r, i + 1), q(r + 1, i + 1), q(r + 1, i)], mat: shades('bottom', 7, r, i) });
+    const lid = (ring, o) => { pts.push(o); const c = pts.length - 1; ring.forEach((a, i) => faces.push({ v: [ring[(i + 1) % ring.length], a, c], mat: shades('bottom', 7, 6, i) })); };
+    lid(Array.from({ length: n }, (_, i) => q(0, i)), at(spine(top_), 0, 0, 0));
+    const fc = pts.push(at(spine(fork), 0, 0, 0)) - 1;
+    for (const m of [1, -1]) {
+      const L = leg[m], all = legPts(m, ease, low, to);
+      const y0 = Math.min(fork - 0.012 * k - drop, L.hip[1] - l1 * 0.12), t0 = (L.hip[1] - y0) / (L.hip[1] - L.knee[1]);
+      const thigh = (t, more) => [mix(L.hip, L.knee, t), lerp(w.thigh, w.knee, clamp((t - t0) / (1 - t0)) ** 1.3) + more]; // down the thigh, evenly from where the legs part
+      const tk = 1 - Math.min(w.knee * 0.8, l2 * 0.2, l1 * 0.22) / l1, cut = Math.max(to, t0 + 0.2);
+      const chain = to < 1 ? [thigh(t0, ease * 1.1), thigh((t0 + cut) / 2, ease * 1.35), thigh(cut, ease * 1.7)] : [thigh(t0, ease * 0.8), thigh((t0 + tk) / 2, ease), ...all.slice(3)];
+      let ring = m > 0 ? [0, 1, 2, 3, 4, 5, 6].map((i) => q(3, i)) : [6, 7, 8, 9, 10, 11, 0].map((i) => q(3, i));
+      ring.push(fc);
+      const from = m > 0 ? -45 : 135; // where round the leg the ring's first point is
+      chain.forEach(([p, rr], j) => {
+        const a = j ? unit(sub(p, chain[j - 1][0])) : null, b = chain[j + 1] ? unit(sub(chain[j + 1][0], p)) : null, own = unit(a && b ? add(a, b) : (a ?? b)), d = unit(mix([0, -1, 0], own, Math.min(1, j * 0.2))); // the first ring lies level, the next ones tilt little by little: on a short thick thigh they would cut into each other
+        const sx = unit(sub([1, 0, 0], mul(d, d[0]))), sz = cross(sx, d);
+        const next = ring.map((_, i) => {
+          const g = rad(from + i * 45), z = Math.cos(g);
+          const c = add(p, add(mul(sx, Math.sin(g) * rr), mul(sz[2] > 0 ? sz : mul(sz, -1), z * rr)));
+          if (p[1] > L.knee[1] + l1 * 0.3) c[0] = m * Math.max(m * c[0], 0.003 * k); // the thighs meet in the middle and stay on their sides
+          return pts.push(c) - 1;
+        });
+        ring.forEach((v, i) => { const i2 = (i + 1) % ring.length; faces.push({ v: [v, ring[i2], next[i2], next[i]], mat: shades('bottom', 7, 3 + j, m > 0 ? i : i + 6) }); });
+        ring = next;
+      });
+      const [e, f_] = [chain.at(-1)[0], chain.at(-2)[0]];
+      lid([...ring].reverse(), mad(e, unit(sub(f_, e)), 0.03 * k));
+    }
+    P.part('bottom').solid(pts, faces);
+  };
   const bare = spec.legs === 'tights' ? 'tights' : 'skin';
   const dressed = spec.top === 'dress';
   if (bottom.skirt || dressed) {
@@ -256,13 +297,14 @@ export const buildBody = (P, B, spec) => {
       P.part('skirt').loft([AZ.map((a) => skin(hem + 0.04 * k, a, 0.012 * k, bottom.flare)), ...ys.map((v) => AZ.map((a) => skin(v, a, (v < y.hip ? 0.026 : 0.012) * k, bottom.flare)))], (r, i) => shades('bottom', 5, r, i));
     }
   } else {
-    seat('bottom', bottom.ease * k * 0.7);
     const to = bottom.to === 'knee' ? 0.86 : bottom.to === 'thigh' ? 0.42 : 1;
+    pants(bottom.ease * k, (bottom.low ?? 0) * k, to);
     for (const m of [1, -1]) {
       const n = m > 0 ? 'L' : 'R';
-      if (to < 1) { P.part(`leg.${n}`); tubeOf(legPts(m, 0, 0), bare, LEG); }
-      P.part(`trouser.${n}`);
-      tubeOf(legPts(m, bottom.ease * k, (bottom.low ?? 0) * k, to), (r, i) => shades('bottom', 7, r, i), { ...LEG, bulge1: -0.03 * k });
+      if (to < 1) { // the bare leg starts inside the shorts
+        const L = leg[m], q = legPts(m, 0, 0).slice(3), t = 1 - Math.min(w.knee * 0.8, l2 * 0.2, l1 * 0.22) / l1 - (to < 0.6 ? 0.3 : 0.1);
+        P.part(`leg.${n}`); tubeOf([[mix(L.hip, L.knee, t), lerp(w.thigh, w.knee, to < 0.6 ? 0.45 : 0.8)], ...q], bare, LEG);
+      }
       const L = leg[m], d2 = unit(sub(L.ankle, L.knee));
       if (bottom.cuff) P.part(`cuff.${n}`).tube([mad(L.ankle, d2, -0.075 * k), mad(L.ankle, d2, -0.018 * k)], [w.ankle + 0.042 * k, w.ankle + 0.044 * k], 'cuff', LEG);
       if (bottom.pockets) { const p = mix(L.hip, L.knee, 0.72), r = lerp(w.thigh, w.knee, 0.6) + bottom.ease * k; P.part(`cargo.${n}`).box({ o: p, x: [1, 0, 0], y: UP, z: [0, 0, 1] }, [m * r, 0, 0], [0.014 * k, 0.065 * k, 0.05 * k], 'bottom', 0.92); }
@@ -300,7 +342,7 @@ export const buildBody = (P, B, spec) => {
   // --- above the waist
   trunk('top', 'top', innerEase, tuck ? y.hip : hems[top.hem], { rib: top.rib, flare: dressed ? 0.05 : 0 });
   collar(top.collar === 'hood' && outer ? (spec.hat === 'hood' ? 'crew' : 'hood') : top.collar, 'top', innerEase);
-  if (tuck) P.part('belt').loft([[-0.02, 0.006], [-0.02, 0.016], [0.018, 0.016], [0.018, 0.006]].map(([dy, e]) => AZ.map((a) => skin(y.hip + 0.01 * k + dy * k, a, innerEase * 0.6 + e * k))), 'belt', { loop: true });
+  if (tuck) P.part('belt').loft([[-0.02, 0.006], [-0.02, 0.016], [0.018, 0.016], [0.018, 0.006]].map(([dy, e]) => AZ.map((a) => skin(y.hip + 0.01 * k + dy * k, a, Math.max(innerEase * 0.6, (bottom.ease ?? 0.012) * k * 0.7) + e * k))), 'belt', { loop: true });
   const outSleeve = outer && outer.sleeve !== 0;
   for (const m of [1, -1]) {
     const n = m > 0 ? 'L' : 'R', bareArm = !outSleeve && top.sleeve < 1;
@@ -389,5 +431,8 @@ export const buildBody = (P, B, spec) => {
   }
   if (spec.necklace && !outer) P.part('necklace').hoop(AZ.map((a) => at(fn, Math.sin(rad(a)) * (w.neck * 1.25 + 0.01 * k), (-0.012 - 0.05 * Math.max(0, Math.cos(rad(a)))) * k, Math.cos(rad(a)) * (w.neck * 1.3 + 0.022 * k))), 0.0035 * k, 'metal');
   if (spec.watch && !outSleeve) { const A = arms[1], d = unit(sub(A.W, A.E)); P.part('watch').tube([mad(A.W, d, -0.03 * k), mad(A.W, d, -0.008 * k)], w.wrist * 1.14, 'belt', SIDE); }
-  return { arms, leg, head, hf };
+  const skeleton = { size: k, root: spine(y.hip).o, spine: spine(lerp(y.hip, y.waist, 0.4)).o, neck: fn.o, head: pivot };
+  for (const m of [1, -1]) { const n = m > 0 ? 'L' : 'R', A = arms[m], L = leg[m]; Object.assign(skeleton, { [`shoulder${n}`]: A.S, [`elbow${n}`]: A.E, [`wrist${n}`]: A.W, [`hip${n}`]: L.hip, [`knee${n}`]: L.knee, [`ankle${n}`]: L.ankle }); }
+  // (the way the hands point: not joints, for the skin of the hands)
+  return { skeleton, hands: { L: arms[1].dir, R: arms[-1].dir }, hanging: ['stand', 'walk'].includes(arms[1].does) && ['stand', 'walk'].includes(arms[-1].does) };
 };

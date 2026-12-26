@@ -7,8 +7,8 @@ import { dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT=dirname(fileURLToPath(import.meta.url));
-// Shared modules outside mcp/ that the model may use (pure code, no I/O): the modular characters' composer, the VV fill, the group tree.
-const SHARED=new Set([resolve(ROOT,'../src/modular-characters/compose.mjs'),resolve(ROOT,'../src/vv/vv.mjs'),resolve(ROOT,'../src/groups.js'),resolve(ROOT,'../src/spline.js'),resolve(ROOT,'../src/scene-pack.js'),resolve(ROOT,'../src/plot.js'),resolve(ROOT,'../src/organic/field-bytes.js'),resolve(ROOT,'../src/organic/field.js'),resolve(ROOT,'../src/thick.js')]);
+// Shared modules outside mcp/ that the model may use (pure code, no I/O): the figure generator, the VV fill, the group tree.
+const SHARED=new Set([...['words','colors','figure','body','head','rig','types','mesh'].map((n)=>resolve(ROOT,`../src/figures/${n}.mjs`)),resolve(ROOT,'../src/vv/vv.mjs'),resolve(ROOT,'../src/groups.js'),resolve(ROOT,'../src/spline.js'),resolve(ROOT,'../src/scene-pack.js'),resolve(ROOT,'../src/plot.js'),resolve(ROOT,'../src/organic/field-bytes.js'),resolve(ROOT,'../src/organic/field.js'),resolve(ROOT,'../src/thick.js')]);
 const ENGINE={
   skyScene:'sky.js',SKY_TYPES:'sky.js',instantiate:'instances.js',
   box:'mesh.js',extrude:'mesh.js',faceNormal:'mesh.js',faceCenter:'mesh.js',
@@ -71,11 +71,13 @@ export function bundleBrowserModel(){
       exports.push(name);
       return '\n'+(asyncWord?'async ':'')+kind+' '+name;
     });
+    // (names that are already here, given on: export { a, b };)
+    body=body.replace(/^\s*export\s*\{([^}]+)\};?[ \t]*$/gm,(_,names)=>{exports.push(...parseNames(names).map((n)=>n.original));return '';});
     if(/^\s*(?:import|export)\b/m.test(body))throw Error('Unbundled ESM in '+path);
     if(!exports.length)throw Error('No exports found in '+path);
     output.push('const '+ns+'=(()=>{\n'+bindings.join('\n')+'\n'+body+'\nreturn {'+[...new Set(exports)].join(',')+'};\n})();');
     return ns;
   }
   const entry=compile('workshop-client.js');
-  return output.join('\n')+'\nconst {WorkshopModel,setCharacterLibrary}='+entry+';\n';
+  return output.join('\n')+'\nconst {WorkshopModel}='+entry+';\n';
 }

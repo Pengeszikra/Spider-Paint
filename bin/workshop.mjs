@@ -6,7 +6,6 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createScene } from '../mcp/scene.js';
-import '../mcp/characters-node.js'; // the modular character library for add_character
 import { buildInfo } from '../mcp/build-info.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');

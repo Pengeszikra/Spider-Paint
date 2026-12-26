@@ -6,8 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BUILTIN_MATERIALS, MATERIAL_KEYS } from './materials.js';
 import { resolve, relative, isAbsolute, extname } from 'node:path';
-import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, posed, walkPose, HUMANOID_POSES, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
-import { characterSelection, characterParts, CHARACTER_SLOTS } from './characters.js';
+import { PROCEDURALS, skyScene, SKY_TYPES, box, extrude, extrudeFace, moveVertices, faceNormal, faceCenter, merge, rotate, bounds, makeCamera, orbit, pick, ray as camRay, renderView, renderSheet, validate, boolean, VIEW_ORDER, triangulate, makeJoint, jointNow, hingeTo, pivotTo, railTo, carried, moveMesh, springMesh, instantiate } from './engine/index.js';
+import { figureOf, wordsOf, figurePrototypes, FIGURE_EXAMPLE, FIGURE_BRIEF, characterWords, characterWordsTool } from './characters.js';
 import { vvFill, sphereOf, meshRaycast } from '../src/vv/vv.mjs';
 import { PLOT_TYPES } from '../src/plot.js';
 import { setCrease, addControls, dropControls, isCrease } from '../src/spline.js';
@@ -297,7 +297,7 @@ export const createScene = () => {
   const paletteMap = () => Object.fromEntries(paletteUsed().map(({ name: n, ...m }) => [n, m]));
   const protos = new Map(); // prototype key -> mesh with its foot at the origin (instance)
   const instances = new Map(); // object name -> { proto, at, scale, rot?, color?, mats? }: made by instance (or add_character), still exactly that placement
-  const modulars = new Map(); // object name -> { spec, name }: a member of a modular character (add_character; the viewer's character panel)
+  const figures = new Map(); // object name -> { class, name }: a part of a character (add_character; the viewer's character panel): its words and its group
   const assets = new Map(); // object name -> where an imported model came from { source, id, name, url, license, author } (saved with it)
   const assetOf = (v) => {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
@@ -310,7 +310,7 @@ export const createScene = () => {
   const data = ({ compact = false } = {}) => {
     const used = {};
     const out = [...objects].map(([n, mesh]) => {
-      const g = { ...(groups.has(n) ? { group: groups.get(n) } : {}), ...(assets.has(n) ? { asset: assets.get(n) } : {}), ...(modulars.has(n) ? { modular: modulars.get(n) } : {}) };
+      const g = { ...(groups.has(n) ? { group: groups.get(n) } : {}), ...(assets.has(n) ? { asset: assets.get(n) } : {}), ...(figures.has(n) ? { figure: figures.get(n) } : {}) };
       const i = compact && instances.get(n);
       if (i && protos.has(i.proto) && sameMesh(mesh, placed(protos.get(i.proto), i))) {
         used[i.proto] = { halo: false, lods: [protos.get(i.proto)] };
@@ -387,7 +387,7 @@ export const createScene = () => {
   const dropLinks = (n) => {
     groups.delete(n);
     instances.delete(n);
-    modulars.delete(n);
+    figures.delete(n);
     joints = joints.filter((j) => j.a !== n && j.b !== n);
   };
 
@@ -435,6 +435,26 @@ export const createScene = () => {
     if (objects.has(n) && !replace) fail(`"${n}" already exists; pass replace: true to overwrite it, or pick another name.`);
     objects.set(n, mesh);
     return summary(n, mesh);
+  };
+  // a character (spec) as a group `n` of one instance per part, in a frame { at, scale, yaw, tilt }; made again it stays in its group
+  const putFigure = (n, spec, { at, scale, yaw, tilt = 0 }, replace) => {
+    const words = wordsOf(spec);
+    const { parts, palette, height, seat, triangles } = figurePrototypes(figureOf(words)); // (from the words: the same line has the same shapes)
+    const old = [...figures].filter(([, f]) => f.name === n).map(([m]) => m);
+    const members = parts.map((p) => `${n}.${p.name}`);
+    if (!replace) for (const m of [n, ...members]) if (objects.has(m) || groupNamed(m)) fail(`"${m}" already exists; pass replace: true to overwrite it, style_character to change it, or pick another name.`);
+    const above = groupNamed(n)?.slice(0, -1) ?? [];
+    for (const m of [...old, n, ...members]) if (objects.has(m)) (objects.delete(m), dropLinks(m), assets.delete(m));
+    for (const m of palette) if (!materials.has(m.name)) materials.set(m.name, materialOf(m));
+    parts.forEach((p, i) => {
+      const rec = { proto: p.key, at: [...at], scale, ...(yaw || tilt ? { rot: [r6(tilt), r6(yaw)] } : {}) };
+      if (!protos.has(p.key)) protos.set(p.key, p.mesh);
+      objects.set(members[i], placed(protos.get(p.key), rec));
+      instances.set(members[i], rec);
+      groups.set(members[i], groupJoin([...above, n]));
+      figures.set(members[i], { class: words, name: n });
+    });
+    return { name: n, group: n, class: words, members, height: r6(height * scale), ...(seat !== null ? { seat_height: r6(seat * scale) } : {}), triangles, ...extent(merge(...members.map((m) => objects.get(m)))) };
   };
   const summary = (n, mesh) => ({ name: n, vertices: mesh.positions.length, faces: mesh.faces.length, ...extent(mesh) });
   // the summary of a unit: a group says so and names its members; an object in a group names the group it is in
@@ -769,19 +789,15 @@ export const createScene = () => {
     },
     {
       name: 'add_character',
-      description: 'Add a modular low-poly character, the same as the viewer\'s character panel places (src/modular-characters/): a human or a robot built from interchangeable modules on one body height (the units are metres; at scale 1 about 1.91 m to the crown, 1.9-2.05 m with hair, so give scale about 0.92 for an average adult), standing with its feet at `at`, facing `yaw`. It is a GROUP named `name` of one object per module (<name>.body, .head, .face, .hair, .top, .bottom, .shoes, .accessory), each an instance of the library\'s module, so a crowd costs a few shapes; the viewer\'s panel can edit it (edit selected) and pose mode (J) bends it. Choose it with `character` (a ready-made one: dockhand, crew.captain… an unknown id lists them all), or `seed` (a random one, the same for the same seed; `kind` human or robot), and/or `spec`: the slots body, head, face, hair, top, bottom, shoes, accessory, skin, hairColor, outfit (an unknown value lists the options of that slot); nothing chosen: the library\'s default figure. Pose: stand (instances) or sit / walk (one stride; the members become plain meshes in that pose). Give `onto` (and `at`) to stand it on a surface, as place_on.',
+      description: `Add a low-poly person described in words, the same as the viewer's character panel makes (src/figures/). "class" is a line of short words in the manner of utility classes, thing-value: "${FIGURE_EXAMPLE}". ${FIGURE_BRIEF} A wrong word is an error that names the right ones; character_words gives the whole vocabulary. The person stands with the feet at "at", facing "yaw", in metres and at real size (about 1.8 m; children and others by their body type, change it with height-N rather than scale). It is a GROUP named "name" of one object per part (<name>.head, .top, .shoe.L …), each an instance of the figure's own shapes, so a second person with the same words costs almost nothing. A seated one ("seated") has the feet at "at" and tells the height of its seat (seat_height): make the chair to it, under and behind the feet. Give "onto" (and "at") to stand it on a surface, as place_on. Change a placed one with style_character.`,
       inputSchema: {
         type: 'object',
         properties: {
           name: nameSchema,
-          character: { type: 'string', description: 'a ready-made character: the library\'s examples (dockhand, …) or the cast (crew.captain, …)' },
-          seed: { type: 'integer', description: 'a random character (every slot at random, humans with human parts, robots with robot parts); the same seed gives the same one' },
-          kind: { type: 'string', enum: ['human', 'robot'], description: 'with seed: a human or a robot (default: a robot one time in four)' },
-          spec: { type: 'object', description: `slots over the chosen character: ${CHARACTER_SLOTS.join(', ')}` },
-          pose: { type: 'string', enum: ['stand', 'sit', 'walk'], description: 'default stand' },
-          at: { ...vec3Schema, description: 'where it stands (the middle of its feet), default [0, 0, 0]; with onto only x and z count' },
+          class: { type: 'string', description: `the person in words, e.g. "woman coat-camel scarf-red-600 jeans boots-black pose-walk", "like-captain seated", "random-42 age-old"; nothing: a plain man` },
+          at: { ...vec3Schema, description: 'where it stands (the ground between its feet), default [0, 0, 0]; with onto only x and z count' },
           yaw: { type: 'number', description: 'degrees: 0 faces +z, 90 faces +x, 180 faces -z' },
-          scale: { type: 'number', description: 'uniform size, default 1 (about 1.91 m to the crown); the result gives the measured height' },
+          scale: { type: 'number', description: 'uniform size, default 1 (real size)' },
           onto: { description: 'stand it on the surface of this object (or these), straight down at `at`', oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
           replace: replaceSchema,
         },
@@ -789,23 +805,14 @@ export const createScene = () => {
       },
       run: (a) => {
         name(a.name);
-        let sel;
+        for (const k of ['character', 'kind', 'spec', 'seed', 'pose']) if (a[k] !== undefined) fail(`add_character has no "${k}": say it in class, e.g. class: "${{ character: 'like-mechanic', seed: `random-${Number.isInteger(a.seed) ? a.seed : 7}`, pose: a.pose === 'sit' ? 'seated' : 'pose-walk' }[k] ?? FIGURE_EXAMPLE}"`);
+        let spec;
         try {
-          sel = characterSelection({ character: a.character, seed: a.seed === undefined ? undefined : number(a.seed, 'seed'), kind: a.kind, spec: a.spec });
+          spec = figureOf(a.class ?? '');
         } catch (e) {
           fail(e.message);
         }
-        const pose = a.pose ?? 'stand';
-        if (!['stand', 'sit', 'walk'].includes(pose)) fail('pose must be stand, sit or walk');
-        const scale = number(a.scale, 'scale', { min: 1e-6, fallback: 1 });
-        const { parts, palette, rig, height } = characterParts(sel);
-        const memberName = (slot) => `${a.name}.${slot}`;
-        for (const n of [a.name, ...parts.map((p) => memberName(p.slot))]) if (objects.has(n) && !a.replace) fail(`"${n}" already exists; pass replace: true to overwrite it, or pick another name.`);
-        // a character made again under the same name: its old members go (also slots the new one has not got, e.g. hair)
         if (!validGroupName(a.name)) fail(`a character's name is its group's name: it cannot hold "/"`);
-        const oldAt = groupNamed(a.name)?.slice(0, -1) ?? []; // (made again inside a group: it stays there)
-        for (const [n, g] of [...groups]) if (groupLeaf(g) === a.name && modulars.has(n)) (objects.delete(n), dropLinks(n));
-        if (objects.has(a.name)) (objects.delete(a.name), dropLinks(a.name));
         let at = vec3(a.at, 'at', [0, 0, 0]);
         let surface;
         if (a.onto !== undefined) {
@@ -816,28 +823,38 @@ export const createScene = () => {
           if (!surface) fail(`nothing of ${ontoNames.join(', ')} under x ${at[0]}, z ${at[2]}`);
           at = [at[0], surface.point[1], at[2]];
         }
-        const yaw = (number(a.yaw, 'yaw', { fallback: 0 }) * Math.PI) / 180;
-        for (const m of palette) if (!materials.has(m.name)) materials.set(m.name, materialOf(m)); // (its skin, hair and outfit go with the scene's palette)
-        const modular = { spec: { ...sel }, name: a.name };
-        const members = parts.map((p) => memberName(p.slot));
-        if (pose === 'stand') {
-          parts.forEach((p, i) => {
-            const rec = { proto: p.key, at: at.map(r6), scale, ...(yaw ? { rot: [0, r6(yaw)] } : {}), mats: { ...p.mats } };
-            if (!protos.has(p.key)) protos.set(p.key, p.proto);
-            objects.set(members[i], placed(protos.get(p.key), rec));
-            instances.set(members[i], rec);
-          });
-        } else {
-          // posed: the modules in their materials at the origin, bent by the character's rig, then turned, sized and put down
-          const local = parts.map((p) => instantiate(p.proto, { at: [0, 0, 0], scale: 1, mats: p.mats }));
-          const bent = posed(local, rig(), pose === 'sit' ? HUMANOID_POSES.sit : walkPose(0.12), { ground: true });
-          const cy = Math.cos(yaw), sy = Math.sin(yaw);
-          bent.forEach((m, i) => objects.set(members[i], { positions: m.positions.map((q) => [at[0] + scale * (q[0] * cy + q[2] * sy), at[1] + scale * q[1], at[2] + scale * (-q[0] * sy + q[2] * cy)]), faces: m.faces.map((f) => ({ ...f, v: [...f.v] })) }));
+        const frame = { at: at.map(r6), scale: number(a.scale, 'scale', { min: 1e-6, fallback: 1 }), yaw: (number(a.yaw, 'yaw', { fallback: 0 }) * Math.PI) / 180 };
+        return { ...putFigure(a.name, spec, frame, a.replace), ...(surface ? { surface: { object: surface.object, point: rv(surface.point) } } : {}) };
+      },
+    },
+    {
+      name: 'style_character',
+      description: 'Change a character that is in the scene (add_character, or placed by the user) with more words: only what they say changes, the person stays where they stand. E.g. { name: "guard", class: "hat-none coat-navy pose-wave" }; no-scarf or -weight-20 work too. Returns the new line of words. `list` tells every character\'s words.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'the character (its group)' }, class: { type: 'string', description: 'the words that change' } }, required: ['name', 'class'] },
+      run: (a) => {
+        const members = [...figures].filter(([, f]) => f.name === a.name).map(([n]) => n);
+        if (!members.length) fail(`no character named "${a.name}"${figures.size ? `; there are ${[...new Set([...figures.values()].map((f) => f.name))].join(', ')}` : ''}`);
+        const held = members.map((n) => instances.get(n)).find(Boolean);
+        if (!held) fail(`${a.name} was posed or edited by hand since it was made: add it again with add_character (replace: true)`);
+        let spec;
+        try {
+          spec = figureOf(a.class, figureOf(figures.get(members[0]).class));
+        } catch (e) {
+          fail(e.message);
         }
-        for (const n of members) (groups.set(n, groupJoin([...oldAt, a.name])), modulars.set(n, modular), assets.delete(n));
-        const whole = merge(...members.map((n) => objects.get(n)));
-        const ext = extent(whole);
-        return { name: a.name, group: a.name, members, pose, spec: sel, height: r6(ext.max[1] - ext.min[1]), reference_height: r6(height * scale), ...ext, ...(surface ? { surface: { object: surface.object, point: rv(surface.point) } } : {}) };
+        return putFigure(a.name, spec, { at: held.at, scale: held.scale, yaw: held.rot?.[1] ?? 0, tilt: held.rot?.[0] ?? 0 }, true);
+      },
+    },
+    {
+      name: 'character_words',
+      description: characterWordsTool.description,
+      inputSchema: characterWordsTool.inputSchema,
+      run: (a) => {
+        try {
+          return characterWords(a);
+        } catch (e) {
+          fail(e.message);
+        }
       },
     },
     {
@@ -1048,7 +1065,7 @@ export const createScene = () => {
             free(to);
             if (groupNames(groups.values()).has(to)) fail(`there is a group named "${to}" already`);
             for (const [n, x] of groups) groups.set(n, groupRenamed(x, g, to));
-            for (const [n, m] of modulars) if (m.name === g) modulars.set(n, { ...m, name: to });
+            for (const [n, m] of figures) if (m.name === g) figures.set(n, { ...m, name: to });
           }
         }
         return { groups: treeOut() };
@@ -1066,7 +1083,7 @@ export const createScene = () => {
           const next = groupWithout(groups.get(n), path);
           if (next) groups.set(n, next);
           else groups.delete(n);
-          if (modulars.get(n)?.name === a.name) modulars.delete(n);
+          if (figures.get(n)?.name === a.name) figures.delete(n);
         }
         return { ungrouped: direct, groups: treeOut() };
       },
@@ -1524,7 +1541,7 @@ export const createScene = () => {
       assets.clear();
       screens.clear();
       instances.clear();
-      modulars.clear();
+      figures.clear();
       protos.clear();
       joints = [];
       sketch = { strokes: [], tint: null };
@@ -1532,13 +1549,14 @@ export const createScene = () => {
     } },
     {
       name: 'list',
-      description: 'List the objects with their face counts and axis-aligned bounds (min / max corners; `group`: the groups an object is in, outermost first, joined with "/"), and `groups`: the tree of groups ({ name, path, objects, groups }), each with its bounds. A group\'s name works wherever an object\'s does.',
+      description: 'List the objects with their face counts and axis-aligned bounds (min / max corners; `group`: the groups an object is in, outermost first, joined with "/"), and `groups`: the tree of groups ({ name, path, objects, groups }), each with its bounds; a character (add_character) is one entry of `characters` with its words (class), its parts are named in the groups. A group\'s name works wherever an object\'s does.',
       inputSchema: { type: 'object', properties: {} },
       annotations: { readOnlyHint: true },
       run: () => {
         const withBounds = (g) => ({ name: g.name, path: g.path, ...extent(unitMesh(unit(g.name))), objects: g.objects, groups: g.groups.map(withBounds) });
         const tree = treeOut();
-        return { objects: [...objects].map(([n, m]) => ({ ...summary(n, m), ...(groups.has(n) ? { group: groups.get(n) } : {}) })), ...(tree.length ? { groups: tree.map(withBounds) } : {}), scene: objects.size ? extent(combined().mesh) : null };
+        const people = [...new Map([...figures].map(([, f]) => [f.name, f])).values()].map((f) => { const own = [...figures].filter(([, q]) => q.name === f.name).map(([n]) => n); return { name: f.name, class: f.class, parts: own.length, group: groups.get(own[0]), ...extent(merge(...own.map((n) => objects.get(n)))) }; });
+        return { objects: [...objects].filter(([n]) => !figures.has(n)).map(([n, m]) => ({ ...summary(n, m), ...(groups.has(n) ? { group: groups.get(n) } : {}) })), ...(people.length ? { characters: people } : {}), ...(tree.length ? { groups: tree.map(withBounds) } : {}), scene: objects.size ? extent(combined().mesh) : null };
       },
     },
     {
@@ -1619,7 +1637,7 @@ export const createScene = () => {
         objects.clear();
         groups.clear();
         assets.clear();
-        modulars.clear();
+        figures.clear();
         protos.clear();
         instances.clear();
         for (const [k, v] of nextProtos) protos.set(k, v);
@@ -1627,7 +1645,7 @@ export const createScene = () => {
         for (const [k, v] of next) objects.set(k, v);
         for (const o of parsed.objects) if (typeof o.group === 'string' && o.group) groups.set(o.name, o.group);
         for (const o of parsed.objects) if (assetOf(o.asset)) assets.set(o.name, assetOf(o.asset));
-        for (const o of parsed.objects) if (o.modular?.spec && typeof o.modular.spec === 'object') modulars.set(o.name, { spec: { ...o.modular.spec }, name: String(o.modular.name ?? groupLeaf(o.group) ?? o.name) });
+        for (const o of parsed.objects) if (typeof o.figure?.class === 'string') figures.set(o.name, { class: o.figure.class, name: String(o.figure.name ?? groupLeaf(o.group) ?? o.name) });
         joints = Array.isArray(parsed.joints) ? parsed.joints.filter((j) => j && objects.has(j.a) && objects.has(j.b)) : [];
         sceneView = parsed.view && typeof parsed.view === 'object' && !Array.isArray(parsed.view) ? JSON.parse(JSON.stringify(parsed.view)) : null;
         const vs = parsed.vvSketch;

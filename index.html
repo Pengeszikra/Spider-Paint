@@ -202,6 +202,11 @@
     #charPanel #charName { flex: 1; min-width: 90px; }
     #charPanel #charLib { max-width: 140px; }
     #charControls { display: grid; gap: 8px; }
+    #charWords { flex: none; width: 100%; height: 88px; box-sizing: border-box; resize: vertical; background: #16181a; color: #e8e8e8; border: 1px solid #2a2d31; border-radius: 6px; padding: 6px 8px; font: 12px/1.45 var(--font-mono); }
+    #charControls .pair { display: flex; gap: 6px; align-items: center; min-width: 0; }
+    #charControls .pair select { flex: 1; min-width: 0; }
+    #charControls .pair input[type=range] { flex: 1; min-width: 0; margin: 0; accent-color: var(--teal); }
+    #charControls .pair input[type=color] { width: 30px; height: 26px; flex: none; padding: 0; border: 1px solid #2a2d31; border-radius: 6px; background: none; }
     #charControls .cgroup, #svgPanel .cgroup { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 10px; align-items: center; padding: 0; border: 0; border-radius: 0; }
     #charControls .cgroup > b::first-letter, #svgPanel .cgroup > b::first-letter, #charControls .lab::first-letter, #svgPanel .lab::first-letter { text-transform: uppercase; }
     #charControls .cgroup > b, #svgPanel .cgroup > b { grid-column: 1 / -1; margin-top: 10px; color: #f2f2f2; font: 600 16px/1 var(--font-mono); letter-spacing: 0.02em; text-transform: none; }
@@ -1028,9 +1033,10 @@
   <aside id="charPanel" class="side wide" hidden aria-label="Characters">
     <div class="sidehead"><b>Character</b><button id="charClose" type="button" class="slate" aria-label="Close">✕</button></div>
     <!-- the actions first: place, take back, apply (the preview and the choices follow) -->
-    <div class="crow"><button id="charPlace" type="button" class="red" title="Put the character down at the cross, facing you (one undo step): a group of instances of the library's modules">place</button><button id="charPick" type="button" class="slate" title="Take the placed character under the cross (or the target) back into the panel">edit selected</button><button id="charApply" type="button" class="cream" disabled>apply to selected</button></div>
+    <div class="crow"><button id="charPlace" type="button" class="red" title="Put the character down at the cross, facing you (one undo step): a group, one object per part">place</button><button id="charPick" type="button" class="slate" title="Take the placed character under the cross (or the target) back into the panel">edit selected</button><button id="charApply" type="button" class="cream" disabled>apply to selected</button></div>
     <div id="charView" title="Drag: turn the figure round"></div>
-    <div class="crow"><button type="button" id="charRandom" class="teal" title="Another character: every part and colour chosen at random (humans stay human, robots robot)">random</button><button type="button" id="charDesigner" class="slate" title="The modular character designer page (src/modular-characters/): every module, the line-up, the face and exploded views">designer ↗</button></div>
+    <div class="crow"><button type="button" id="charRandom" class="teal" title="Another character: body, face, clothes and pose chosen at random, so that they belong together">random</button><button type="button" id="charDesigner" class="slate" title="The generator's own page (src/figures/) with this character: every slider, crowds, the body types">designer ↗</button></div>
+    <textarea id="charWords" rows="4" spellcheck="false" autocapitalize="off" aria-label="The character in words" title="The character in words, thing-value: burly bomber-olive jeans hair-short pose-crossed. Type and it follows; add_character takes the same line"></textarea>
     <div id="charControls"></div>
     <div class="crow"><input id="charName" type="text" placeholder="name" maxlength="40" spellcheck="false" autocapitalize="off" aria-label="Character name"><button id="charSave" type="button" class="cream" title="Save this selection under the name (this browser)">save</button><select id="charLib" aria-label="Saved characters"></select><button id="charForget" type="button" class="slate" title="Forget the saved character of this name">forget</button></div>
     <p id="charNote" class="note"></p>
@@ -6973,7 +6979,7 @@
       const madeIds = new Map(); // name -> id of the objects made by this load (for the joints)
       loaderStep(`building ${raw.length} objects`);
       await frameDrawn();
-      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.fixed ? { fixed: true } : {}), ...(o.planet ? { planet: true } : {}), ...(o.origin ? { origin: o.origin } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
+      const objects = raw.map((o) => (o.proto ? { name: o.name, inst: { ...o, key: o.proto, proto: prototypes[o.proto] }, ...(o.group ? { group: o.group } : {}), ...(o.figure ? { figure: o.figure } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.fixed ? { fixed: true } : {}), ...(o.planet ? { planet: true } : {}), ...(o.origin ? { origin: o.origin } : {}), mesh: instantiate(prototypes[o.proto].lods.at(-1), placement(o)), ...(o.pickable === false ? { pickable: false } : {}) } : o));
       // a scene may bring its own materials; the ones the palette lacks are added (and saved with a db)
       for (const m of extra ?? []) {
         if (materials.some((x) => x.name === m.name)) continue;
@@ -7003,7 +7009,7 @@
         if (o.planet) it.planet = true;
         if (Array.isArray(o.wire) && o.wire.length) it.wire = o.wire.map((w) => [...w]); // (its lines: saved, and read back)
         if (o.skyLine) it.skyLine = o.skyLine;
-        if (o.modular) it.modular = o.modular; // a member of a modular character (the character panel)
+        if (typeof o.figure?.class === 'string') it.figure = o.figure; // a part of a character (the character panel)
         if (o.asset) it.asset = o.asset; // an imported model's source, author and licence (/import)
         if (Array.isArray(o.origin?.at) && Array.isArray(o.origin?.up)) it.origin = { at: [o.origin.at[0] + dx, o.origin.at[1], o.origin.at[2]], up: [...o.origin.up], ...(Array.isArray(o.origin.x) ? { x: [...o.origin.x] } : {}) }; // (its origin: where it stands)
         return made;
@@ -7752,7 +7758,7 @@
       const o = lockedObject() ?? hitObj();
       if (!o || o.temp) return void (useBrush(null), noteObj('M: the prism again'));
       if (o.planet || /^(Globe|Flat Earth|Cube)$/.test(o.name ?? '')) return void noteObj(`${o.name}: a planet base is not taken (Shift+M on another model)`);
-      const ms = o.modular ? [o] : unitOf(o); // (a group is taken whole: put down, it is a group of its own again)
+      const ms = o.figure ? [o] : unitOf(o); // (a group is taken whole: put down, it is a group of its own again)
       const src = ms.length > 1 ? groupObj(ms) : o;
       // its origin; a model without one gets it now: the middle of its bottom on the side toward the planet's centre (the nearest
       // planet base; with none, down), its up away from that centre
@@ -7776,7 +7782,7 @@
         b.mesh = { ...b.mesh, positions: b.mesh.positions.map(toY) };
         if (b.parts) b.parts = b.parts.map((q) => ({ ...q, mesh: { ...q.mesh, positions: q.mesh.positions.map(toY) } }));
       }
-      if (ms.length === 1 && !o.modular && o.text === undefined && !o.wire?.length) {
+      if (ms.length === 1 && !o.figure && o.text === undefined && !o.wire?.length) {
         // one prototype (the model as it stands, its foot at the origin): the copies are instances of it, and so is the model itself
         b.inst = { key: `${b.name}~${shortId()}`, proto: { halo: false, lods: [b.mesh] }, at: [0, 0, 0], scale: 1, rot: [0, 0], level: 0 };
         const fit = fitInst(b.inst, o.mesh);
@@ -9722,7 +9728,7 @@
     const showPose = (pose) => {
       const p = posing;
       p.pose = pose;
-      const bent = (p.bent = p.turn ? mc.compose.turnedPose(pose, p.turn) : pose); // (a turned modular character: the pose seen from it)
+      const bent = (p.bent = p.turn ? mc.turnedPose(pose, p.turn) : pose); // (a turned character: the pose seen from it)
       p.lift = poseLift(p.bind, p.rig, bent); // the feet stay on the floor the figure stands on
       p.bones = boneMatrices(p.rig, bent, { move: [0, p.lift, 0] });
       p.joints = posedJoints(p.rig, bent, { move: [0, p.lift, 0] });
@@ -9762,20 +9768,21 @@
       const body = pointedObject();
       if (!body) return hintPose('J poses a figure: put the cross on it, or target it (T), first');
       let objs, rig, turn = 0;
-      if (body.modular) {
-        // a modular character (the character panel): the library's skeleton for its body, its members as the meshes
+      if (body.figure) {
+        // a character of the panel: the generator knows its skeleton and which bones every point follows
         if (!mc) {
-          hintPose('J: loading the modular character library…');
+          hintPose('J: loading the character generator…');
           return void mcReady().then(() => enterPose()).catch((e) => hintPose(`J: ${e.message}`));
         }
-        const members = charMembers(body.modular.name);
+        const members = charMembers(body.figure.name);
         if (!members.every((o) => o.inst)) return hintPose('J: this character was posed or edited since it was made: apply it in the character panel (char) first, then J');
         try {
-          const fr = charFrame(members);
-          const sc = mc.compose.characterScene(mc.lib, body.modular.spec, { at: fr.at, yaw: fr.yaw, scale: fr.scale });
-          objs = sc.objects.map((o) => members.find((m) => m.inst.key === o.proto));
-          if (objs.some((o) => !o) || objs.length !== members.length) throw new Error('its parts do not match its selection');
-          ({ turn, ...rig } = mc.compose.characterRig(mc.lib, sc));
+          const { parts, fig } = mc.figurePrototypes(mc.figureOf(body.figure.class));
+          const placed = mc.placedRig(fig, charFrame(members));
+          objs = parts.map((q) => members.find((m) => m.inst.key === q.key));
+          if (objs.some((o) => !o) || objs.length !== members.length) throw new Error('its parts do not match its words');
+          turn = placed.turn;
+          rig = { joints: placed.joints, skin: parts.map((q) => placed.skin[q.name]) };
         } catch (err) {
           return hintPose(`J: ${String(err?.message ?? err)}`);
         }
@@ -9850,39 +9857,46 @@
     // a point turned about y by `yaw` and scaled by `s` (round the origin)
     const yawTurn = (p, yaw, s = 1) => [s * (p[0] * Math.cos(yaw) + p[2] * Math.sin(yaw)), s * p[1], s * (-p[0] * Math.sin(yaw) + p[2] * Math.cos(yaw))];
 
-    // ---- the character panel: modular characters (src/modular-characters/: library.json + compose.mjs). A character is a
-    // selection: one module per part slot (body, head, face, hair, accessory, top, bottom, shoes) and one colour set per colour
-    // slot (skin, hair colour, outfit). Placed, it is a GROUP of INSTANCES of the library's prototypes: one object per module,
-    // grouped under the character's name, so a crowd shares a few meshes. G / R / S / G G keep them instances (fitInst) and a
-    // save writes them as prototypes. Every member carries `modular`: { spec, name } (saved too), read back by edit selected.
+    // ---- the character panel: people made by the figure generator (src/figures/). A character is a line of words ("burly
+    // bomber-olive jeans pose-crossed", words.mjs), the same line add_character takes; the controls are the usual words of it.
+    // Placed, it is a GROUP of INSTANCES, one object per part, grouped under the character's name, so two of the same share their
+    // shapes. G / R / S / G G keep them instances (fitInst) and a save writes them as prototypes. Every part carries
+    // `figure`: { class, name } (saved too), read back by edit selected.
     const charPanelEl = document.getElementById('charPanel');
     const charViewEl = document.getElementById('charView');
     const charNoteEl = document.getElementById('charNote');
     const charControls = document.getElementById('charControls');
-    const MC_BASE = './src/modular-characters/';
-    const MC_LIB_KEY = 'spider-modular-characters';
-    const MC_GROUPS = [['figure', [['body', 'body'], ['head', 'head'], ['face', 'face']]], ['hair', [['hair', 'style'], ['hairColor', 'colour'], ['accessory', 'extra']]], ['clothes', [['top', 'top'], ['bottom', 'bottom'], ['shoes', 'shoes'], ['outfit', 'colours']]], ['skin', [['skin', 'skin']]]];
-    let mc = null; // { lib, compose } once loaded
+    const charWordsEl = document.getElementById('charWords');
+    const MC_LIB_KEY = 'spider-figures';
+    // the controls: [label, field of the spec with a list of options, its colour] or [label, a slider's place in the spec, its ends]
+    const MC_GROUPS = [
+      ['figure', [['body', 'type'], ['height', 'shape.height', -1, 1], ['weight', 'shape.weight', -1, 1], ['muscle', 'shape.muscle', -1, 1], ['man … woman', 'femme', 0, 1], ['skin', null, 'skin']]],
+      ['head', [['hair', 'hair', 'hair'], ['beard', 'facial'], ['glasses', 'glasses'], ['hat', 'hat', 'hat']]],
+      ['clothes', [['top', 'top', 'top'], ['over it', 'outer', 'outer'], ['bottom', 'bottom', 'bottom'], ['shoes', 'shoes', 'shoes'], ['carries', 'prop', 'bag'], ['pattern', 'pattern', 'accent']]],
+      ['pose', [['pose', 'pose'], ['seated', 'seated']]],
+    ];
+    let mc = null; // the generator's functions, once loaded
     let mcLoad = null;
     let charSpec = null;
-    const charView = { yaw: -0.4, pitch: 0.08, drag: null };
+    const charView = { yaw: 0.4, pitch: 0.08, drag: null };
     let charTarget = null; // the placed character being edited (its group name)
     const charNote = (t) => (charNoteEl.textContent = t);
     const mcReady = () =>
-      (mcLoad ??= Promise.all([import(MC_BASE + 'compose.mjs'), fetch(MC_BASE + 'library.json').then((r) => (r.ok ? r.json() : Promise.reject(Error(`library.json: HTTP ${r.status}`))))])
-        .then(([compose, lib]) => {
-          mc = { compose, lib };
-          charSpec ??= { ...lib.defaults };
+      (mcLoad ??= Promise.all([import('./src/figures/words.mjs'), import('./src/figures/figure.mjs'), import('./src/figures/rig.mjs')])
+        .then(([words, figure, rig]) => {
+          mc = { figureOf: words.figureOf, wordsOf: words.wordsOf, cast: words.CAST, randomFigure: figure.randomFigure, figurePrototypes: figure.figurePrototypes, options: figure.OPTIONS, types: figure.TYPES, placedRig: rig.placedRig, turnedPose: rig.turnedPose };
+          charSpec ??= mc.figureOf('like-moustached-man');
           return mc;
         })
         .catch((e) => {
           mcLoad = null;
           throw e;
         }));
-    // the library's materials go into the palette when missing (a palette edit restyles every character made of them)
-    const mcMats = () => {
+    const mcSpec = (v) => (typeof v === 'string' ? mc.figureOf(v) : v);
+    // the figure's materials go into the palette when missing (a palette edit restyles everyone made of them)
+    const mcMats = (palette) => {
       let added = false;
-      for (const m of mc.lib.palette) {
+      for (const m of palette) {
         if (materials.some((x) => x.name === m.name)) continue;
         materials.push({ ...m });
         saveMaterial(materials[materials.length - 1]);
@@ -9891,16 +9905,22 @@
       if (added) syncPalette();
     };
     const mcBuild = () => {
-      const { lib } = mc;
-      charControls.innerHTML = MC_GROUPS.map(([title, slots]) => `<div class="cgroup"><b>${title}</b>${slots.map(([key, label]) => `<span class="lab">${label}</span><select data-key="${key}">${lib.options[key].map((o) => `<option value="${o.id}">${o.label ?? o.id}</option>`).join('')}</select>`).join('')}</div>`).join('');
+      const said = (o) => String(o).replace(/-/g, ' ');
+      const row = ([label, key, a, b]) => {
+        if (typeof b === 'number') return `<span class="lab">${label}</span><span class="pair"><input type="range" data-key="${key}" min="${a}" max="${b}" step="0.01" aria-label="${label}"></span>`;
+        const list = key === 'seated' ? '<input type="checkbox" data-key="seated" aria-label="seated">' : key ? `<select data-key="${key}" aria-label="${label}">${mc.options[key].map((o) => `<option value="${o}">${key === 'type' ? mc.types[o].label.toLowerCase() : said(o)}</option>`).join('')}</select>` : '';
+        return `<span class="lab">${label}</span><span class="pair">${list}${a ? `<input type="color" data-key="colors.${a}" aria-label="${label}: colour">` : ''}</span>`;
+      };
+      charControls.innerHTML = MC_GROUPS.map(([title, rows]) => `<div class="cgroup"><b>${title}</b>${rows.map(row).join('')}</div>`).join('');
     };
-    const charToControls = () => {
-      for (const sel of charControls.querySelectorAll('select[data-key]')) sel.value = charSpec[sel.dataset.key];
-    };
-    // the selection as one mesh (the preview), standing at the origin
-    const mcMesh = (spec, place = {}) => {
-      const sc = mc.compose.characterScene(mc.lib, spec, place);
-      return { sc, mesh: merge(...sc.objects.map((o) => instantiate(sc.prototypes[o.proto].lods[0], placement(o)))) };
+    const charToControls = (typed = false) => {
+      for (const el of charControls.querySelectorAll('[data-key]')) {
+        const [k, sub] = el.dataset.key.split('.');
+        const v = sub ? charSpec[k][sub] : charSpec[k];
+        if (el.type === 'checkbox') el.checked = Boolean(v);
+        else el.value = v ?? (k === 'femme' ? mc.types[charSpec.type].face : 0);
+      }
+      if (!typed) charWordsEl.value = mc.wordsOf(charSpec);
     };
     const charGl = { canvas: document.createElement('canvas'), gl: null, tried: false };
     const charGlReady = () => {
@@ -9912,42 +9932,60 @@
     };
     const charShow = () => {
       if (charPanelEl.hidden || !mc || !charSpec) return;
-      let mesh;
+      let made;
       try {
-        mesh = mcMesh(charSpec).mesh;
+        made = mc.figurePrototypes(charSpec);
       } catch (e) {
         return charNote(e.message);
       }
-      const H = mc.lib.reference.height;
+      const mesh = merge(...made.parts.map((q) => q.mesh));
+      const palette = Object.fromEntries(made.palette.map((m) => [m.name, paletteMap[m.name] ?? m]));
+      const H = made.height;
       const size = Math.round(Math.max(200, Math.min(charViewEl.clientWidth || 380, charViewEl.clientHeight || 340)));
       const view = orbitView({ yaw: charView.yaw, pitch: charView.pitch });
       const charFit = { center: [0, H * 0.5, 0], radius: H * 0.52 };
       const g = charGlReady();
       if (g) {
-        g.render(mesh, view, { size, palette: paletteMap, studio: true, background: [0.106, 0.11, 0.09], fit: charFit });
+        g.render(mesh, view, { size, palette, studio: true, background: [0.106, 0.11, 0.09], fit: charFit });
         charGl.canvas.style.width = charGl.canvas.style.height = `${size}px`;
         if (charGl.canvas.parentNode !== charViewEl) charViewEl.replaceChildren(charGl.canvas);
-      } else charViewEl.innerHTML = renderView(mesh, view, { palette: paletteMap, points: false, occlude: true, stroke: 'none', background: '#1b1c17', size, fit: charFit });
+      } else charViewEl.innerHTML = renderView(mesh, view, { palette, points: false, occlude: true, stroke: 'none', background: '#1b1c17', size, fit: charFit });
       const target = charTarget && charMembers(charTarget).length;
       document.getElementById('charApply').disabled = !target;
       document.getElementById('charApply').textContent = target ? `apply to ${charTarget}` : 'apply to selected';
     };
-    const charChoose = (spec) => {
-      charSpec = mc.compose.selectionOf(mc.lib, spec);
-      charToControls();
+    const charChoose = (spec, typed = false) => {
+      charSpec = mcSpec(spec);
+      charToControls(typed);
       charShow();
     };
     charControls.addEventListener('input', (e) => {
-      const k = e.target.dataset.key;
-      if (k && mc) charChoose({ ...charSpec, [k]: e.target.value });
+      const el = e.target;
+      if (!el.dataset.key || !mc) return;
+      const [k, sub] = el.dataset.key.split('.');
+      const v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
+      charNote('');
+      charChoose({ ...charSpec, [k]: sub ? { ...charSpec[k], [sub]: v } : v });
     });
-    // random: every slot at random, humans with human parts and robots with robot parts (the library's options name them robot-…)
+    // the words, as they are typed: a line that is not right yet leaves the figure as it is and says what is wrong
+    charWordsEl.addEventListener('input', () => {
+      if (!mc) return;
+      try {
+        charChoose(charWordsEl.value, true);
+        charNote('');
+      } catch (e) {
+        charNote(e.message);
+      }
+    });
+    charWordsEl.addEventListener('change', () => mc && !charNoteEl.textContent && charToControls());
+    // random: another person, whose parts belong together
     document.getElementById('charRandom').addEventListener('click', () => {
       if (!mc) return;
-      charChoose(mc.compose.randomSelection(mc.lib));
+      charChoose(mc.randomFigure(Math.floor(Math.random() * 1e6)));
+      charNote('');
       charNameEl.value = '';
     });
-    document.getElementById('charDesigner').addEventListener('click', () => window.open(MC_BASE, '_blank', 'noopener'));
+    document.getElementById('charDesigner').addEventListener('click', () => window.open(`./src/figures/index.html${mc && charSpec ? `#${encodeURIComponent(mc.wordsOf(charSpec))}` : ''}`, '_blank', 'noopener'));
     charViewEl.addEventListener('pointerdown', (e) => ((charView.drag = { x: e.clientX, y: e.clientY, yaw: charView.yaw, pitch: charView.pitch }), charViewEl.setPointerCapture(e.pointerId)));
     charViewEl.addEventListener('pointermove', (e) => {
       const d = charView.drag;
@@ -9957,7 +9995,7 @@
       charShow();
     });
     charViewEl.addEventListener('pointerup', () => (charView.drag = null));
-    // the library: named selections in this browser
+    // the library: named characters (their words) in this browser
     const charLib = () => {
       try {
         return JSON.parse(localStorage.getItem(MC_LIB_KEY) ?? '{}') ?? {};
@@ -9975,7 +10013,7 @@
       if (!charSpec) return;
       const name = charNameEl.value.trim() || `character-${shortId()}`;
       const lib = charLib();
-      lib[name] = { spec: charSpec };
+      lib[name] = { class: mc.wordsOf(charSpec) };
       try {
         localStorage.setItem(MC_LIB_KEY, JSON.stringify(lib));
         charNameEl.value = name;
@@ -9987,9 +10025,9 @@
     });
     charLibEl.addEventListener('change', () => {
       const rec = charLib()[charLibEl.value];
-      if (!rec?.spec || !mc) return;
+      if (!rec?.class || !mc) return;
       try {
-        charChoose(rec.spec);
+        charChoose(rec.class);
         charNameEl.value = charLibEl.value;
         charNote(`opened “${charLibEl.value}”`);
       } catch (e) {
@@ -10007,20 +10045,22 @@
       charNote(`forgot “${name}”`);
     });
     // the members of a placed character (its group); the frame (foot, yaw, size) of a placed character, from its body instance
-    // (a character is known by modular.name: its `group` may be a Ctrl+G group it was put in with other things)
-    const charMembers = (group) => allObjects().filter((o) => o.modular?.name === group);
+    // (a character is known by figure.name: its `group` may be a Ctrl+G group it was put in with other things)
+    const charMembers = (group) => allObjects().filter((o) => o.figure?.name === group);
     const charFrame = (members) => {
       const i = members.find((o) => o.inst)?.inst;
-      if (i) return { at: [...i.at], yaw: i.rot?.[1] ?? 0, scale: i.scale };
-      return { at: baseCentre(merge(...members.map((o) => o.mesh))), yaw: 0, scale: 1 };
+      if (i) return { at: [...i.at], yaw: i.rot?.[1] ?? 0, tilt: i.rot?.[0] ?? 0, scale: i.scale };
+      return { at: baseCentre(merge(...members.map((o) => o.mesh))), yaw: 0, tilt: 0, scale: 1 };
     };
-    // the objects of a character: one instance per module, grouped under `group` (no undo step of its own: in asOneStep)
+    // the objects of a character: one instance per part, grouped under `group` (no undo step of its own: in asOneStep)
     const mcCreate = (spec, group, frame, under = scope) => {
-      mcMats();
-      const sc = mc.compose.characterScene(mc.lib, spec, { at: frame.at.map((v) => +v.toFixed(5)), yaw: +frame.yaw.toFixed(5), scale: frame.scale });
-      return sc.objects.map((o) => {
-        const made = create(`${group}.${o.name.split('/')[1]}`, instantiate(sc.prototypes[o.proto].lods[0], placement(o)));
-        Object.assign(live(made) ?? made, { group: groupJoin([...under, group]), modular: { spec: sc.metadata.modularCharacter.spec, name: group }, inst: { ...o, key: o.proto, proto: sc.prototypes[o.proto], level: 0 } });
+      const words = mc.wordsOf(mcSpec(spec));
+      const { parts, palette } = mc.figurePrototypes(mc.figureOf(words)); // (from the words: the same line has the same shapes)
+      mcMats(palette);
+      const at = { at: frame.at.map((v) => +v.toFixed(5)), scale: frame.scale, rot: [frame.tilt ?? 0, +frame.yaw.toFixed(5)] };
+      return parts.map((q) => {
+        const made = create(`${group}.${q.name}`, instantiate(q.mesh, at));
+        Object.assign(live(made) ?? made, { group: groupJoin([...under, group]), figure: { class: words, name: group }, inst: { ...at, at: [...at.at], rot: [...at.rot], key: q.key, proto: { halo: false, lods: [q.mesh] }, level: 0 } });
         return live(made) ?? made;
       });
     };
@@ -10042,7 +10082,7 @@
       const eye = eyeNow();
       const face = yaw ?? Math.atan2(eye[0] - foot[0], eye[2] - foot[2]);
       const group = name ?? charGroupName();
-      const members = asOneStep(() => mcCreate(mc.compose.selectionOf(mc.lib, spec), group, { at: foot, yaw: face, scale: 1 }));
+      const members = asOneStep(() => mcCreate(spec, group, { at: foot, yaw: face, scale: 1 }));
       redraw();
       charTarget = group;
       charShow();
@@ -10065,7 +10105,7 @@
     document.getElementById('charPlace').addEventListener('click', () => {
       if (!mc || !charSpec) return;
       const { group, members } = placeCharacter(charSpec, charFoot());
-      if (!gcam) return charNote(`placed ${group} (${members.length} instances) · U takes it back`);
+      if (!gcam) return charNote(`placed ${group} (${members.length} parts) · U takes it back`);
       const g = groupObj(members);
       const foot = baseCentre(g.mesh);
       startPlace(g, { foot, n: [0, 1, 0], dist: Math.max(0.05, Math.hypot(...vsub(foot, gcam.eye))), created: true });
@@ -10074,10 +10114,10 @@
     });
     // edit a placed one: its selection into the panel; apply: that character is rebuilt in place (one undo step)
     const charEditPlaced = (o = pointedObject()) => {
-      if (!o?.modular) return charNote('put the cross on a placed character (or target it, T), then edit');
-      charTarget = o.modular.name;
+      if (!o?.figure) return charNote('put the cross on a placed character (or target it, T), then edit');
+      charTarget = o.figure.name;
       try {
-        charChoose(o.modular.spec);
+        charChoose(o.figure.class);
       } catch (e) {
         return charNote(e.message);
       }
@@ -10095,7 +10135,7 @@
           erase(o);
           history.push(() => has(o) || restore(o));
         }
-        mcCreate(mc.compose.selectionOf(mc.lib, spec), group, frame, under);
+        mcCreate(spec, group, frame, under);
       });
       redraw();
       return true;
@@ -10107,18 +10147,17 @@
       openSide(charPanelEl);
       if (charPanelEl.hidden) return;
       charLibShow();
-      charNote(mc ? '' : 'loading the modular character library…');
+      charNote(mc ? '' : 'loading the character generator…');
       mcReady()
         .then(() => {
           if (!charControls.children.length) mcBuild();
-          mcMats();
           const o = pointedObject();
-          if (o?.modular && o.modular.name !== charTarget) charEditPlaced(o);
+          if (o?.figure && o.figure.name !== charTarget) charEditPlaced(o);
           else charNote('');
           charToControls();
           requestAnimationFrame(charShow);
         })
-        .catch((e) => charNote(`no modular character library here (${e.message})`));
+        .catch((e) => charNote(`no character generator here (${e.message})`));
     };
     document.getElementById('charClose').addEventListener('click', () => closeSide());
     // G outside edit mode: grab the target (T) or the object under the cross, whole. Ctrl+D: a copy (a new model, not an instance) that is
@@ -10298,11 +10337,11 @@
         if (group) c.group = group;
         else delete c.group;
         if (src.text !== undefined) Object.assign(c, { text: src.text, textFrame: structuredClone(src.textFrame) }); // a copy of a text model is a text model
-        if (src.modular && src.inst) c.inst = { ...src.inst }; // (a character's module: the library's prototype)
+        if (src.figure && src.inst) c.inst = { ...src.inst }; // (a character's part: the same prototype)
         else instCopyOf(src, c); // (an instance of the same prototype; the source becomes one too)
         if (src.origin) c.origin = structuredClone(src.origin);
         if (src.asset) c.asset = src.asset;
-        if (src.modular && k && inGroup(src.group, k)) c.modular = { ...src.modular, name: groupLeaf(group) === leafNow && src.modular.name === leaf ? leafNow : src.modular.name };
+        if (src.figure && k && inGroup(src.group, k)) c.figure = { ...src.figure, name: groupLeaf(group) === leafNow && src.figure.name === leaf ? leafNow : src.figure.name };
         if (c.host) save(c, () => col.doc(c.id).set(docOf(c)));
         return c;
       });
@@ -10389,7 +10428,7 @@
     // A copy is an instance: the copy and its source share one prototype (the source becomes an instance too, if it was not one).
     // Moved, turned about up or sized it stays an instance; its mesh edited (Q, painting, a tilt) it becomes a model of its own.
     const instCopyOf = (src, copy) => {
-      if (!src || !copy || src.modular || src.text !== undefined || src.wire?.length || src.temp) return;
+      if (!src || !copy || src.figure || src.text !== undefined || src.wire?.length || src.temp) return;
       if (!src.inst) {
         const base = baseCentre(src.mesh);
         const inst = { key: `${src.name.replace(/-[a-z0-9]{4}$/, '')}~${shortId()}`, proto: { halo: false, lods: [shifted(src.mesh, base.map((c) => -c))] }, at: base, scale: 1, rot: [0, 0], level: 0 };
@@ -11431,18 +11470,18 @@
       const ids = carriedBy(objs.map((o) => o.id), linkedNow(), js);
       return ids.map((id) => allObjects().find((o) => o.id === id)).filter(Boolean);
     };
-    // the tree changes: [[object, its new `group`, its `modular` from now on]]; one undo step
+    // the tree changes: [[object, its new `group`, its `figure` from now on]]; one undo step
     const setGroups = (pairs) => {
       const put = (o, g, mod) => {
         const x = live(o);
         if (!x) return;
         if (g) x.group = g;
         else delete x.group;
-        if (mod) x.modular = mod;
-        else delete x.modular;
+        if (mod) x.figure = mod;
+        else delete x.figure;
         if (x.host) save(x, () => col.doc(x.id).set(docOf(x)));
       };
-      const before = pairs.map(([o]) => [o, o.group, o.modular]);
+      const before = pairs.map(([o]) => [o, o.group, o.figure]);
       history.push(() => (before.forEach(([o, g, mod]) => put(o, g, mod)), rebuild(), redraw()));
       pairs.forEach(([o, g, mod]) => put(o, g, mod));
       rebuild();
@@ -11453,7 +11492,7 @@
       const units = new Set(list.map((o) => unitPath(o) ?? o.id));
       if (units.size < 2) return sceneNote('Ctrl+G: select at least two things with B first (objects or groups)');
       const g = freshGroup(groupNames(allObjects().map((o) => o.group)));
-      setGroups(list.map((o) => [o, groupInto(o.group, scope, g), o.modular]));
+      setGroups(list.map((o) => [o, groupInto(o.group, scope, g), o.figure]));
       picked = list.map((o) => o.id);
       noteObj(`${g}: ${units.size} things are one group (G takes it, Q or a double click goes inside) · Ctrl+Shift+G ungroups`);
       redraw();
@@ -11464,10 +11503,10 @@
       const from = pickedObjs().length ? pickedObjs() : [pointedObject()].filter(Boolean);
       const all = [...new Set(from.map(unitPath).filter(Boolean))];
       // a character is not taken apart (it keeps its identity): Q goes inside it instead
-      const isChar = (k) => allObjects().some((x) => x.modular?.name === groupLeaf(k) && inGroup(x.group, k));
+      const isChar = (k) => allObjects().some((x) => x.figure?.name === groupLeaf(k) && inGroup(x.group, k));
       const paths = all.filter((k) => !isChar(k));
       if (!paths.length) return sceneNote(all.length ? 'Ctrl+Shift+G: a character is not taken apart (Q goes inside it)' : 'Ctrl+Shift+G: no group in the selection or under the cross');
-      const pairs = paths.flatMap((k) => allObjects().filter((x) => inGroup(x.group, k)).map((x) => [x, groupWithout(x.group, k), x.modular]));
+      const pairs = paths.flatMap((k) => allObjects().filter((x) => inGroup(x.group, k)).map((x) => [x, groupWithout(x.group, k), x.figure]));
       setGroups(pairs);
       picked = [];
       noteObj(`ungrouped ${paths.map(groupLeaf).join(', ')}: ${new Set(pairs.map(([o]) => unitPath(live(o) ?? o) ?? o.id)).size} things are on their own again`);
@@ -11886,7 +11925,7 @@
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">Zz</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">Enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
-      <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="G: the gizmo on the object under the cross (with its group); again: off · G G on the keyboard: the free move (the model follows the pointer)">G</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" " title="Space: speed zero; twice quickly: the view level too (straight ahead, no pitch, no roll)">Spc</button><button type="button" class="lightkey" data-key="l" title="L: the light on / off">L</button><button type="button" class="edgekey" data-key="e" title="E: the edges on / off">E</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="charkey x" title="the character panel: build a figure from the modular library, place it (/characters)">Char</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete), Char (the character panel)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
+      <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="G: the gizmo on the object under the cross (with its group); again: off · G G on the keyboard: the free move (the model follows the pointer)">G</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" " title="Space: speed zero; twice quickly: the view level too (straight ahead, no pitch, no roll)">Spc</button><button type="button" class="lightkey" data-key="l" title="L: the light on / off">L</button><button type="button" class="edgekey" data-key="e" title="E: the edges on / off">E</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="charkey x" title="the character panel: a person in words or from the lists, place it (/characters)">Char</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete), Char (the character panel)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
@@ -14062,7 +14101,7 @@
       if (blade && gg.ids.includes(blade.id)) return void (e.key === 'Escape' ? (bladeOff(), noteObj('')) : ggOff()); // (Esc: the blade goes with its gizmo)
       ggOff();
     }, true);
-    // a random human (a modular character, never a robot) standing at `foot` on a surface whose up is `up`, facing the eye; the gizmo
+    // a random grown-up (a character of the panel) standing at `foot` on a surface whose up is `up`, facing the eye; the gizmo
     // goes on it (one undo step)
     const ggHuman = async (foot, up = [0, 1, 0]) => {
       try {
@@ -14070,7 +14109,7 @@
       } catch (e) {
         return noteObj(`characters: ${e.message}`);
       }
-      const spec = mc.compose.randomSelection(mc.lib, Math.random, false);
+      const spec = mc.randomFigure(Math.floor(Math.random() * 1e6), { age: 'adult' });
       const eye = eyeNow();
       const face = Math.atan2(eye[0] - foot[0], eye[2] - foot[2]);
       const group = `human-${shortId()}`;
@@ -14132,7 +14171,7 @@
         foot = s ? s.point : at;
         up = s ? s.normal : gg.n;
       }
-      if (ms.length > 1 && ms.every((m) => m.modular && m.modular.name === ms[0].modular.name)) return void (await ggHuman(foot, up)); // (a whole human, alone: another random one)
+      if (ms.length > 1 && ms.every((m) => m.figure && m.figure.name === ms[0].figure?.name)) return void (await ggHuman(foot, up)); // (a whole human, alone: another random one)
       const F = gg.F;
       const turn = turnBetween(gg.n, up);
       const move = (q) => vadd(foot, turn(vsub(q, F)));
@@ -14910,7 +14949,7 @@
         return { ...rest, name: o.name, proto: key };
       };
       const objects = allObjects().filter((o) => !o.temp).map((o) => {
-        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.modular ? { modular: o.modular } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.fixed ? { fixed: true } : {}), ...(o.planet ? { planet: true } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)), ...(o.origin.x ? { x: o.origin.x.map((v) => +v.toFixed(5)) } : {}) } } : {}) };
+        const extra = { ...(o.pickable === false ? { pickable: false } : {}), ...(o.group ? { group: o.group } : {}), ...(o.figure ? { figure: o.figure } : {}), ...(o.asset ? { asset: o.asset } : {}), ...(o.fixed ? { fixed: true } : {}), ...(o.planet ? { planet: true } : {}), ...(o.origin ? { origin: { at: o.origin.at.map((v) => +v.toFixed(5)), up: o.origin.up.map((v) => +v.toFixed(5)), ...(o.origin.x ? { x: o.origin.x.map((v) => +v.toFixed(5)) } : {}) } } : {}) };
         const inst = instOut(o);
         if (inst) return { ...inst, ...extra };
         return { name: o.name, mesh: o.mesh, ...(o.wire?.length ? { wire: o.wire } : {}), ...textPart(o), ...(o.skyLine ? { skyLine: o.skyLine } : {}), ...extra };
@@ -16490,14 +16529,16 @@
           startTextHere(words);
           return words ? `text: “${words}”` : '';
         } },
-        { names: ['characters', 'chars'], hint: 'the character panel: build a figure from the modular library (in the panel column; again: closed)', run: () => (openCharacters(), document.getElementById('charPanel').hidden ? 'the character panel: closed' : 'the character panel') },
-        { names: ['char', 'character'], hint: 'put a character down: random, or the one the panel shows', choices: () => [{ label: 'random', value: 'random', cat: 'a new one' }, { label: 'panel', value: 'panel', cat: 'the one set in the panel' }], bare: 'a random one', run: async (a) => {
+        { names: ['characters', 'chars'], hint: 'the character panel: a person in words or from the lists (in the panel column; again: closed)', run: () => (openCharacters(), document.getElementById('charPanel').hidden ? 'the character panel: closed' : 'the character panel') },
+        { names: ['char', 'character'], hint: 'put a character down: random, the one the panel shows, or one in words (/char burly hoodie-red-600 jeans)', free: true, choices: () => [{ label: 'random', value: 'random', cat: 'a new one' }, { label: 'panel', value: 'panel', cat: 'the one set in the panel' }, ...Object.keys(mc?.cast ?? {}).map((n) => ({ label: `like-${n}`, value: `like-${n}`, cat: 'a ready-made one' }))], bare: 'a random one', run: async (a) => {
           if (!charControls.children.length) {
             openCharacters();
             for (let i = 0; i < 100 && !charControls.children.length; i++) await new Promise((r) => setTimeout(r, 100));
-            if (!charControls.children.length) throw new Error('the character library did not load');
+            if (!charControls.children.length) throw new Error('the character generator did not load');
           }
-          if (a !== 'panel') click('charRandom');
+          const words = String(a ?? '').trim();
+          if (!words || words === 'random') click('charRandom');
+          else if (words !== 'panel') charChoose(words); // (a wrong word: its message)
           closeSide();
           click('charPlace');
           return 'character: a click stands it on a surface, Enter keeps it, Esc takes it away';
@@ -16642,20 +16683,20 @@
         demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button[data-i]')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none', stand: stay && { bySpot: stay.bySpot }, zoom: zoomGoal, yaw, pitch, roll, flash: Boolean(pinFlash), gliding: Boolean(travel?.spot), tour, fog: fogDist, bg: bgColor }), // (the transform running now: G G's free move is a grab)
         place: () => placing && { phase: placing.phase, steps: placing.steps.length, kind: xf?.kind, foot: placing.foot.map((v) => +v.toFixed(3)), n: placing.n.map((v) => +v.toFixed(3)), name: placing.name }, // like opening a scene file: its palette (screens, scene screens) comes too
         screens: () => ({ mode: ui.render.mode, gpu: Boolean(gpu), kind: ui.render.kind, iframes: screenFrames.size, spots: [...sceneSpots].map(([addr, s]) => ({ addr, ready: s.ready, error: s.error })) }),
-        // the character panel (modular characters): place(selection | example id, at, yaw, name) -> its group name, the placed
-        // ones, apply(group, selection), open; ready() loads the library
+        // the character panel: place(words | spec, at, yaw, name) -> its group name, the placed
+        // ones, apply(group, words | spec), open; ready() loads the generator
         ui: () => plain(ui), // the UI state (src/state.js)
         svg: { picture: (look) => svgPicture({ ...svgLook(), ...look }), gif: (o = {}) => gifOf({ kind: 'turntable', from: 0, to: 360, frames: 12, loop: true, seconds: 2, look: svgLook(), ...o }), lit: () => ({ ...svgLitCount }), cam: () => svgCam && { ...svgCam, gcam: gcam && { eye: gcam.eye, f: gcam.f, k: gcam.k, size: gcam.size } } },
         chars: {
-          ready: () => mcReady().then(() => mc.lib.examples.map((x) => x.id)),
-          place: async (spec, at = null, yaw = null, name = null) => { await mcReady(); const ex = typeof spec === 'string' ? mc.lib.examples.find((x) => x.id === spec) : null; return placeCharacter(ex ? ex.spec : spec ?? charSpec, at, yaw, name).group; },
-          list: () => [...new Set(allObjects().filter((o) => o.modular).map((o) => o.modular.name))].map((g) => { const m = charMembers(g); return { name: g, spec: m[0].modular.spec, frame: charFrame(m), members: m.length, instances: m.filter((o) => o.inst).length }; }),
+          ready: () => mcReady().then(() => Object.keys(mc.cast)),
+          place: async (spec, at = null, yaw = null, name = null) => { await mcReady(); return placeCharacter(spec ?? charSpec, at, yaw, name).group; },
+          list: () => [...new Set(allObjects().filter((o) => o.figure).map((o) => o.figure.name))].map((g) => { const m = charMembers(g); return { name: g, class: m[0].figure.class, frame: charFrame(m), members: m.length, instances: m.filter((o) => o.inst).length }; }),
           apply: async (group, spec) => (await mcReady(), charApplyTo(group, spec)),
           open: () => openCharacters(),
           // a rigid move of the whole character as G / R / S make it (through change()): its members stay instances
           move: (group, d = [0, 0, 0], yaw = 0, s = 1) => { const m = charMembers(group); if (!m.length) return null; const b = baseCentre(merge(...m.map((o) => o.mesh))); asOneStep(() => m.forEach((o) => { const before = o.mesh; change(o, { ...o.mesh, positions: o.mesh.positions.map((q) => yawTurn(vsub(q, b), yaw, s).map((c, i) => c + b[i] + d[i])) }); history.push(() => has(o) && change(o, before)); })); redraw(); return { frame: charFrame(charMembers(group)), instances: charMembers(group).filter((o) => o.inst).length }; },
-          target: (group) => { const o = charMembers(group).find((m) => m.inst?.key?.startsWith('body/')) ?? charMembers(group)[0]; locked = o?.id ?? null; redraw(); return o?.name ?? null; }, // as T on it
-          state: () => ({ spec: charSpec, target: charTarget, loaded: Boolean(mc) }),
+          target: (group) => { const o = charMembers(group).find((m) => m.name.endsWith('.top')) ?? charMembers(group)[0]; locked = o?.id ?? null; redraw(); return o?.name ?? null; }, // as T on it
+          state: () => ({ spec: charSpec, class: mc && charSpec ? mc.wordsOf(charSpec) : null, target: charTarget, loaded: Boolean(mc) }),
         },
         pose: () => (posing ? { name: posing.name, anim: posing.anim, objects: posing.objs.map((o) => o.name), joints: posing.joints, skinned: skinned(), rigPx: rigPixels(posing.joints), sceneFaces: scene.faces.length } : null),
         hint: () => poseHint,

@@ -37,7 +37,7 @@ Forget a scene saved here
 
 ### `/characters`
 
-The character panel (in the panel column): build a figure from the modular library, place it; again: closed
+The character panel (in the panel column): a person in words or from the lists, place it; again: closed
 
 ### `/svg [width]`, `/svg panel`
 
@@ -109,7 +109,7 @@ A shape of the chosen material floats at the cross: a click sticks it, Enter kee
 
 ### `/char [random · panel]`
 
-Put a character down (a random one, or the one the Characters panel shows)
+Put a character down: a random one, the one the Characters panel shows (`/char panel`), or one in words (`/char burly hoodie-red-600 jeans`)
 
 ### `/text [words]`
 
