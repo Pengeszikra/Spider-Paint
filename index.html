@@ -1316,12 +1316,13 @@
     // /api/version answers from the deployed package.json: Cloud Run (bin/cloud-run.mjs), the local server (bin/) or Vercel (api/version.mjs).
     let appVersionText = '';
     let logoVersion = ''; // the version under the logo (without the commit)
-    const versionFrom = (url) => fetch(url, { cache: 'no-store' }).then((response) => {
+    const versionJson = (response) => {
       if (!response.ok) throw new Error('Version endpoint: HTTP ' + response.status);
       return response.json();
-    });
-    versionFrom('/api/version')
-      .catch(() => versionFrom('./package.json')) // (a plain file server has no endpoint)
+    };
+    fetch('/api/version', { cache: 'no-store' })
+      .then(versionJson)
+      .catch(() => fetch('./package.json', { cache: 'no-store' }).then(versionJson)) // (a plain file server has no endpoint)
       .then(({ name, version: appVersion, display, gitHash }) => {
         if (name !== 'spider-paint' || !/^\d+\.\d+\.\d+$/.test(appVersion)) throw new Error('Invalid spider-paint version');
         const [yy, mm, packed] = appVersion.split('.').map(Number);
