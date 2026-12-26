@@ -680,6 +680,8 @@
     #gameHud .mid .x { display: none; } /* (the rarer keys: behind …, or out while they are in use) */
     #gameHud .mid.open .x, body.blading #gameHud .mid .bladekey, #gameHud .mid:has(.ggkey.on) .dkey { display: block; }
     #gameHud .mid.open .morekey { color: var(--teal); }
+    #gameHud .mid :is(.lightkey, .edgekey).on { transform: none; } /* (a switch that is on, not a key held down) */
+    #gameHud.editing .mid :is(.lightkey, .edgekey) { display: none; } /* (in the edit mode L is the loop and E the extrude) */
     #gameHud .mid .fold.bot { position: static; transform: none; width: 28px; min-width: 0; height: 32px; opacity: 0.7; }
     /* driving: the top of a see-through steering wheel above the round keys (it turns with the wheel), so the mode is plain to see */
     #gameHud .carwheel { display: none; position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + 52px); width: 300px; height: 118px; transform: translateX(-50%); overflow: hidden; pointer-events: none; opacity: 0.5; }
@@ -795,7 +797,7 @@
       #gameHud .stick.l { left: 8px; } #gameHud .stick.r { right: 8px; }
       #gameHud .stick { bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + var(--strip) + var(--keyline) + 18px); }
       #gameHud .mid { left: 6px; right: 6px; transform: none; max-width: none; justify-content: space-between; padding: 3px 4px; gap: 0; }
-      #gameHud .mid button { min-width: 26px; height: 34px; padding: 0 5px; font-size: 11px; }
+      #gameHud .mid button { min-width: 22px; height: 34px; padding: 0 4px; font-size: 11px; }
       #gameHud .mid .sep { margin: 0 2px; }
       #gameHud .mid.open { justify-content: flex-start; }
     }
@@ -1884,6 +1886,7 @@
       fit.dist = mix(from.dist, to.dist);
       yaw = mix(from.yaw, to.yaw);
       pitch = mix(from.pitch, to.pitch);
+      if (travel.level !== undefined) roll = travel.level * (1 - k);
       if (travel.pin) {
         // keep the eye on the spot: the orbit centre is placed so that this yaw/pitch/dist puts the eye there
         const off = makeCamera(orbit_({ yaw, pitch }), nothing, 100, { ...fit, center: [0, 0, 0] }).eye;
@@ -2650,6 +2653,25 @@
       backoff = 1; // the eye is already where it is drawn
       focused = true;
     };
+    // Space Space: on the spot the view goes level: straight ahead where it looks, no pitch, no roll, every turning ends (the
+    // target and the origin let go, they would hold the view at an angle). Not in the edit mode, the car, a walk or a headset.
+    let lastSpace = 0;
+    const levelOut = () => {
+      if (ui.view.frozen || editing || xf || drive() || walk || stay || xrState.session) return;
+      clearPin();
+      if (locked) letGo();
+      steer = null;
+      rollKeys.clear();
+      enterFly(); // (the eye stays, the pivot comes to it)
+      let from = { yaw, pitch: wrapPitch(pitch), roll: wrapPitch(roll) };
+      // over a pole: the same view said the other way round, so it does not turn back
+      if (Math.abs(from.pitch) > Math.PI / 2) from = { yaw: from.yaw + Math.PI, pitch: wrapPitch(Math.PI - from.pitch), roll: wrapPitch(from.roll + Math.PI) };
+      ({ yaw, pitch, roll } = from);
+      goTo({ pin: eyeNow(), center: [...fit.center], radius: fit.radius, dist: fit.dist, yaw, pitch: 0 });
+      travel.ms = 350;
+      travel.level = roll;
+      fly = true; // (still flying: the view is not framed anew)
+    };
     const speed = (axis, d) => {
       if (ui.view.frozen || drive()) return; // (the car: the two-finger wheel and throttle)
       throttle = 1; // a new speed: the braking program (still on while there is a target) brakes again from here
@@ -2704,8 +2726,12 @@
     // The orbit mode (0, outside a star map): the target mode without a target. The camera turns round the middle of the objects in
     // front of it (their common bounding ball, taken when it starts) and keeps turning round it even when T or Tab takes a target
     // (the target is marked, the orbit stays). Q (edit) starts it round the edited object, an empty VV round what is in front.
-    // Esc ends it (with the target). pin: { center, radius, by: 'key' | 'edit' | 'vv' } or null.
+    // Esc ends it (with the target). pin: { center, radius, by: 'key' | 'edit' | 'vv' | 'planet' } or null.
     let pin = null;
+    // 0 shows where the origin went: a ring closes on the point and three axis lines cross in it, over everything, then it is gone
+    const PIN_FLASH_MS = 1800;
+    let pinFlash = null; // { at, t0 } while it is shown
+    const PIN_NEAR = 1e-3; // the origin (0) is a point, not a surface: the camera flies in as far as this many radii from it
     // The demo mode (/demo, ?demo): only moving round; nothing is edited, loaded or changed. The scene's spots (/spot name: a
     // camera place with its target or orbit and its view settings) are where it goes (the spot bar, their numbers): at a spot the
     // target and the orbit stay, and the camera cannot go far from it. /demo story plays the open story (again and again).
@@ -2759,13 +2785,15 @@
     const setPin = (ball, by = 'key', turnTo = true) => {
       if (space() || !ball) return false;
       pin = { center: [...ball.center], radius: ball.radius, by };
-      if (turnTo) lookAtBall(pin);
+      pinFlash = by === 'key' && turnTo ? { at: pin.center, t0: performance.now() } : null;
+      if (turnTo) lookAtBall(pin, Infinity, by === 'key' ? pin.radius * PIN_NEAR : undefined);
       redraw();
       return true;
     };
     const clearPin = () => {
       if (!pin) return false;
       pin = null;
+      pinFlash = null;
       redraw();
       return true;
     };
@@ -2854,10 +2882,13 @@
       const { center, radius } = pin && !space() ? pin : ballOf(o); // (the orbit mode, 0, before the target)
       fit.center = [...center]; // the sphere follows the object when it moves
       if (!level.f && !level.r && !level.u) return;
-      const near = radius * STOP;
+      const point = pin?.by === 'key' && !space(); // the origin (0): nothing solid there, the camera goes in to the point itself
+      const near = radius * (point ? PIN_NEAR : STOP);
       fit.dist = Math.max(near, fit.dist ?? orbitDist(fit.radius));
-      fit.dist = Math.max(near, fit.dist * Math.exp(-pace(level.f) * ZOOM * dt));
-      if (fit.dist <= near && level.f > 0) level.f = 0; // reached the surface
+      const step = pace(level.f) * ZOOM * dt;
+      if (point && fit.dist < radius) fit.dist = Math.max(near, fit.dist - step * radius); // (inside: an even speed, else it would never arrive)
+      else fit.dist = Math.max(near, fit.dist * Math.exp(-step));
+      if (fit.dist <= near && level.f > 0) level.f = 0; // reached the surface (or the origin)
       yaw -= pace(level.r) * SWING * dt; // D: the camera goes to the right
       pitch = wrapPitch(pitch + pace(level.u) * SWING * dt);
       redraw();
@@ -2894,9 +2925,9 @@
         return redraw();
       }
       // (the orbit mode, 0: the target is marked, the camera keeps going round the orbit's centre)
-      return lookAtBall(pin && !space() ? pin : ballOf(o), pin && !space() ? Infinity : near);
+      return pin && !space() ? lookAtBall(pin, Infinity, pin.by === 'key' ? pin.radius * PIN_NEAR : undefined) : lookAtBall(ballOf(o), near);
     };
-    const lookAtBall = ({ center, radius }, near = Infinity) => {
+    const lookAtBall = ({ center, radius }, near = Infinity, stopAt = radius * STOP) => {
       // the camera stays where it is and turns to the object: from here on it moves on a sphere round it
       const eye = gcam?.eye ? [...gcam.eye] : eyeNow(); // the eye as drawn now, so the first target does not jump either
       const d = center.map((c, i) => c - eye[i]);
@@ -2906,7 +2937,7 @@
         pin: eye,
         center,
         radius: space() ? radius * 1.15 : Math.max(radius * 1.15, 0.12),
-        dist: Math.max(Math.min(len, radius * near), radius * STOP), // `near`: come at least this close (in radii)
+        dist: Math.max(Math.min(len, radius * near), stopAt), // `near`: come at least this close (in radii)
         yaw: Math.atan2(d[0], -d[2]),
         pitch: Math.max(-LIMIT, Math.min(LIMIT, -Math.asin(d[1] / len))),
       });
@@ -4054,6 +4085,26 @@
           return [p(-len / 2), p(len / 2)];
         });
       };
+      if (pinFlash && gcam) {
+        const t = (now - pinFlash.t0) / PIN_FLASH_MS;
+        const depth = vdot(vsub(pinFlash.at, gcam.eye), gcam.f);
+        if (t >= 1 || !pin) pinFlash = null;
+        else {
+          redraw();
+          if (depth > 1e-9) {
+            const px = depth / gcam.k / zoomNow; // world size of one pixel there
+            const R = (12 + 78 * (1 - ease(Math.min(1, t * 2)))) * px; // closed at half time (as the camera has turned onto it)
+            const opacity = Math.min(1, (1 - t) * 3.5);
+            const dot = (a) => pinFlash.at.map((c, i) => c + (gcam.r[i] * Math.cos(a) + gcam.u[i] * Math.sin(a)) * R);
+            const N = 32;
+            marks.push({ name: 'origin', color: ORBIT_GREEN, width: 2.5, opacity, lines: Array.from({ length: N }, (_, i) => [dot((i / N) * 2 * Math.PI), dot(((i + 1) / N) * 2 * Math.PI)]) });
+            ['#ff6b6b', '#69db7c', '#4dabf7'].forEach((color, k) => {
+              const end = (d) => pinFlash.at.map((c, i) => c + (i === k ? d * 46 * px : 0));
+              marks.push({ name: `origin-${'xyz'[k]}`, color, width: 2, opacity, lines: [[end(-1), end(1)]] });
+            });
+          }
+        }
+      }
       const targetTicks = lockedObj && gcam && space();
       if (aim && gcam && !(targetTicks && aim.obj === lockedObj)) marks.push({ name: 'cursor', lines: ticksAt(aim.point, aim.px) });
       if (targetTicks) {
@@ -4532,6 +4583,8 @@
         const v = root.view;
         stage.classList.toggle('frozen', v.frozen);
         stage.classList.toggle('clean', !v.edges);
+        document.querySelector('#gameHud .mid .lightkey')?.classList.toggle('on', v.light);
+        document.querySelector('#gameHud .mid .edgekey')?.classList.toggle('on', v.edges);
         if (changes) workshopChanged(); // (the shared workshop scene carries the view switches: the agent's `view` step reads and sets them)
         try {
           localStorage.setItem('3draft.merge', v.merge ? '1' : '0');
@@ -11693,6 +11746,9 @@
         e.preventDefault();
         if (!e.repeat) {
           stop(); // Space: speed zero (the target stays)
+          const t = performance.now();
+          if (t - lastSpace < 400) ((lastSpace = 0), levelOut()); // twice quickly: the view level too
+          else lastSpace = t;
           redraw();
         }
       } else if (e.key === 'M' && e.shiftKey && !editing) {
@@ -11795,7 +11851,7 @@
     gameHudEl.innerHTML = `<div class="topright"><button type="button" class="zen" data-key="z" title="Z: zen (only the model)">Zz</button><button type="button" class="daily" title="/daily: post the model on screen to the subreddit (a title can be typed)" hidden>/daily</button><button type="button" class="enter" data-key="Enter" title="Enter: the find / command box">Enter</button></div>
       <div class="stick l" aria-label="Move: forward, back, sideways (W A S D)"><i></i><b>W A S D</b></div>
       <div class="carwheel" aria-hidden="true"><svg viewBox="-150 -150 300 300"><g id="hudWheel" fill="none" stroke="currentColor" stroke-linecap="round"><circle r="128" stroke-width="16"/><circle r="128" stroke-width="2" stroke-opacity="0.6" transform="scale(0.86)"/><path d="M-124 10 C-70 -6 -40 -6 -26 4 M124 10 C70 -6 40 -6 26 4 M0 30 L0 124" stroke-width="14"/><circle r="30" stroke-width="10"/><path d="M-10 -128 L10 -128" stroke-width="22" stroke="#ff5a4f"/></g></svg></div>
-      <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="G: the gizmo on the object under the cross (with its group); again: off · G G on the keyboard: the free move (the model follows the pointer)">G</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" ">Spc</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="charkey x" title="the character panel: build a figure from the modular library, place it (/characters)">Char</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete), Char (the character panel)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
+      <div class="mid" aria-label="Keys"><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Tab">Tab</button><i class="sep"></i><button type="button" data-key="q" title="the edit mode (Q): in, out">Q</button><button type="button" data-key="v" title="V: a spider bar (in the edit mode: lines of the sketch)">V</button><button type="button" data-key="t">T</button><button type="button" data-key="m" title="M: a prism on the surface under the cross (into empty space: shot out)">M</button><button type="button" class="ggkey" title="G: the gizmo on the object under the cross (with its group); again: off · G G on the keyboard: the free move (the model follows the pointer)">G</button><i class="sep"></i><button type="button" data-key="0" title="0: the orbit mode (round the middle of what is in front; in a star scene: the orbit)">0</button><button type="button" data-key=" " title="Space: speed zero; twice quickly: the view level too (straight ahead, no pitch, no roll)">Spc</button><button type="button" class="lightkey" data-key="l" title="L: the light on / off">L</button><button type="button" class="edgekey" data-key="e" title="E: the edges on / off">E</button><button type="button" class="vvkey" title="VV: straight lines / free hand (7)">/~</button><i class="sep"></i><button type="button" class="ukey" data-key="u" title="U: undo">U</button><button type="button" class="x" data-key="H" data-shift="1" title="Shift+H: a random human on the surface under the cross, with the gg gizmo">sh+H</button><button type="button" class="bladekey x" title="blade (Y Y): a katana on the surface the cursor points at; while it is out this key cuts (.); Esc takes it away">blade</button><button type="button" class="dkey x" title="c+D (Ctrl+D): duplicate (the object under the cross; in the edit mode the picked points, lines or faces); with the gg gizmo out it is alt: the next drag of an arrow or the dot moves a copy">c+D</button><button type="button" class="xkey x" data-key="X" data-shift="1" title="Shift+X: delete (the object under the cross; in the edit mode the picked ones)">sh+X</button><button type="button" class="charkey x" title="the character panel: build a figure from the modular library, place it (/characters)">Char</button><button type="button" class="morekey" title="more keys: sh+H (a human), blade, c+D (duplicate), sh+X (delete), Char (the character panel)">…</button><button type="button" class="fold bot" title="the keys and the sticks: down, up">▾</button></div>
       <div class="stick r" aria-label="Up, down and the roll (R F [ ])"><i></i><b>R F [ ]</b></div>
       <div class="swatches" aria-label="Materials: a tap paints the face, a double tap the whole model"></div>
       <button type="button" class="fold side" title="the materials: in, out">›</button>
@@ -11889,6 +11945,8 @@
       hudModes();
       gameHudEl.classList.toggle('editing', Boolean(editing));
       gameHudEl.classList.toggle('ggfree', Boolean(gg?.free) && !editing);
+      gameHudEl.querySelector('.mid .lightkey')?.classList.toggle('on', ui.view.light);
+      gameHudEl.querySelector('.mid .edgekey')?.classList.toggle('on', ui.view.edges);
       gameHudEl.querySelector('.mid .ggkey')?.classList.toggle('on', Boolean(gg));
       const bk = gameHudEl.querySelector('.mid .bladekey');
       if (bk) bk.textContent = blade ? '.' : 'blade';
@@ -14684,7 +14742,7 @@
       arrowdown: { cap: '↓', sub: '', cat: 'cream', title: 'Arrow down', text: 'Rotate the view down, in steps.' },
       arrowup: { cap: '↑', sub: '', cat: 'cream', title: 'Arrow up', text: 'Rotate the view up, in steps.' },
       arrowright: { cap: '→', sub: '', cat: 'cream', title: 'Arrow right', text: 'Rotate the view right, in steps.' },
-      ' ': { cap: 'Space', sub: 'speed zero', cat: 'cream', w: 7.6, title: 'Space', text: 'Speed zero: stops the flying.', target: 'Speed zero; the target stays.' },
+      ' ': { cap: 'Space', sub: 'speed zero', cat: 'cream', w: 7.6, title: 'Space', text: 'Speed zero: stops the flying. Twice quickly: the view goes level too, straight ahead with no pitch and no roll.', target: 'Speed zero; the target stays. Twice quickly: lets go of it and goes level.' },
     };
     const KEY_ROWS = [
       ['escape', '1', '2', '3', '4', '5', '7', '8', '9', '/', '?', 'backspace'],
@@ -15711,6 +15769,7 @@
       if (show) (spotBarShow(), redraw());
       return true;
     };
+    const DEMO_LOOK = new Set(['l', 'e']); // the light and the edges: how it is drawn, nothing of the scene (in a demo story too)
     const DEMO_KEYS = new Set(['w', 'a', 's', 'd', 'r', 'f', '[', ']', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'enter', '?', 'z', 'control', 'alt', 'meta']);
     const DEMO_LETGO = new Set(['escape', ' ', 't', 'tab', '0']); // (they take or let go of a target or the orbit: not at the spots)
     let digits = { text: '', t: -Infinity };
@@ -15731,6 +15790,7 @@
       if (k === 'escape' && document.body.classList.contains('zen')) return void (e.repeat || toggleZen(false)), false;
       if (k === ' ' && !demo.story && spots.length > 1) return void (e.repeat || (tour ? tourStop() : tourStart())), false;
       if (travel?.spot && k !== 'enter' && k !== '?' && k !== 'z') return false; // (between two spots)
+      if (DEMO_LOOK.has(k)) return true;
       if (DEMO_KEYS.has(k)) return !demo.story || k === 'enter' || k === '?' || k === 'z';
       if (DEMO_LETGO.has(k)) return !spots.length && !demo.story;
       return false;
@@ -16544,7 +16604,7 @@
         ball: () => { const b = bigBall(); return b && { x: b.x, y: b.y, R: b.R, depth: b.depth, name: b.i?.name, far: b.i?.far }; }, // (the planet / star ball that hides the sky behind it)
         shadow: () => (gcam ? cloudShadow() : null),
         xf: () => xf && { kind: xf.kind, place: Boolean(xf.place) },
-        demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button[data-i]')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none', stand: stay && { bySpot: stay.bySpot }, zoom: zoomGoal, yaw, pitch, gliding: Boolean(travel?.spot), tour, fog: fogDist, bg: bgColor }), // (the transform running now: G G's free move is a grab)
+        demo: () => ({ on: Boolean(demo), story: Boolean(demo?.story), viewOnly, editing: Boolean(editing), spotAt, spotMax, spots: spots.map((x) => x.name), target: lockedObject()?.name ?? null, orbit: Boolean(pin), eye: eyeNow(), center: [...fit.center], dist: fit.dist ?? null, bar: [...document.querySelectorAll('#spotBar button[data-i]')].map((b) => b.textContent), barShown: getComputedStyle(document.getElementById('spotBar')).display !== 'none', stand: stay && { bySpot: stay.bySpot }, zoom: zoomGoal, yaw, pitch, roll, flash: Boolean(pinFlash), gliding: Boolean(travel?.spot), tour, fog: fogDist, bg: bgColor }), // (the transform running now: G G's free move is a grab)
         place: () => placing && { phase: placing.phase, steps: placing.steps.length, kind: xf?.kind, foot: placing.foot.map((v) => +v.toFixed(3)), n: placing.n.map((v) => +v.toFixed(3)), name: placing.name }, // like opening a scene file: its palette (screens, scene screens) comes too
         screens: () => ({ mode: ui.render.mode, gpu: Boolean(gpu), kind: ui.render.kind, iframes: screenFrames.size, spots: [...sceneSpots].map(([addr, s]) => ({ addr, ready: s.ready, error: s.error })) }),
         // the character panel (modular characters): place(selection | example id, at, yaw, name) -> its group name, the placed
@@ -17626,7 +17686,7 @@
       clearPin();
       // the orbit mode (0): round it, in the middle; its ball as big as the base's middle (not its bounding ball: a cube's corners
       // would keep the camera where it is), so W comes down to its surface
-      setPin({ center: [0, 0, 0], radius: PLANET_M / 2 }, 'key', false);
+      setPin({ center: [0, 0, 0], radius: PLANET_M / 2 }, 'planet', false);
       // then the camera comes in until the whole base fills the view (keeping the way it looks)
       focused = true;
       const ov = overview();
