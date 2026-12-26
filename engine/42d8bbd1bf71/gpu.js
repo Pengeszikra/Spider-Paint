@@ -10,7 +10,8 @@ import { makeCamera } from './camera.js';
 import { surfaceOf } from './material.js';
 import { edgeSharpness, partBounds, triangleEdges } from './edges.js';
 import { planetInstances, PLANET_WGSL, PLANET_FLOATS, inv4 } from './planet.js';
-import { MAIN_WGSL } from './shaders.js';
+import { MAIN_WGSL, SHADOW_WGSL } from './shaders.js';
+import { shadowOf, shadowFrame, drawnBounds, castingRanges, withShadow, KEY_OPEN_WGSL } from './shadow.js';
 import { createVolumeAtlas } from './volume.js';
 import { createSoup, roomFor } from './soup.js';
 /** Floats per screen vertex: position, then u v. */
@@ -653,6 +654,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
     const format = navigator.gpu.getPreferredCanvasFormat();
     context.configure({ device, format, alphaMode: 'premultiplied' }); // opaque everywhere but where a screen punches a hole
     const module = device.createShaderModule({ code: SHADER });
+    const plainModule = module;
     // shader compile errors are reported to onError too (the browser only logs them to the console)
     module.getCompilationInfo?.().then((info) => {
         for (const m of info.messages ?? [])
@@ -687,8 +689,8 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         ],
     });
     const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [bindLayout] });
-    const make = (entry, buffers, glass = false) => device.createRenderPipeline({
-        layout: pipelineLayout,
+    const make = (entry, buffers, glass = false, module = plainModule, layout = pipelineLayout) => device.createRenderPipeline({
+        layout,
         vertex: { module, entryPoint: entry, buffers },
         fragment: {
             module,
@@ -755,7 +757,9 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
     let screenCount = 0;
     const glassPipeline = make('vs', [meshLayout], true);
     // the instanced pipeline reads position and normal only from the prototype (locations 0, 1)
-    const instPipeline = make('vsi', [{ ...meshLayout, attributes: meshLayout.attributes.slice(0, 2) }, instanceLayout]);
+    const instLayouts = [{ ...meshLayout, attributes: meshLayout.attributes.slice(0, 2) }, instanceLayout];
+    const instPipeline = make('vsi', instLayouts);
+    const plainSet = { mesh: pipeline, inst: instPipeline, skin: skinPipeline, glass: glassPipeline, skinGlass: skinGlassPipeline };
     const linePipeline = device.createRenderPipeline({
         layout: pipelineLayout,
         vertex: { module, entryPoint: 'vsl', buffers: [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] },
@@ -797,6 +801,56 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater-equal' },
         multisample: { count: sampleCount },
     });
+    // The shadow (shadow.ts), made when it is first asked for: the same pipelines with the lookup in their shader, the ones that
+    // draw the map from the light, and the map. The plain look never touches them.
+    const makeShadow = () => {
+        const code = withShadow(SHADER, KEY_OPEN_WGSL, SHADOW_WGSL);
+        const mod = device.createShaderModule({ code });
+        mod.getCompilationInfo?.().then((info) => {
+            for (const m of info.messages ?? [])
+                if (m.type === 'error')
+                    onError?.(`shadow shader line ${m.lineNum}: ${m.message}`);
+        });
+        const layout = device.createBindGroupLayout({
+            entries: [
+                { binding: 0, visibility: 2, buffer: { type: 'uniform' } },
+                { binding: 1, visibility: 2, texture: { sampleType: 'depth' } },
+                { binding: 2, visibility: 2, sampler: { type: 'comparison' } },
+            ],
+        });
+        const lit = device.createPipelineLayout({ bindGroupLayouts: [bindLayout, layout] });
+        const cast = (entry, buffers) => device.createRenderPipeline({
+            layout: pipelineLayout,
+            vertex: { module: mod, entryPoint: entry, buffers },
+            fragment: { module: mod, entryPoint: 'fsd', targets: [] },
+            primitive: { topology: 'triangle-list', cullMode: 'none' },
+            depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 1.5 },
+        });
+        return {
+            layout,
+            set: {
+                mesh: make('vs', [meshLayout], false, mod, lit),
+                inst: make('vsi', instLayouts, false, mod, lit),
+                skin: make('vss', [skinLayout], false, mod, lit),
+                glass: make('vs', [meshLayout], true, mod, lit),
+                skinGlass: make('vss', [skinLayout], true, mod, lit),
+            },
+            cast: { mesh: cast('vs', [meshLayout]), inst: cast('vsi', instLayouts), skin: cast('vss', [skinLayout]) },
+            sampler: device.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' }),
+            uniform: device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+            // the scene's uniforms as the light sees them (only the matrix is read there), and their bind group
+            eye: device.createBuffer({ size: 816, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+            eyeBind: null,
+            eyeVolume: null,
+            map: null,
+            size: 0,
+            bind: null,
+            drawn: '', // what the map shows: not drawn again while it is the same
+            soup: -1,
+        };
+    };
+    let shade = null;
+    let soupNow = 0; // counts the changes of the solid vertices
     const uniforms = device.createBuffer({ size: 816, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const boneBuffer = device.createBuffer({ size: MAX_BONES * 52, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     const emission = new Float32Array(MAX_BONES);
@@ -889,7 +943,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         depth = device.createTexture({ size: [n, n], format: DEPTH_FORMAT, sampleCount, usage: GPUTextureUsage.RENDER_ATTACHMENT });
         color = sampleCount > 1 ? device.createTexture({ size: [n, n], format, sampleCount, usage: GPUTextureUsage.RENDER_ATTACHMENT }) : null;
     };
-    const draw = (mesh, view, { size = 400, fit, background = [0.98, 0.98, 0.97], transparent = false, light = {}, material = {}, palette, dpr = globalThis.devicePixelRatio || 1, instances, parts, tonemap = false, smooth = false, studio = false, edges = false, marks, unlit = false, glow = false, skin, screens, logDepth = 0, planets, fog } = {}, readback = false) => {
+    const draw = (mesh, view, { size = 400, fit, background = [0.98, 0.98, 0.97], transparent = false, light = {}, material = {}, palette, dpr = globalThis.devicePixelRatio || 1, instances, parts, tonemap = false, smooth = false, studio = false, edges = false, marks, unlit = false, glow = false, skin, screens, logDepth = 0, planets, fog, shadow } = {}, readback = false) => {
         const L = { ...defaultLight, ...light };
         const fogV = fogOf(fog, background);
         const filmic = tonemap ? { exposure: 1, emit: 2, ...(tonemap === true ? {} : tonemap) } : null;
@@ -914,6 +968,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
                 return v;
             });
             // what is new since the last time (src/soup.ts); the rest stays on the GPU
+            soupNow++;
             const change = soup.update(built, parts && parts.length ? meshes : undefined);
             volumeUpload(change.volume);
             if (change.glass)
@@ -1025,13 +1080,14 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             glassCount = 0;
         // studio rig, relative to the camera: key upper left in front, fill from the right, rim from behind and above
         const rig = (f, r, up) => norm([0, 1, 2].map((k) => -cam.f[k] * f + cam.r[k] * r + cam.u[k] * up));
+        const shadowOn = unlit ? null : shadowOf(shadow);
         const S = studio ? { fill: 0.4, rim: 1, ...(studio === true ? {} : studio) } : null;
         const u = new Float32Array(52 + MAX_LIGHTS * 8 + 24);
         u.set(reversedViewProjection(cam, nearPlane(cam, mesh)), 0); // reversed depth (DEPTH_FORMAT)
         u.set(viewProjection({ ...cam, eye: [0, 0, 0] }, nearPlane(cam, mesh)), 52 + MAX_LIGHTS * 8); // the marks' eye-centred matrix
         u.set([cam.ortho ? 0 : cam.k * (px / size), 0, 0, 0], 52 + MAX_LIGHTS * 8 + 16);
         u.set(fogV, 52 + MAX_LIGHTS * 8 + 20);
-        u.set([...(S ? rig(0.7, -0.5, 0.6) : norm(L.direction)), unlit ? 1 : 0], 16);
+        u.set([...(S && !shadowOn ? rig(0.7, -0.5, 0.6) : norm(L.direction)), unlit ? 1 : 0], 16);
         u.set([...L.sky, 0], 20);
         u.set([...L.ground, 0], 24);
         u.set([...cam.eye, logDepth > 0 && !cam.ortho ? logDepth : 0], 28);
@@ -1114,6 +1170,57 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             screenCount = shown.length + holes.length;
         }
         const encoder = device.createCommandEncoder();
+        const frame = shadowOn && shadowFrame(drawnBounds(mesh, instCount ? instances : undefined, skinSolidCount ? skin : undefined), cam, fit, L.direction, shadowOn.size);
+        if (shadowOn && frame) {
+            const sh = (shade ??= makeShadow());
+            if (sh.size !== shadowOn.size) {
+                sh.map?.destroy();
+                sh.size = shadowOn.size;
+                sh.map = device.createTexture({ size: [sh.size, sh.size], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+                sh.bind = device.createBindGroup({ layout: sh.layout, entries: [{ binding: 0, resource: { buffer: sh.uniform } }, { binding: 1, resource: sh.map.createView() }, { binding: 2, resource: sh.sampler }] });
+                sh.drawn = '';
+            }
+            const k = new Float32Array(20);
+            k.set(frame.matrix, 0);
+            k.set([1 / sh.size, frame.texel, shadowOn.step, shadowOn.strength], 16);
+            device.queue.writeBuffer(sh.uniform, 0, k);
+            const moving = instCount || skinSolidCount;
+            const drawn = moving ? '' : frame.matrix.join(',');
+            if (!drawn || drawn !== sh.drawn || sh.soup !== soupNow) {
+                sh.drawn = drawn;
+                sh.soup = soupNow;
+                device.queue.writeBuffer(sh.eye, 0, frame.matrix);
+                if (sh.eyeVolume !== volTexture) {
+                    sh.eyeVolume = volTexture;
+                    sh.eyeBind = device.createBindGroup({ layout: bindLayout, entries: [{ binding: 0, resource: { buffer: sh.eye } }, { binding: 1, resource: { buffer: boneBuffer } }, { binding: 2, resource: volTexture.createView({ dimension: '3d' }) }] });
+                }
+                const cast = encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: { view: sh.map.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } });
+                cast.setBindGroup(0, sh.eyeBind);
+                if (vertexCount) {
+                    cast.setPipeline(sh.cast.mesh);
+                    cast.setVertexBuffer(0, vertexBuffer);
+                    if (soup.ranges.length)
+                        for (const [first, count] of castingRanges(frame, soup.ranges))
+                            cast.draw(count, 1, first);
+                    else
+                        cast.draw(vertexCount);
+                }
+                if (instCount && protoCount) {
+                    cast.setPipeline(sh.cast.inst);
+                    cast.setVertexBuffer(0, protoBuffer);
+                    cast.setVertexBuffer(1, instBuffer);
+                    cast.draw(protoCount, instCount);
+                }
+                if (skinSolidCount) {
+                    cast.setPipeline(sh.cast.skin);
+                    cast.setVertexBuffer(0, skinSolid);
+                    cast.draw(skinSolidCount);
+                }
+                cast.end();
+            }
+        }
+        const lit = frame && shade ? shade : null; // the pipelines of this frame: with the shadow lookup, or the plain ones
+        const use = lit ? lit.set : plainSet;
         const offscreen = readback
             ? device.createTexture({ size: [px, px], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC })
             : null;
@@ -1131,7 +1238,9 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             depthStencilAttachment: { view: depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' },
         });
         if (vertexCount) {
-            pass.setPipeline(pipeline);
+            pass.setPipeline(use.mesh);
+            if (lit)
+                pass.setBindGroup(1, lit.bind);
             pass.setBindGroup(0, bind);
             pass.setVertexBuffer(0, vertexBuffer);
             if (soup.ranges.length)
@@ -1141,7 +1250,9 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
                 pass.draw(vertexCount);
         }
         if (instCount && protoCount) {
-            pass.setPipeline(instPipeline);
+            pass.setPipeline(use.inst);
+            if (lit)
+                pass.setBindGroup(1, lit.bind);
             pass.setBindGroup(0, instBind);
             pass.setVertexBuffer(0, protoBuffer);
             pass.setVertexBuffer(1, instBuffer);
@@ -1164,7 +1275,9 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
                 pass.draw(6, 1, i * 6);
         }
         if (skinSolidCount) {
-            pass.setPipeline(skinPipeline);
+            pass.setPipeline(use.skin);
+            if (lit)
+                pass.setBindGroup(1, lit.bind);
             pass.setBindGroup(0, bind);
             pass.setVertexBuffer(0, skinSolid);
             pass.draw(skinSolidCount);
@@ -1183,13 +1296,17 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         }
         if (glassCount) {
             // after everything solid (and the instances): see-through faces, far to near
-            pass.setPipeline(glassPipeline);
+            pass.setPipeline(use.glass);
+            if (lit)
+                pass.setBindGroup(1, lit.bind);
             pass.setBindGroup(0, bind);
             pass.setVertexBuffer(0, glassBuffer);
             pass.draw(glassCount);
         }
         if (skinGlassCount) {
-            pass.setPipeline(skinGlassPipeline);
+            pass.setPipeline(use.skinGlass);
+            if (lit)
+                pass.setBindGroup(1, lit.bind);
             pass.setBindGroup(0, bind);
             pass.setVertexBuffer(0, skinGlass);
             pass.draw(skinGlassCount);
@@ -1247,6 +1364,9 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         for (const t of screenTex)
             t?.tex.destroy();
         boneBuffer.destroy();
+        shade?.map?.destroy();
+        shade?.uniform.destroy();
+        shade?.eye.destroy();
         depth?.destroy();
         color?.destroy();
         uniforms.destroy();

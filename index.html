@@ -1202,7 +1202,7 @@
     // until the starting view is set up (WebGPU, WebGL2 or, failing both, SVG) frames draw no SVG picture
     let gpuBooting = true;
     const ui = zignal(batch((root, changes) => uiRender(root, changes)))({
-      view: { frozen: false, smooth: true, studio: true, glow: false, light: true, edges: false, merge: true },
+      view: { frozen: false, smooth: true, studio: true, glow: false, light: true, film: false, edges: false, merge: true },
       render: { mode: 'svg', kind: 'webgpu', note: '', why: '' },
       edit: { mode: 'idle', gizmoLocal: false },
       paint: { current: 0 },
@@ -4314,11 +4314,13 @@
             glow: ui.view.glow,
             smooth: ui.view.smooth ? 40 : 0,
             studio: ui.view.studio,
+            tonemap: ui.view.film && FILM.tonemap,
+            shadow: ui.view.film && !space() && !vr && !xrState.session, // (not in a star map, and not twice a frame for two eyes)
             edges: ui.view.edges,
             unlit: !ui.view.light,
             marks: gpuMarks,
             skin: skinNow(),
-            material: sceneMaterial,
+            material: ui.view.film ? { ...FILM.material, ...sceneMaterial } : sceneMaterial,
             light: { direction: sunLight ?? [Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.6] },
           } };
         renderGpu = (readback = false) => gpu[readback ? 'pixels' : 'render'](gScene, view, xrArgs.opts);
@@ -4333,7 +4335,7 @@
             gpu.render(fore.scene, view, {
               palette: paletteMap, parts: fore.parts, instances: { mesh: PROTO, data: instances(now, flights.length > 0) },
               size: square, dpr: 1, fit: { ...fit, center: fit.center.map((c, i) => c + cam0.r[i] * shift) },
-              unlit: !ui.view.light, background: backdrop(), ...(fogDist ? { fog: fogDist } : {}), glow: ui.view.glow, smooth: ui.view.smooth ? 40 : 0, studio: ui.view.studio, skin: skinNow(), screens,
+              unlit: !ui.view.light, background: backdrop(), ...(fogDist ? { fog: fogDist } : {}), glow: ui.view.glow, smooth: ui.view.smooth ? 40 : 0, studio: ui.view.studio, tonemap: ui.view.film && FILM.tonemap, skin: skinNow(), screens,
               light: { direction: [Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.6] },
             });
             if (cv.width !== half || cv.height !== H) ((cv.width = half), (cv.height = H));
@@ -4521,6 +4523,15 @@
     const toggleSmooth = () => (ui.view.smooth = !ui.view.smooth);
     const toggleStudio = () => (ui.view.studio = !ui.view.studio);
     const turnLight = () => ((ui.view.light = !ui.view.light), showBackdrop());
+    // ui.view.film (Ctrl+L; L goes back): the film look, linear light with tone mapping, and the sun's soft shadow (3Draft tonemap,
+    // shadow). Off by default: the clean, sharp look is the program's own. With the light off there is nothing to see of it.
+    // Less light from all round and a lower exposure than the engine's own, so colours stay full and the shadows read.
+    const FILM = { tonemap: { exposure: 0.62, emit: 3 }, material: { ambient: 0.42, diffuse: 0.95 } };
+    const toggleFilm = (on = !ui.view.film) => {
+      ui.view.film = on;
+      if (on && !ui.view.light) turnLight();
+      noteEdit(!on ? 'film look off' : ui.render.mode === 'gpu' ? 'film look: soft shadow, tone mapping (L: off)' : 'film look on: it shows in the WebGPU and WebGL2 views (9)');
+    };
     // the background behind the scene: the colour picked (bgColor, saved with the scene and kept in the browser) or the theme's
     // panel colour; with the light off it is black (what is left are the glowing things and the lines)
     let bgColor = null; // '#rrggbb' | null (the theme's)
@@ -6837,6 +6848,7 @@
       ...(bgColor ? { background: bgColor } : {}),
       ...(fogDist ? { fog: fogDist } : {}),
       glow: ui.view.glow,
+      ...(ui.view.film ? { film: true } : {}),
       smooth: ui.view.smooth,
       studio: ui.view.studio,
       material: { ...sceneMaterial },
@@ -6855,6 +6867,7 @@
       if (typeof v.background === 'string') setBackdrop(v.background);
       setFog(Number.isFinite(v.fog) ? v.fog : 0);
       if (typeof v.glow === 'boolean' && v.glow !== ui.view.glow) toggleFilmic();
+      if (typeof v.film === 'boolean') ui.view.film = v.film;
       if (typeof v.smooth === 'boolean' && v.smooth !== ui.view.smooth) toggleSmooth();
       if (typeof v.studio === 'boolean' && v.studio !== ui.view.studio) toggleStudio();
       if (Array.isArray(v.cam?.center) && Number.isFinite(v.cam.radius)) jumpTo(v.cam);
@@ -11196,7 +11209,8 @@
       studio: { run: () => toggleStudio(), once: true },
       ruler: { run: () => toggleRuler(), once: true, plain: true },
       thick: { run: () => thickKey(), plain: true },
-      light: { run: () => turnLight() },
+      light: { run: () => (ui.view.film ? toggleFilm(false) : turnLight()) }, // (the film look goes first, the light stays on)
+      film: { run: () => toggleFilm(), once: true },
       target: { run: () => travelTo(), once: true },
       gizmo: { run: () => toggleGizmo(), once: true },
       human: { run: (e) => e.shiftKey && !editing && !viewOnly && ggHumanHere(), once: true },
@@ -11688,6 +11702,11 @@
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault(); // not the browser's bookmark
         if (!e.repeat) duplicate();
+        return;
+      }
+      if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault(); // not the browser's address bar (Cmd+L on a Mac stays the browser's)
+        if (!e.repeat) ACTIONS.film.run();
         return;
       }
       if (e.key === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !editing) {
@@ -14734,7 +14753,7 @@
       ';': { cap: ';', sub: 'freeze', title: '; (é on a Hungarian keyboard)', cat: 'teal', text: 'Freeze: everything that moves stands still (flying, orbiting, dragging the view), so the cursor can work. The speed is kept; the key again carries on with it.' },
       ',': { cap: ',', sub: 'wall', cat: 'teal', text: 'Wall thickness: a pipette on the surface under the cross shows its material and thickness (0: none); a click on them sets it (a thin material gets a thick copy, "wood · 2 cm"; a thick one changes wherever it is used); bake makes the object plain geometry.', edit: 'Wall thickness for the selection (points: balls, edges: rods, faces: walls; nothing selected: the face under the cross); , , for the whole mesh.' },
       k: { cap: 'K', sub: 'ruler', cat: 'teal', text: 'Ruler: a measuring rod from the surface under the cross; drag an end and it sticks to the surface under the pointer (off the surfaces it moves across the view), drag the rod to move it. Its scale and length always face you. With a target (T) the target\'s size along x, y and z shows too. K or Esc puts it away.' },
-      l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
+      l: { cap: 'L', sub: 'light', cat: 'teal', text: 'Light on / off. Off: no light in the scene at all, only emitting surfaces and the edge lines show. Ctrl+L: the film look (soft shadow, tone mapping); L or Ctrl+L again takes it off.', edit: 'Loop: a selected line (2) takes the lines of its loop, a selected face (3) the faces of its loop (L again: the other way round). The light switch stays on its button.' },
       enter: { cap: 'Enter', sub: 'find', cat: 'teal', w: 2.2, title: 'Enter', text: 'Find: a box in the middle of the screen, type a name, Enter targets it. / starts a command: /l (load) searches the scene list.', edit: 'Saw: cuts along the marked plane. Shift+Enter: the find / command box in the edit mode too.' },
       shift: { cap: 'Shift', sub: 'paint', cat: 'slate', w: 2.4, title: 'Shift', text: 'Shift+Tab: previous target. Painting is Ctrl+click (Cmd on a Mac).', edit: 'Shift+click adds to the selection or takes from it. The arrows fly here too (as Shift+W A S D R F: plain, the letters are edit keys).', run: false },
       y: { cap: 'Y', sub: 'Y Y blade', cat: 'slate', text: 'Y Y (twice quickly): the blade. The text is N N (or /text).', edit: 'T makes text in edit mode (on the selected face).' },

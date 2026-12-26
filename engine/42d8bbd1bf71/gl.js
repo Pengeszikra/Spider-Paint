@@ -8,6 +8,7 @@ import { buildVertices, buildMarks, skinCache, SKIN_FLOATS, MAX_BONES, buildScre
 import { planetInstances, PLANET_GLSL_VS, PLANET_GLSL_FS, PLANET_FLOATS, inv4 } from './planet.js';
 import { createVolumeAtlas } from './volume.js';
 import { createSoup, roomFor } from './soup.js';
+import { shadowOf, shadowFrame, drawnBounds, castingRanges, withShadow, KEY_OPEN_GLSL, SHADOW_GLSL, SHADOW_GLSL_FS } from './shadow.js';
 const GL_FLOATS = 24; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1) procedural(4) edges(3 + 3)
 const GL_INSTANCE_FLOATS = 15; // at(3) ex(3) ey(3) ez(3) color(3)
 const GL_COMMON = /* glsl */ `#version 300 es
@@ -336,14 +337,18 @@ vec3 glowAt(vec3 p, vec3 n) {
   return sum;
 }
 
+// How much of the key light gets to a point: all of it here; SHADOW_GLSL (shadow.ts) takes this line's place when shadows are on.
+float keyShade(vec3 w, vec3 n, float ndl) { return 1.0; }
+
 // Direct light, shared by both looks: x diffuse, y highlight, z scattered light (soft materials).
 vec3 lights(vec3 n, vec3 v, float shin, float soft) {
   vec3 key = normalize(uLight.xyz);
   float ndl = dot(n, key);
-  float diff = max((ndl + soft) / (1.0 + soft), 0.0);
+  float sh = mix(keyShade(sW, n, ndl), 1.0, soft * (1.0 - smoothstep(-0.1, 0.25, ndl)));
+  float diff = max((ndl + soft) / (1.0 + soft), 0.0) * sh;
   vec3 h = normalize(key + v);
-  float spec = pow(max(dot(n, h), 0.0), shin) * step(0.0, ndl);
-  float scat = soft * exp(-ndl * ndl * 5.0);
+  float spec = pow(max(dot(n, h), 0.0), shin) * step(0.0, ndl) * sh;
+  float scat = soft * exp(-ndl * ndl * 5.0) * sh;
   if (uFx.w > 0.5) {
     diff = diff * 0.85;
     vec3 fl = normalize(uFill.xyz);
@@ -585,6 +590,37 @@ export const createGl = async (canvas, { onError } = {}) => {
     const meshU = uni(meshProg);
     const instU = uni(instProg);
     const skinU = uni(skinProg);
+    // The shadow (shadow.ts), made when it is first asked for: the same programs with the lookup in their fragment shader, the ones
+    // that draw the map from the light (the vertex shaders as they are), and the map on texture unit 2.
+    const plainSet = { mesh: meshProg, meshU, inst: instProg, instU, skin: skinProg, skinU, bones: skinBones, emission: skinEmission };
+    const makeShadow = () => {
+        const frag = withShadow(GL_FRAG, KEY_OPEN_GLSL, SHADOW_GLSL);
+        const mesh = program(GL_VERT, frag);
+        const inst = program(GL_VERT_INST, frag);
+        const skin = program(GL_VERT_SKIN, frag);
+        const lookups = [mesh, inst, skin].map((p) => {
+            gl.useProgram(p);
+            gl.uniform1i(gl.getUniformLocation(p, 'uVol'), 1);
+            gl.uniform1i(gl.getUniformLocation(p, 'uShTex'), 2);
+            return { p, vp: gl.getUniformLocation(p, 'uShVp'), k: gl.getUniformLocation(p, 'uShK') };
+        });
+        const cast = (vs) => {
+            const p = program(vs, SHADOW_GLSL_FS);
+            return { p, vp: gl.getUniformLocation(p, 'uVp'), ld: gl.getUniformLocation(p, 'uLd'), bones: gl.getUniformLocation(p, 'uBones'), emission: gl.getUniformLocation(p, 'uEmission') };
+        };
+        return {
+            set: { mesh, meshU: uni(mesh), inst, instU: uni(inst), skin, skinU: uni(skin), bones: gl.getUniformLocation(skin, 'uBones'), emission: gl.getUniformLocation(skin, 'uEmission') },
+            lookups,
+            cast: { mesh: cast(GL_VERT), inst: cast(GL_VERT_INST), skin: cast(GL_VERT_SKIN) },
+            map: gl.createTexture(),
+            fbo: gl.createFramebuffer(),
+            size: 0,
+            drawn: '', // what the map shows: not drawn again while it is the same
+            soup: -1,
+        };
+    };
+    let shade = null;
+    let soupNow = 0; // counts the changes of the solid vertices
     const screenProg = program(GL_VERT_SCREEN, GL_FRAG_SCREEN);
     const screenVp = gl.getUniformLocation(screenProg, 'uVp');
     const screenLd = gl.getUniformLocation(screenProg, 'uLd');
@@ -729,7 +765,7 @@ export const createGl = async (canvas, { onError } = {}) => {
         if (data.length)
             gl.bufferSubData(gl.ARRAY_BUFFER, kept, data);
     };
-    const draw = (mesh, view, { size = 400, fit, background = [0.98, 0.98, 0.97], transparent = false, light = {}, material = {}, palette, dpr = globalThis.devicePixelRatio || 1, instances, parts, tonemap = false, smooth = false, studio = false, edges = false, marks, unlit = false, glow = false, skin, screens, xr, logDepth = 0, planets, fog } = {}) => {
+    const draw = (mesh, view, { size = 400, fit, background = [0.98, 0.98, 0.97], transparent = false, light = {}, material = {}, palette, dpr = globalThis.devicePixelRatio || 1, instances, parts, tonemap = false, smooth = false, studio = false, edges = false, marks, unlit = false, glow = false, skin, screens, xr, logDepth = 0, planets, fog, shadow } = {}) => {
         const L = { ...defaultLight, ...light };
         const filmic = tonemap ? { exposure: 1, emit: 2, ...(tonemap === true ? {} : tonemap) } : null;
         const M = { ...defaultMaterial, ...material };
@@ -766,6 +802,7 @@ export const createGl = async (canvas, { onError } = {}) => {
                 return v;
             });
             // what is new since the last time (src/soup.ts); the rest stays on the GPU
+            soupNow++;
             const change = soup.update(built, parts && parts.length ? meshes : undefined);
             volumeUpload(change.volume);
             if (change.glass)
@@ -827,10 +864,11 @@ export const createGl = async (canvas, { onError } = {}) => {
             glassCount = 0;
         // studio rig, relative to the camera: key upper left in front, fill from the right, rim from behind and above
         const rig = (f, r, up) => norm([0, 1, 2].map((k) => -cam.f[k] * f + cam.r[k] * r + cam.u[k] * up));
+        const shadowOn = unlit ? null : shadowOf(shadow);
         const S = studio ? { fill: 0.4, rim: 1, ...(studio === true ? {} : studio) } : null;
         const vp = xr ? mul4(xr.projection, xr.view) : viewProjection(cam, nearPlane(cam, mesh));
         const ld = logDepth > 0 && !cam.ortho ? logDepth : 0; // logarithmic depth (GpuRenderOptions.logDepth)
-        const key = S ? rig(0.7, -0.5, 0.6) : norm(L.direction);
+        const key = S && !shadowOn ? rig(0.7, -0.5, 0.6) : norm(L.direction);
         const fill = rig(0.6, 0.8, 0.1);
         const rim = rig(-0.8, 0.3, 0.5);
         const glowLights = glow ? sceneLights(mesh, parts, palette, skin) : new Float32Array(0);
@@ -863,6 +901,88 @@ export const createGl = async (canvas, { onError } = {}) => {
                 gl.uniform4fv(u.lc, glowCol);
             }
         };
+        const setBones = (b, e) => {
+            if (bones && bones.length)
+                gl.uniform4fv(b, bones);
+            emission.fill(1);
+            if (skin?.emission)
+                emission.set(skin.emission.subarray(0, MAX_BONES));
+            gl.uniform4fv(e, emission);
+        };
+        const frame = shadowOn && shadowFrame(drawnBounds(mesh, instCount ? instances : undefined, skinSolidCount ? skin : undefined), cam, fit, L.direction, shadowOn.size);
+        if (shadowOn && frame) {
+            const sh = (shade ??= makeShadow());
+            gl.activeTexture(gl.TEXTURE2);
+            gl.bindTexture(gl.TEXTURE_2D, sh.map);
+            if (sh.size !== shadowOn.size) {
+                sh.size = shadowOn.size;
+                sh.drawn = '';
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, sh.size, sh.size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, sh.fbo);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sh.map, 0);
+                gl.drawBuffers([gl.NONE]);
+                gl.readBuffer(gl.NONE);
+            }
+            const moving = instCount || skinSolidCount;
+            const drawn = moving ? '' : frame.matrix.join(',');
+            if (!drawn || drawn !== sh.drawn || sh.soup !== soupNow) {
+                sh.drawn = drawn;
+                sh.soup = soupNow;
+                gl.bindTexture(gl.TEXTURE_2D, null); // (not read while it is drawn into)
+                gl.bindFramebuffer(gl.FRAMEBUFFER, sh.fbo);
+                gl.disable(gl.SCISSOR_TEST);
+                gl.viewport(0, 0, sh.size, sh.size);
+                gl.depthMask(true);
+                gl.disable(gl.BLEND);
+                gl.enable(gl.DEPTH_TEST);
+                gl.depthFunc(gl.LESS);
+                gl.disable(gl.CULL_FACE);
+                gl.enable(gl.POLYGON_OFFSET_FILL);
+                gl.polygonOffset(1.5, 2);
+                gl.clearDepth(1);
+                gl.clear(gl.DEPTH_BUFFER_BIT);
+                const from = (c) => {
+                    gl.useProgram(c.p);
+                    gl.uniformMatrix4fv(c.vp, false, frame.matrix);
+                    gl.uniform1f(c.ld, 0);
+                };
+                if (vertexCount) {
+                    from(sh.cast.mesh);
+                    gl.bindVertexArray(solidVao);
+                    if (soup.ranges.length)
+                        for (const [first, count] of castingRanges(frame, soup.ranges))
+                            gl.drawArrays(gl.TRIANGLES, first, count);
+                    else
+                        gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+                }
+                if (instCount && protoCount) {
+                    from(sh.cast.inst);
+                    gl.bindVertexArray(instVao);
+                    gl.drawArraysInstanced(gl.TRIANGLES, 0, protoCount, instCount);
+                }
+                if (skinSolidCount) {
+                    from(sh.cast.skin);
+                    setBones(sh.cast.skin.bones, sh.cast.skin.emission);
+                    gl.bindVertexArray(skinSolidVao);
+                    gl.drawArrays(gl.TRIANGLES, 0, skinSolidCount);
+                }
+                gl.disable(gl.POLYGON_OFFSET_FILL);
+                gl.bindTexture(gl.TEXTURE_2D, sh.map);
+            }
+            for (const l of sh.lookups) {
+                gl.useProgram(l.p);
+                gl.uniformMatrix4fv(l.vp, false, frame.matrix);
+                gl.uniform4f(l.k, 1 / sh.size, frame.texel, shadowOn.step, shadowOn.strength);
+            }
+            gl.activeTexture(gl.TEXTURE0);
+        }
+        const use = frame && shade ? shade.set : plainSet; // the programs of this frame: with the shadow lookup, or the plain ones
         if (xr) {
             // into the XR layer's framebuffer, only this eye's part of it (the scissor keeps the other eye when clearing)
             const [x, y, w, h] = xr.viewport;
@@ -885,8 +1005,8 @@ export const createGl = async (canvas, { onError } = {}) => {
         gl.disable(gl.CULL_FACE);
         gl.clear(xr?.overlay ? gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         if (vertexCount) {
-            gl.useProgram(meshProg);
-            setU(meshU);
+            gl.useProgram(use.mesh);
+            setU(use.meshU);
             gl.bindVertexArray(solidVao);
             // a WebXR eye has its own field of view: there every part is drawn
             if (soup.ranges.length && !xr)
@@ -896,20 +1016,15 @@ export const createGl = async (canvas, { onError } = {}) => {
                 gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
         }
         if (instCount && protoCount) {
-            gl.useProgram(instProg);
-            setU(instU);
+            gl.useProgram(use.inst);
+            setU(use.instU);
             gl.bindVertexArray(instVao);
             gl.drawArraysInstanced(gl.TRIANGLES, 0, protoCount, instCount);
         }
         const drawSkin = (vao, count) => {
-            gl.useProgram(skinProg);
-            setU(skinU);
-            if (bones && bones.length)
-                gl.uniform4fv(skinBones, bones);
-            emission.fill(1);
-            if (skin?.emission)
-                emission.set(skin.emission.subarray(0, MAX_BONES));
-            gl.uniform4fv(skinEmission, emission);
+            gl.useProgram(use.skin);
+            setU(use.skinU);
+            setBones(use.bones, use.emission);
             gl.bindVertexArray(vao);
             gl.drawArrays(gl.TRIANGLES, 0, count);
         };
@@ -1003,8 +1118,8 @@ export const createGl = async (canvas, { onError } = {}) => {
         }
         if (glassCount) {
             // after everything solid: see-through faces, far to near; they test depth but do not write it
-            gl.useProgram(meshProg);
-            setU(meshU);
+            gl.useProgram(use.mesh);
+            setU(use.meshU);
             gl.enable(gl.BLEND);
             gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);

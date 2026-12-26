@@ -54,6 +54,7 @@ Keys: ← → a step, Home / End the beginning / the end (Space stays the speed 
 | Studio | Key, fill and rim light that follow the camera (K) |
 | Freeze | Everything that moves stands still (`;`, which is `é` on a Hungarian keyboard) |
 | Light | Light on or off (L). Off: no light in the scene at all, only emitting surfaces (lamps, windows) and the edge lines show |
+| Film look | Ctrl+L: a soft shadow from the sun and tone mapping, in the WebGPU and WebGL2 views; L or Ctrl+L again goes back to the usual look. No shadow in a star map or in VR |
 | ● (after light) | The air: a click opens sky and fog. **sky** is the background colour behind the scene (saved with the scene as `view.background` and kept in the browser; with the light off it is black). **fog** fades far things into that colour, as air over a landscape: the slider sets the distance where it is all but fog, from 10 to 100 000 units (10 m to 100 km in a metric scene), leftmost is off; it is saved with the scene (`view.fog`), and the parts wholly beyond it are not drawn. Right click: the theme's colour and no fog |
 | Edit | Edit mode on or off (Q); red while editing |
 | + example | Add an example scene |
