@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Figures: a character generator</title>
+<link rel="icon" href="../../favicon.svg">
+<style>
+:root{font:14px/1.45 system-ui,sans-serif;background:#cfdde0;color:#1d2a2e;--line:#a9bcc0;--ink:#1d2a2e;--dim:#4c6066;--hot:#b8352c}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:320px minmax(0,1fr)}
+aside{display:flex;flex-direction:column;min-height:0;background:#e6eef0;border-right:1px solid var(--line)}
+header{padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:end}.row+.row{margin-top:8px}.row>*{flex:1;min-width:0}
+button,select,input[type=number],.button{font:inherit;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink)}
+button,.button{cursor:pointer;text-align:center;text-decoration:none;display:block}
+button:hover,.button:hover{border-color:var(--dim)}
+#random{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:600}
+[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+label{display:block;color:var(--dim);font-size:12px}label select,label input[type=number]{margin-top:2px;color:var(--ink);font-size:14px}
+#one{flex:1;overflow:auto;border:0;margin:0;padding:0 16px 16px;min-width:0}
+#one:disabled{opacity:.5}
+details{border-bottom:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font-weight:600}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding-top:10px}
+.slide{grid-column:1/-1;display:grid;grid-template-columns:110px 1fr;align-items:center}.slide input{width:100%;accent-color:var(--hot);margin:0}
+.flag,.color{display:flex;align-items:center;gap:7px;font-size:13px}.flag input{accent-color:var(--hot);margin:0}
+.color input{width:30px;height:24px;padding:0;border:1px solid var(--line);background:none}
+main{position:relative;min-width:0;display:flex;flex-direction:column}
+iframe{flex:1;width:100%;border:0;display:block;min-height:0}
+footer{display:flex;gap:6px 18px;flex-wrap:wrap;padding:7px 14px;font-size:12px;color:var(--dim);background:#e6eef0;border-top:1px solid var(--line)}
+footer p{margin:0}.error{color:#a01f18}
+@media(max-width:760px){body{height:auto;grid-template-columns:1fr}main{order:-1;height:62dvh}aside{border-right:0}#one{overflow:visible}}
+</style>
+</head>
+<body>
+<aside>
+<header>
+<h1>Figures</h1>
+<div class="row"><button id="random" type="button">Random figure</button><label>seed<input id="seed" type="number" min="0" step="1"></label></div>
+<div class="row">
+<label>age<select id="age"><option value="">any</option><option value="adult">adult</option><option value="old">old</option><option value="teen">teen</option><option value="child">child</option></select></label>
+<label>look<select id="look"><option value="">any</option><option value="street">street</option><option value="city">city</option><option value="summer">summer</option><option value="classic">classic</option></select></label>
+</div>
+<div class="row" role="group" aria-label="What is shown"><button type="button" data-show="figure">Figure</button><button type="button" data-show="crowd">Crowd</button><button type="button" data-show="types">Types</button></div>
+<div class="row"><label>people in the crowd: <span id="countNow">18</span><input id="count" type="range" min="2" max="60" value="18" style="width:100%;accent-color:var(--hot)"></label><a id="download" class="button">Download</a></div>
+</header>
+<fieldset id="one">
+<details open><summary>Body</summary><div class="fields" id="body"></div></details>
+<details open><summary>Clothes</summary><div class="fields" id="clothes"></div></details>
+<details><summary>Colours</summary><div class="fields" id="colors"></div></details>
+<details><summary>Head and face</summary><div class="fields" id="face"></div></details>
+<details><summary>Pose</summary><div class="fields" id="stance"></div></details>
+</fieldset>
+</aside>
+<main>
+<iframe id="viewer" title="The spider-paint viewer with the figure" src="../../?empty&amp;debug"></iframe>
+<footer><p id="numbers"></p><p id="status" role="status">Starting the viewer…</p></footer>
+</main>
+<script type="module" src="page.mjs"></script>
+</body>
+</html>
