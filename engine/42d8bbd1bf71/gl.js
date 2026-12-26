@@ -3,10 +3,11 @@
 // It also runs on a software GL (SwiftShader), so a frame can be checked on a machine without a GPU.
 import { norm } from './vec.js';
 import { makeCamera } from './camera.js';
-import { boundsOf, visibleRanges, fogOf } from './cull.js';
+import { visibleRanges, fogOf } from './cull.js';
 import { buildVertices, buildMarks, skinCache, SKIN_FLOATS, MAX_BONES, buildScreenQuads, SCREEN_FLOATS, MARK_FLOATS, sceneEdges, edgeCrease, sceneLights, LIGHT_FLOATS, MAX_LIGHTS, viewProjection, nearPlane, defaultLight, defaultMaterial, mul4 } from './gpu.js';
 import { planetInstances, PLANET_GLSL_VS, PLANET_GLSL_FS, PLANET_FLOATS, inv4 } from './planet.js';
 import { createVolumeAtlas } from './volume.js';
+import { createSoup, roomFor } from './soup.js';
 const GL_FLOATS = 24; // position(3) normal(3) color(3) material(4: metal, rough, alpha, emit) soft(1) procedural(4) edges(3 + 3)
 const GL_INSTANCE_FLOATS = 15; // at(3) ex(3) ey(3) ez(3) color(3)
 const GL_COMMON = /* glsl */ `#version 300 es
@@ -696,15 +697,37 @@ export const createGl = async (canvas, { onError } = {}) => {
     let protoCount = 0;
     let instData = null;
     let instCount = 0;
-    let partRanges = []; // per part: its run of solid vertices and bounds (empty: one mesh, always drawn)
-    let glassTris = [];
-    let glassSource = new Float32Array(0);
+    const soup = createSoup(GL_FLOATS, volAtlas); // what is in the solid buffer, part by part, and the glass triangles
     let glassCount = 0;
     let glassEye = '';
     let px = 0;
     const upload = (b, data) => {
         gl.bindBuffer(gl.ARRAY_BUFFER, b);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    };
+    let solidRoom = 0; // bytes
+    const uploadSolid = ({ from, data, length }) => {
+        if (!from) {
+            upload(solidBuf, data);
+            solidRoom = data.byteLength;
+            return;
+        }
+        const kept = from * 4;
+        gl.bindBuffer(gl.ARRAY_BUFFER, solidBuf);
+        if (length * 4 > solidRoom) {
+            // a bigger store for the same buffer (the vertex array points at it): what is kept waits in another one, all on the GPU
+            solidRoom = roomFor(length * 4, solidRoom, stride);
+            const aside = buffer();
+            gl.bindBuffer(gl.COPY_WRITE_BUFFER, aside);
+            gl.bufferData(gl.COPY_WRITE_BUFFER, kept, gl.STREAM_COPY);
+            gl.copyBufferSubData(gl.ARRAY_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, kept);
+            gl.bufferData(gl.ARRAY_BUFFER, solidRoom, gl.DYNAMIC_DRAW);
+            gl.copyBufferSubData(gl.COPY_WRITE_BUFFER, gl.ARRAY_BUFFER, 0, 0, kept);
+            gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+            gl.deleteBuffer(aside);
+        }
+        if (data.length)
+            gl.bufferSubData(gl.ARRAY_BUFFER, kept, data);
     };
     const draw = (mesh, view, { size = 400, fit, background = [0.98, 0.98, 0.97], transparent = false, light = {}, material = {}, palette, dpr = globalThis.devicePixelRatio || 1, instances, parts, tonemap = false, smooth = false, studio = false, edges = false, marks, unlit = false, glow = false, skin, screens, xr, logDepth = 0, planets, fog } = {}) => {
         const L = { ...defaultLight, ...light };
@@ -728,7 +751,6 @@ export const createGl = async (canvas, { onError } = {}) => {
         const crease = smooth === true ? 40 : smooth || 0;
         if (mesh !== uploaded || palette !== uploadedPalette || crease !== uploadedSmooth) {
             uploadedSmooth = crease;
-            // the parts, one after another; for each part its run of solid vertices and its bounds (to skip what is not seen)
             const meshes = parts && parts.length ? parts : [mesh];
             if (parts && parts.length && (palette !== partPalette || crease !== partSmooth)) {
                 partCache = new WeakMap();
@@ -743,40 +765,13 @@ export const createGl = async (canvas, { onError } = {}) => {
                     partCache.set(m, (v = buildVertices(m, palette, { smooth: crease })));
                 return v;
             });
-            const all = new Float32Array(built.reduce((s, v) => s + v.length, 0));
-            // solid triangles first; triangles with alpha < 1 are kept apart and blended afterwards
-            const tri = 3 * GL_FLOATS;
-            const solid = new Float32Array(all.length);
-            let solidLen = 0;
-            let at = 0;
-            glassTris = [];
-            partRanges = [];
-            volAtlas.begin();
-            built.forEach((v, pi) => {
-                all.set(v, at);
-                volAtlas.place(all, at, v.length, GL_FLOATS);
-                const from = solidLen;
-                for (let o = at; o < at + v.length; o += tri) {
-                    if (all[o + 11] < 1) {
-                        const c = [0, 1, 2].map((k) => (all[o + k] + all[o + GL_FLOATS + k] + all[o + 2 * GL_FLOATS + k]) / 3);
-                        glassTris.push({ c, at: o });
-                    }
-                    else {
-                        solid.set(all.subarray(o, o + tri), solidLen);
-                        solidLen += tri;
-                    }
-                }
-                at += v.length;
-                if (parts && parts.length) {
-                    const b = boundsOf(meshes[pi]);
-                    partRanges.push({ first: from / GL_FLOATS, count: (solidLen - from) / GL_FLOATS, c: b.c, r: b.r });
-                }
-            });
-            glassSource = all;
-            volumeUpload(volAtlas.texture());
-            glassEye = '';
-            upload(solidBuf, solid.subarray(0, solidLen));
-            vertexCount = solidLen / GL_FLOATS;
+            // what is new since the last time (src/soup.ts); the rest stays on the GPU
+            const change = soup.update(built, parts && parts.length ? meshes : undefined);
+            volumeUpload(change.volume);
+            if (change.glass)
+                glassEye = '';
+            uploadSolid(change);
+            vertexCount = change.length / GL_FLOATS;
             uploaded = mesh;
             uploadedPalette = palette;
         }
@@ -818,17 +813,17 @@ export const createGl = async (canvas, { onError } = {}) => {
         else
             skinSolidCount = skinGlassCount = 0;
         const eyeKey = cam.eye.join(',');
-        if (glassTris.length && eyeKey !== glassEye) {
+        if (soup.glass.length && eyeKey !== glassEye) {
             glassEye = eyeKey;
             const [ex, ey, ez] = cam.eye;
             const far = (t) => (t.c[0] - ex) ** 2 + (t.c[1] - ey) ** 2 + (t.c[2] - ez) ** 2;
-            const sorted = [...glassTris].sort((a, b) => far(b) - far(a)); // far first
+            const sorted = [...soup.glass].sort((a, b) => far(b) - far(a)); // far first
             const out = new Float32Array(sorted.length * 3 * GL_FLOATS);
-            sorted.forEach((t, k) => out.set(glassSource.subarray(t.at, t.at + 3 * GL_FLOATS), k * 3 * GL_FLOATS));
+            sorted.forEach((t, k) => out.set(t.src.subarray(t.at, t.at + 3 * GL_FLOATS), k * 3 * GL_FLOATS));
             upload(glassBuf, out);
             glassCount = sorted.length * 3;
         }
-        if (!glassTris.length)
+        if (!soup.glass.length)
             glassCount = 0;
         // studio rig, relative to the camera: key upper left in front, fill from the right, rim from behind and above
         const rig = (f, r, up) => norm([0, 1, 2].map((k) => -cam.f[k] * f + cam.r[k] * r + cam.u[k] * up));
@@ -894,8 +889,8 @@ export const createGl = async (canvas, { onError } = {}) => {
             setU(meshU);
             gl.bindVertexArray(solidVao);
             // a WebXR eye has its own field of view: there every part is drawn
-            if (partRanges.length && !xr)
-                for (const [first, count] of visibleRanges(cam, partRanges, fogV[3] * 1.2 || Infinity))
+            if (soup.ranges.length && !xr)
+                for (const [first, count] of visibleRanges(cam, soup.ranges, fogV[3] * 1.2 || Infinity))
                     gl.drawArrays(gl.TRIANGLES, first, count);
             else
                 gl.drawArrays(gl.TRIANGLES, 0, vertexCount);

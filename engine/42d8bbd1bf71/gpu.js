@@ -5,13 +5,14 @@
 import { dot, norm } from './vec.js';
 import { bounds, faceNormal } from './mesh.js';
 import { triangulate } from './triangulate.js';
-import { boundsOf, visibleRanges, fogOf } from './cull.js';
+import { visibleRanges, fogOf } from './cull.js';
 import { makeCamera } from './camera.js';
 import { surfaceOf } from './material.js';
 import { edgeSharpness, partBounds, triangleEdges } from './edges.js';
 import { planetInstances, PLANET_WGSL, PLANET_FLOATS, inv4 } from './planet.js';
 import { MAIN_WGSL } from './shaders.js';
 import { createVolumeAtlas } from './volume.js';
+import { createSoup, roomFor } from './soup.js';
 /** Floats per screen vertex: position, then u v. */
 export const SCREEN_FLOATS = 5;
 /** The two triangles of every screen quad (SCREEN_FLOATS per vertex), in `screens` order. */
@@ -182,6 +183,17 @@ const emittersOf = (mesh, palette) => {
  * Float32Array, LIGHT_FLOATS per light.
  */
 export const sceneLights = (mesh, parts, palette, skin) => {
+    if (skin)
+        return gatherLights(mesh, parts, palette, skin); // (its joints move)
+    const hit = lit.get(mesh);
+    if (hit && hit.parts === parts && hit.palette === palette)
+        return hit.data;
+    const data = gatherLights(mesh, parts, palette);
+    lit.set(mesh, { parts, palette, data });
+    return data;
+};
+const lit = new WeakMap(); // the lights of the last frame of a scene
+const gatherLights = (mesh, parts, palette, skin) => {
     const list = (parts && parts.length ? parts : [mesh]).map((m) => emittersOf(m, palette)).filter((e) => e.length);
     if (skin) {
         const rows = [];
@@ -227,7 +239,7 @@ export const sceneLights = (mesh, parts, palette, skin) => {
     const cells = new Map();
     for (const e of list) {
         for (let i = 0; i < e.length; i += 8) {
-            const key = [0, 1, 2].map((k) => Math.floor((e[i + k] - lo[k]) / cell)).join(',');
+            const key = Math.floor((e[i] - lo[0]) / cell) * 64 + Math.floor((e[i + 1] - lo[1]) / cell) * 8 + Math.floor((e[i + 2] - lo[2]) / cell); // (0 to 6 each)
             const c = cells.get(key) ?? { p: 0, x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, a: 0 };
             const w = e[i + 3];
             c.p += w;
@@ -860,9 +872,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
     let edgeAngle = 0;
     let glassBuffer = null; // the see-through triangles, sorted far to near for the eye
     let glassCapacity = 0;
-    let partRanges = []; // per part: its run of solid vertices and bounds (empty: one mesh, always drawn)
-    let glassTris = []; // centroid and offset (in floats) in glassSource
-    let glassSource = new Float32Array(0);
+    const soup = createSoup(FLOATS, volAtlas); // what is in the solid buffer, part by part, and the glass triangles
     let glassCount = 0;
     let glassEye = '';
     let px = 0;
@@ -889,7 +899,6 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         const crease = smooth === true ? 40 : smooth || 0;
         if (mesh !== uploaded || palette !== uploadedPalette || crease !== uploadedSmooth) {
             uploadedSmooth = crease;
-            // the parts, one after another; for each part its run of solid vertices and its bounds (to skip what is not seen)
             const meshes = parts && parts.length ? parts : [mesh];
             if (parts && parts.length && (palette !== partPalette || crease !== partSmooth)) {
                 partCache = new WeakMap();
@@ -904,47 +913,26 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
                     partCache.set(m, (v = buildVertices(m, palette, { smooth: crease })));
                 return v;
             });
-            const all = new Float32Array(built.reduce((n, v) => n + v.length, 0));
-            // solid triangles first; triangles with alpha < 1 are kept apart and blended afterwards
-            const tri = 3 * FLOATS;
-            const solid = new Float32Array(all.length);
-            let solidLen = 0;
-            let at = 0;
-            glassTris = [];
-            partRanges = [];
-            volAtlas.begin();
-            built.forEach((v, pi) => {
-                all.set(v, at);
-                volAtlas.place(all, at, v.length, FLOATS);
-                const from = solidLen;
-                for (let o = at; o < at + v.length; o += tri) {
-                    if (all[o + 11] < 1) {
-                        const c = [0, 1, 2].map((k) => (all[o + k] + all[o + FLOATS + k] + all[o + 2 * FLOATS + k]) / 3);
-                        glassTris.push({ c, at: o });
-                    }
-                    else {
-                        solid.set(all.subarray(o, o + tri), solidLen);
-                        solidLen += tri;
-                    }
+            // what is new since the last time (src/soup.ts); the rest stays on the GPU
+            const change = soup.update(built, parts && parts.length ? meshes : undefined);
+            volumeUpload(change.volume);
+            if (change.glass)
+                glassEye = '';
+            const need = change.length * 4;
+            if (need > capacity) {
+                const old = vertexBuffer;
+                capacity = Math.max(change.from ? roomFor(need, capacity, FLOATS * 4) : need, 4096);
+                vertexBuffer = device.createBuffer({ size: capacity, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+                if (change.from) {
+                    const enc = device.createCommandEncoder();
+                    enc.copyBufferToBuffer(old, 0, vertexBuffer, 0, change.from * 4);
+                    device.queue.submit([enc.finish()]);
                 }
-                at += v.length;
-                if (parts && parts.length) {
-                    const b = boundsOf(meshes[pi]);
-                    partRanges.push({ first: from / FLOATS, count: (solidLen - from) / FLOATS, c: b.c, r: b.r });
-                }
-            });
-            glassSource = all;
-            volumeUpload(volAtlas.texture());
-            glassEye = '';
-            const verts = solid.subarray(0, solidLen);
-            if (verts.byteLength > capacity) {
-                vertexBuffer?.destroy();
-                capacity = Math.max(verts.byteLength, 4096);
-                vertexBuffer = device.createBuffer({ size: capacity, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+                old?.destroy();
             }
-            if (verts.byteLength)
-                device.queue.writeBuffer(vertexBuffer, 0, verts);
-            vertexCount = verts.length / FLOATS;
+            if (change.data.length)
+                device.queue.writeBuffer(vertexBuffer, change.from * 4, change.data);
+            vertexCount = change.length / FLOATS;
             uploaded = mesh;
             uploadedPalette = palette;
         }
@@ -1018,13 +1006,13 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
         else
             skinSolidCount = skinGlassCount = 0;
         const eyeKey = cam.eye.join(',');
-        if (glassTris.length && eyeKey !== glassEye) {
+        if (soup.glass.length && eyeKey !== glassEye) {
             glassEye = eyeKey;
             const [ex, ey, ez] = cam.eye;
             const far = (t) => (t.c[0] - ex) ** 2 + (t.c[1] - ey) ** 2 + (t.c[2] - ez) ** 2;
-            const sorted = [...glassTris].sort((a, b) => far(b) - far(a)); // far first
+            const sorted = [...soup.glass].sort((a, b) => far(b) - far(a)); // far first
             const out = new Float32Array(sorted.length * 3 * FLOATS);
-            sorted.forEach((t, k) => out.set(glassSource.subarray(t.at, t.at + 3 * FLOATS), k * 3 * FLOATS));
+            sorted.forEach((t, k) => out.set(t.src.subarray(t.at, t.at + 3 * FLOATS), k * 3 * FLOATS));
             if (out.byteLength > glassCapacity) {
                 glassBuffer?.destroy();
                 glassCapacity = Math.max(out.byteLength, 4096);
@@ -1033,7 +1021,7 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             device.queue.writeBuffer(glassBuffer, 0, out);
             glassCount = sorted.length * 3;
         }
-        if (!glassTris.length)
+        if (!soup.glass.length)
             glassCount = 0;
         // studio rig, relative to the camera: key upper left in front, fill from the right, rim from behind and above
         const rig = (f, r, up) => norm([0, 1, 2].map((k) => -cam.f[k] * f + cam.r[k] * r + cam.u[k] * up));
@@ -1146,8 +1134,8 @@ export const createGpu = async (canvas, { sampleCount = 4, onError } = {}) => {
             pass.setPipeline(pipeline);
             pass.setBindGroup(0, bind);
             pass.setVertexBuffer(0, vertexBuffer);
-            if (partRanges.length)
-                for (const [first, count] of visibleRanges(cam, partRanges, fogV[3] * 1.2 || Infinity))
+            if (soup.ranges.length)
+                for (const [first, count] of visibleRanges(cam, soup.ranges, fogV[3] * 1.2 || Infinity))
                     pass.draw(count, 1, first);
             else
                 pass.draw(vertexCount);

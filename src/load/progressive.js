@@ -64,9 +64,9 @@ export const loadOrder = (objects) => {
   return objects.map((_, i) => i).sort((a, b) => key[a][0] - key[b][0] || key[a][1] - key[b][1] || a - b);
 };
 
-/** How much goes into the next frame. Every step also uploads what is already in (the engine keeps one buffer), so equal
- *  steps would get dearer and dearer: a step is a share of what is there, and the whole stays near a few times one upload. */
-export const pacer = (total, { first = 0.05, share = 0.25, quick = 24 } = {}) => {
+/** How much goes into the next frame. The engine uploads only what is new, but a step also goes through all that is there
+ *  (the scene's list, the draw), so a step is a share of it: few steps for a huge scene, none of them long. */
+export const pacer = (total, { first = 0.05, share = 0.15, quick = 24 } = {}) => {
   let least = Math.max(1500, Math.ceil(total * first));
   let there = 0;
   return {
