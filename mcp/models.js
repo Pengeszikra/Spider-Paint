@@ -50,7 +50,8 @@ export async function modelText(value, max = 0) {
     if (e.message === 'too_large') throw e;
   }
   const { base, idx } = await modelsCatalog();
-  const entry = (idx.scenes ?? []).find((s) => s.value === value);
+  const listed = (v) => (idx.scenes ?? []).find((s) => s.value === v);
+  const entry = listed(value) ?? listed(idx.aliases?.[value]); // aliases: the old names of renamed models
   if (!entry?.file) throw Error('unknown_model');
   return getText(base === 'local:' ? base + entry.file : new URL(entry.file, base).href, max);
 }

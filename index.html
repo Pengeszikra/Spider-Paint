@@ -6736,6 +6736,8 @@
       const ownValues = new Set((own.scenes ?? []).map((s) => s.value));
       const extra = (lib?.idx?.scenes ?? []).filter((s) => s?.value && s.file && !ownValues.has(s.value));
       for (const s of extra) MODEL_FILES.set(s.value, new URL(s.file, lib.base).href);
+      // a renamed model's old name still opens it (an old ?scene= link), but the list shows only the new one
+      for (const [was, now] of Object.entries(lib?.idx?.aliases ?? {})) if (!MODEL_FILES.has(was) && MODEL_FILES.has(now)) MODEL_FILES.set(was, MODEL_FILES.get(now));
       return extra.map((s) => ({ value: s.value, label: s.label ?? s.value, group: `3draft-models · ${s.group ?? 'scenes'}` }));
     })());
     // the address of a model by its value in the list ('globe', 'story:lark-4', 'game:lark', 'sky:trappist-1', ...)
