@@ -106,38 +106,23 @@
     #stage.clean svg circle { display: none; }
     #stage, #stage:focus, #stage:focus-visible { outline: none; }
     #frame { position: relative; isolation: isolate; }
-    /* the loader: a spider walks round the scene and leaves its thread behind, as far round as the scene is in. Everything that
-       moves is a transform (the compositor draws it), so it goes on while the page works on the scene. */
-    #stage #loader { position: absolute; inset: 0; left: 0; top: 0; transform: none; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0; background: radial-gradient(circle, #0a0b09d9 0, #0a0b0999 45vmin, #0a0b0900 75vmin); color: var(--cream, #efe6cf); letter-spacing: normal; pointer-events: none; opacity: 0; animation: loaderIn 0.25s 0.12s ease-out forwards; }
+    /* the loader: a thin ring that fills as the scene comes in, or an arc that goes round while how far is not known. What goes
+       round is a transform (the compositor draws it), so it goes on while the page works on the scene. */
+    #stage #loader { position: absolute; inset: 0; left: 0; top: 0; transform: none; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 0; background: none; color: var(--cream, #efe6cf); letter-spacing: normal; pointer-events: none; opacity: 0; animation: loaderIn 0.25s 0.12s ease-out forwards; }
     #stage #loader[hidden] { display: none; }
-    #stage #loader.open { background: none; }
-    #loader .web { --p: 0; --ring: min(74vmin, 620px); position: absolute; left: 50%; top: 50%; width: var(--ring); height: var(--ring); margin: calc(var(--ring) / -2); }
-    #loader .web svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #efe6cf; stroke-width: 0.25; opacity: 0.28; transition: opacity 0.4s; }
-    #loader.open .web svg { opacity: 0.07; }
-    #loader .half { position: absolute; top: 0; width: 50%; height: 100%; overflow: hidden; }
-    #loader .half.a { left: 50%; }
-    #loader .half.b { left: 0; }
-    #loader .half u { position: absolute; top: 0; box-sizing: border-box; width: 200%; height: 100%; border: 2px solid transparent; border-radius: 50%; transition: transform 0.25s linear; }
-    #loader .half.a u { right: 0; border-left-color: #efe6cf; border-bottom-color: #efe6cf; transform: rotate(calc(45deg + min(var(--p), 0.5) * 360deg)); }
-    #loader .half.b u { left: 0; border-right-color: #efe6cf; border-top-color: #efe6cf; transform: rotate(calc(45deg + max(var(--p) - 0.5, 0) * 360deg)); }
-    #loader .walk { position: absolute; inset: 0; transform: rotate(calc(var(--p) * 360deg)); transition: transform 0.25s linear; }
-    #loader .spider { position: absolute; left: 50%; top: 1px; width: 0; height: 0; transform: rotate(90deg); }
-    #loader .spider b, #loader .spider i { position: absolute; border-radius: 50%; background: #14150f; box-shadow: 0 0 0 1.5px #efe6cf, 0 0 14px #2fb8c0aa; }
-    #loader .spider b { width: 22px; height: 26px; left: -11px; top: -4px; }
-    #loader .spider b::after { content: ''; position: absolute; left: 7px; top: 8px; width: 8px; height: 10px; background: #e8a45c; clip-path: polygon(0 0, 100% 0, 50% 50%, 100% 100%, 0 100%, 50% 50%); }
-    #loader .spider i { width: 14px; height: 13px; left: -7px; top: -15px; }
-    #loader .spider s { position: absolute; left: 0; top: -7px; width: 0; height: 0; transform: rotate(var(--r)) scaleX(var(--s)); }
-    #loader .spider s u { position: absolute; left: 3px; top: -13px; width: 17px; height: 13px; border: solid #efe6cf; border-width: 2px 2px 0 0; border-top-right-radius: 6px; transform-origin: 0 100%; animation: loaderLeg 0.36s var(--d) ease-in-out infinite alternate; }
-    #loader .say { position: absolute; left: 50%; top: calc(50% + min(37vmin, 310px) + 26px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; white-space: nowrap; padding: 9px 16px; border-radius: 12px; background: #0a0b09cc; }
-    #loader .say span { font: 600 12px/1 var(--font-display, monospace); letter-spacing: 0.16em; text-transform: uppercase; }
-    #loader .say em { font: 500 11px/1.2 var(--font-mono, monospace); color: #b4b7a9; min-height: 1.2em; }
-    /* (how far is not known: the spider keeps going round, without a thread) */
-    #stage #loader.busy .walk { transition: none; animation: loaderTurn 3.2s linear infinite; }
-    #loader.busy .half { opacity: 0; }
+    #loader .card { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 96px; padding: 16px 20px 13px; border-radius: 14px; background: #0a0b09cc; white-space: nowrap; }
+    #loader .web { --p: 0; width: 42px; height: 42px; margin-bottom: 4px; }
+    #stage #loader .web svg { display: block; width: 100%; height: 100%; fill: none; stroke-width: 2.5; stroke-linecap: round; transform: rotate(-90deg); }
+    #stage #loader .web circle { display: inline; fill: none; stroke-width: 2.5; stroke: #efe6cf29; }
+    #stage #loader .web circle + circle { stroke: #2fb8c0; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--p) * 100); transition: stroke-dashoffset 0.25s linear; }
+    #loader .card span { font: 600 12px/1 var(--font-display, monospace); letter-spacing: 0.16em; text-transform: uppercase; }
+    #loader .card em { font: 500 11px/1.2 var(--font-mono, monospace); color: #b4b7a9; min-height: 1.2em; }
+    #stage #loader.busy .web circle + circle { stroke-dashoffset: 76; transition: none; }
+    #loader.busy .web { animation: loaderTurn 1.1s linear infinite; }
+    body:has(#loader:not([hidden])) #startSpider { opacity: 0; } /* (not both in the middle) */
     @keyframes loaderIn { to { opacity: 1; } }
     @keyframes loaderTurn { from { transform: rotate(0); } to { transform: rotate(360deg); } }
-    @keyframes loaderLeg { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
-    @media (prefers-reduced-motion: reduce) { #loader .spider s u, #stage #loader.busy .walk { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #loader.busy .web { animation-duration: 4s; } }
     #workNote { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 5px 12px; border-radius: 999px; background: rgba(10, 11, 9, 0.8); border: 1px solid #2a2c24; font: 500 10px/1 var(--font-mono, monospace); color: #9a9d90; pointer-events: none; }
     #workNote[hidden] { display: none; }
     #selArea { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
@@ -993,7 +978,7 @@
       window.addEventListener('unhandledrejection', (e) => fail((e.reason && e.reason.message) || e.reason));
     })();
   </script>
-  <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K a ruler (its ends stick to surfaces). Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, Shift+H puts a random human on the surface under the cross; G G (with the HUD: the gg gizmo) handles a model at its origin, Ctrl+D copies it beside itself; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" class="busy" hidden role="status"><div class="web" id="loaderWeb" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 50L50.0 0.0"/><path d="M50 50L75.0 6.7"/><path d="M50 50L93.3 25.0"/><path d="M50 50L100.0 50.0"/><path d="M50 50L93.3 75.0"/><path d="M50 50L75.0 93.3"/><path d="M50 50L50.0 100.0"/><path d="M50 50L25.0 93.3"/><path d="M50 50L6.7 75.0"/><path d="M50 50L0.0 50.0"/><path d="M50 50L6.7 25.0"/><path d="M50 50L25.0 6.7"/><polygon points="50.0,40.0 55.0,41.3 58.7,45.0 60.0,50.0 58.7,55.0 55.0,58.7 50.0,60.0 45.0,58.7 41.3,55.0 40.0,50.0 41.3,45.0 45.0,41.3"/><polygon points="50.0,31.0 59.5,33.5 66.5,40.5 69.0,50.0 66.5,59.5 59.5,66.5 50.0,69.0 40.5,66.5 33.5,59.5 31.0,50.0 33.5,40.5 40.5,33.5"/><polygon points="50.0,22.0 64.0,25.8 74.2,36.0 78.0,50.0 74.2,64.0 64.0,74.2 50.0,78.0 36.0,74.2 25.8,64.0 22.0,50.0 25.8,36.0 36.0,25.8"/><polygon points="50.0,13.0 68.5,18.0 82.0,31.5 87.0,50.0 82.0,68.5 68.5,82.0 50.0,87.0 31.5,82.0 18.0,68.5 13.0,50.0 18.0,31.5 31.5,18.0"/><polygon points="50.0,4.0 73.0,10.2 89.8,27.0 96.0,50.0 89.8,73.0 73.0,89.8 50.0,96.0 27.0,89.8 10.2,73.0 4.0,50.0 10.2,27.0 27.0,10.2"/></svg><div class="half a"><u></u></div><div class="half b"><u></u></div><div class="walk"><div class="spider"><s style="--s:1;--r:-38deg;--d:-0.00s"><u></u></s><s style="--s:1;--r:4deg;--d:-0.36s"><u></u></s><s style="--s:1;--r:46deg;--d:-0.00s"><u></u></s><s style="--s:1;--r:88deg;--d:-0.36s"><u></u></s><s style="--s:-1;--r:38deg;--d:-0.36s"><u></u></s><s style="--s:-1;--r:-4deg;--d:-0.00s"><u></u></s><s style="--s:-1;--r:-46deg;--d:-0.36s"><u></u></s><s style="--s:-1;--r:-88deg;--d:-0.00s"><u></u></s><b></b><i></i></div></div></div><div class="say"><span>loading…</span><em id="loaderStep"></em></div></div><div id="workNote" hidden aria-live="polite"></div></main>
+  <main id="stage" tabindex="0" role="img" aria-label="Empty space for prisms. 9 switches between the SVG and the WebGPU view, L turns the light, C switches the filmic look, N smooth shading, K a ruler (its ends stick to surfaces). Drag, or use the arrow keys, to rotate the view. The cross follows the surface under the pointer. M puts a prism down there, or shoots one into empty space; Space stops the movement. B drags a box round objects to select them (B twice: a lasso), then G, R, S move, turn and size them together; the bool button asks for a boolean operation on two selected objects (union, A minus B, B minus A, intersect). V joins two surface points with a thin bar (P over empty space forgets a pending first point), X deletes the object under the cross, W A S D R F fly, / shows only the model under the cross (/ again: the whole scene), P shows the material palette (Ctrl+click (Cmd on a Mac) paints a face, Ctrl+double click the whole model), T flies the camera to the object under the cross, Shift+H puts a random human on the surface under the cross; G G (with the HUD: the gg gizmo) handles a model at its origin, Ctrl+D copies it beside itself; E toggles edges and points, U or Backspace takes the last one back."><div id="frame"><canvas id="gpu" hidden></canvas><canvas id="bridge" hidden></canvas><div id="layer"></div><div id="screens"></div><svg id="selArea" aria-hidden="true"></svg></div><div id="hud" aria-hidden="true"></div><button id="gameBtn" type="button" class="teal" hidden title="Switch between flying the ship (at the helm) and walking on the bridge (C)">helm ⇄ walk · C</button><div id="loader" class="busy" hidden role="status"><div class="card"><div class="web" id="loaderWeb" aria-hidden="true"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="19.5"/><circle cx="21" cy="21" r="19.5" pathLength="100"/></svg></div><span>loading…</span><em id="loaderStep"></em></div></div><div id="workNote" hidden aria-live="polite"></div></main>
 
   <div id="findBox" hidden><div id="findRow"><button id="findSlash" type="button" class="teal" title="Start a command (/)" aria-label="Start a command">/</button><input id="findInput" type="text" placeholder="find a target · / for commands (/l /s /svg /add /help …) · Esc: close" maxlength="60" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Find a target by name"></div><div id="findList" tabindex="-1" role="listbox" aria-label="Found targets and commands"></div></div>
   <textarea id="textBox" rows="1" placeholder="text (Enter: make it, Shift+Enter: a new line, Esc: cancel)" maxlength="400" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The words to put on the face" hidden></textarea>
@@ -6888,10 +6873,10 @@
       if (Array.isArray(v.cam?.center) && Number.isFinite(v.cam.radius)) jumpTo(v.cam);
       redraw();
     };
-    // the loader (the spider and its thread) and the scene's name while a scene is fetched and built (nested loads show it once)
+    // the loader (a ring) and the scene's name while a scene is fetched and built (nested loads show it once)
     const loaderEl = document.getElementById('loader');
     let loading = 0;
-    // its step line and how far the thread is: loaderStep('downloading', 0.4) (a fraction), loaderStep('reading') (not known)
+    // its step line and how far the ring is: loaderStep('downloading', 0.4) (a fraction), loaderStep('reading') (not known)
     const loaderStep = (text, frac = null) => {
       document.getElementById('loaderStep').textContent = text ?? '';
       loaderEl.classList.toggle('busy', frac === null);

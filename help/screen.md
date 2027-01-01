@@ -17,7 +17,7 @@ What the old console's switches did is a key or a command now: **E** edges, **9*
 **Ctrl+L** (also on a Mac) switches it on: a soft shadow from the sun and film-like tone mapping. **L** or **Ctrl+L** again goes back to the usual clean look, which is always the one you start with; the next **L** is the light switch as before. It shows in the WebGPU and WebGL2 views (**9**), and is saved with a scene that was saved in it. A shadow needs something to fall on: a model alone shades only itself. Glass, clouds, foliage and glowing surfaces cast none, and there is no shadow in a star map or in VR.
 
 ## Loading
-While a scene is fetched and built (`/l`, `/open`, a saved scene, the starting scene) a little star system turns over the view, with the scene's name, the step it is at (downloading, building) and a bar for the download. Galaxies are sampled in the background (web workers): a small note at the bottom says how many are still coming, and each one appears as soon as it is ready.
+While a scene is fetched and built (`/l`, `/open`, a saved scene, the starting scene) a thin ring fills over the view, with the scene's name, the step it is at (downloading, building) and a bar for the download. Galaxies are sampled in the background (web workers): a small note at the bottom says how many are still coming, and each one appears as soon as it is ready.
 
 ## Zoom
 The **mouse wheel** does not zoom (fly or orbit closer instead); **=** (the **ó** key on a Hungarian keyboard) puts a zoom from elsewhere back. The **sideways wheel** (a trackpad swipe left or right, or a tilting wheel) turns the view round the point under the cursor, like A / D round a target but without one; the point stays under the cursor. Over empty space it turns round the middle of the view.
